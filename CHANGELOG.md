@@ -16,6 +16,7 @@ All packages in this repository are released together under a single version.
 
 - `Slider` left and right arrow keys now move the handle the way they point in RTL. ([#726](https://github.com/openvi-foundation/openvue/issues/726))
 - A disabled `Slider` can no longer be focused with Tab or changed with the keyboard. ([#744](https://github.com/openvi-foundation/openvue/issues/744))
+- `Select` keeps showing the selected option when you type a filter that hides it. Before, the placeholder was shown until the filter was cleared. ([#584](https://github.com/openvi-foundation/openvue/issues/584))
 
 ## [1.2.0] - 2026-11-24
 
