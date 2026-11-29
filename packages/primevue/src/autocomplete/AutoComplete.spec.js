@@ -652,5 +652,18 @@ describe('AutoComplete.vue selection', () => {
 
             expect(selectedLabels(wrapper)).toEqual(['Rome']);
         });
+
+        it('should keep the focus in the input when an option is pressed', async () => {
+            const wrapper = mountAutoComplete({ multiple: false });
+
+            await openOverlay(wrapper);
+
+            const event = new MouseEvent('mousedown', { bubbles: true, cancelable: true });
+
+            wrapper.find('li.p-autocomplete-option').element.dispatchEvent(event);
+
+            // a blur would run forceSelection on the typed text before the click selects the option
+            expect(event.defaultPrevented).toBe(true);
+        });
     });
 });
