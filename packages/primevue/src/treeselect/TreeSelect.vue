@@ -477,8 +477,7 @@ export default {
 
                 if (Object.keys(keys).length && node.children) {
                     for (let childNode of node.children) {
-                        path.push(node.key);
-                        this.updateTreeBranchState(childNode, path, keys);
+                         this.updateTreeBranchState(childNode, [...path, node.key], keys);
                     }
                 }
             } else {
