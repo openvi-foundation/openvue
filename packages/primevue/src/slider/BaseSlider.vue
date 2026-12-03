@@ -30,6 +30,10 @@ export default {
             type: Boolean,
             default: false
         },
+        ticks: {
+            type: Boolean,
+            default: false
+        },
         tabindex: {
             type: Number,
             default: 0

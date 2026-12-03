@@ -547,4 +547,279 @@ describe('Slider.vue value selection', () => {
             expect(wrapper.emitted('update:modelValue')).toBeUndefined();
         });
     });
+
+    describe('ticks', () => {
+        let observers;
+
+        class ResizeObserverStub {
+            constructor(callback) {
+                this.callback = callback;
+                this.disconnected = false;
+                observers.push(this);
+            }
+
+            observe() {}
+
+            disconnect() {
+                this.disconnected = true;
+            }
+        }
+
+        // jsdom has no layout, so the slider's measured length comes from here. Like a real 3px track, the cross
+        // axis is thin, and which axis is long follows the orientation class the DOM currently has.
+        const size = { width: 400, height: 400 };
+        const isVertical = (el) => el.classList.contains('p-slider-vertical');
+
+        beforeEach(() => {
+            observers = [];
+            Object.assign(size, { width: 400, height: 400 });
+            vi.stubGlobal('ResizeObserver', ResizeObserverStub);
+            vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function () {
+                return isVertical(this) ? 3 : size.width;
+            });
+            vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function () {
+                return isVertical(this) ? size.height : 3;
+            });
+        });
+
+        afterEach(() => {
+            vi.unstubAllGlobals();
+            vi.restoreAllMocks();
+        });
+
+        const mountTicks = async (props) => {
+            const wrapper = mount(Slider, {
+                props: {
+                    ticks: true,
+                    ...props,
+                    'onUpdate:modelValue': (value) => wrapper.setProps({ modelValue: value })
+                }
+            });
+
+            await wrapper.vm.$nextTick();
+
+            return wrapper;
+        };
+
+        const resize = async (wrapper, width) => {
+            size.width = width;
+            observers.forEach((observer) => observer.callback());
+            await wrapper.vm.$nextTick();
+        };
+
+        const ticksOf = (wrapper) => wrapper.findAll('.p-slider-tick');
+        const activeTicks = (wrapper) => ticksOf(wrapper).map((tick) => tick.classes().includes('p-slider-tick-active'));
+        const offsets = (wrapper, property = 'insetInlineStart') => ticksOf(wrapper).map((tick) => tick.element.style[property]);
+
+        it('should not render ticks by default', async () => {
+            const wrapper = await mountTicks({ modelValue: 50, step: 25, ticks: false });
+
+            expect(wrapper.find('.p-slider-ticks').exists()).toBe(false);
+        });
+
+        it('should render a tick at every step, including min and max', async () => {
+            const wrapper = await mountTicks({ modelValue: 50, step: 25 });
+
+            expect(offsets(wrapper)).toEqual(['0%', '25%', '50%', '75%', '100%']);
+        });
+
+        it('should use a step of 1 when no step is set', async () => {
+            const wrapper = await mountTicks({ modelValue: 2, min: 0, max: 10 });
+
+            expect(ticksOf(wrapper)).toHaveLength(11);
+        });
+
+        it('should stop at the last step when the range is not a multiple of the step', async () => {
+            const wrapper = await mountTicks({ modelValue: 0, min: 0, max: 10, step: 3 });
+
+            expect(wrapper.vm.tickValues).toEqual([0, 3, 6, 9]);
+        });
+
+        it('should keep decimal steps exact', async () => {
+            const wrapper = await mountTicks({ modelValue: 0, min: 0, max: 1, step: 0.1 });
+
+            expect(wrapper.vm.tickValues).toEqual([0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1]);
+        });
+
+        it('should align the ticks to a non-zero min', async () => {
+            const wrapper = await mountTicks({ modelValue: 5, min: 5, max: 25, step: 10 });
+
+            expect(wrapper.vm.tickValues).toEqual([5, 15, 25]);
+            expect(offsets(wrapper)).toEqual(['0%', '50%', '100%']);
+        });
+
+        it('should render no ticks when max is not greater than min', async () => {
+            const wrapper = await mountTicks({ modelValue: 0, min: 10, max: 10 });
+
+            expect(wrapper.find('.p-slider-ticks').exists()).toBe(false);
+        });
+
+        it('should render no ticks when the step is larger than the range', async () => {
+            const wrapper = await mountTicks({ modelValue: 0, min: 0, max: 10, step: 20 });
+
+            expect(wrapper.find('.p-slider-ticks').exists()).toBe(false);
+        });
+
+        describe('density', () => {
+            it('should hide the ticks when the steps are closer than 8px', async () => {
+                const wrapper = await mountTicks({ modelValue: 50 }); // 100 steps on 400px is 4px apart
+
+                expect(wrapper.find('.p-slider-ticks').exists()).toBe(false);
+            });
+
+            it('should show the ticks when the steps are exactly 8px apart', async () => {
+                const wrapper = await mountTicks({ modelValue: 50, step: 2 }); // 50 steps on 400px
+
+                expect(ticksOf(wrapper)).toHaveLength(51);
+            });
+
+            it('should show and hide the ticks as the slider is resized', async () => {
+                const wrapper = await mountTicks({ modelValue: 50, step: 10 });
+
+                expect(ticksOf(wrapper)).toHaveLength(11);
+
+                await resize(wrapper, 60);
+                expect(ticksOf(wrapper)).toHaveLength(0);
+
+                await resize(wrapper, 100);
+                expect(ticksOf(wrapper)).toHaveLength(11);
+            });
+
+            it('should measure the height when vertical', async () => {
+                size.width = 6;
+                size.height = 400;
+
+                const wrapper = await mountTicks({ modelValue: 50, step: 10, orientation: 'vertical' });
+
+                expect(ticksOf(wrapper)).toHaveLength(11);
+            });
+
+            it('should measure the new length after the orientation changes', async () => {
+                const wrapper = await mountTicks({ modelValue: 50, step: 10 });
+
+                expect(ticksOf(wrapper)).toHaveLength(11);
+
+                await wrapper.setProps({ orientation: 'vertical' });
+                await wrapper.vm.$nextTick();
+                expect(ticksOf(wrapper)).toHaveLength(11);
+
+                size.width = 60;
+                await wrapper.setProps({ orientation: 'horizontal' });
+                await wrapper.vm.$nextTick();
+                expect(ticksOf(wrapper)).toHaveLength(0);
+            });
+
+            it('should render nothing before the slider is measured', async () => {
+                size.width = 0;
+
+                const wrapper = await mountTicks({ modelValue: 50, step: 25 });
+
+                expect(wrapper.find('.p-slider-ticks').exists()).toBe(false);
+            });
+
+            it('should only observe the size while ticks are on', async () => {
+                const wrapper = await mountTicks({ modelValue: 50, step: 25, ticks: false });
+
+                expect(observers).toHaveLength(0);
+
+                await wrapper.setProps({ ticks: true });
+                expect(observers).toHaveLength(1);
+                expect(ticksOf(wrapper)).toHaveLength(5);
+
+                await wrapper.setProps({ ticks: false });
+                expect(observers[0].disconnected).toBe(true);
+                expect(ticksOf(wrapper)).toHaveLength(0);
+            });
+
+            it('should stop observing when unmounted', async () => {
+                const wrapper = await mountTicks({ modelValue: 50, step: 25 });
+
+                wrapper.unmount();
+
+                expect(observers[0].disconnected).toBe(true);
+            });
+        });
+
+        it('should mark the ticks up to the value as active', async () => {
+            const wrapper = await mountTicks({ modelValue: 50, step: 25 });
+
+            expect(activeTicks(wrapper)).toEqual([true, true, true, false, false]);
+            expect(ticksOf(wrapper)[2].attributes('data-p-active')).toBe('true');
+            expect(ticksOf(wrapper)[3].attributes('data-p-active')).toBe('false');
+        });
+
+        it('should mark the ticks between the range handles as active', async () => {
+            const wrapper = await mountTicks({ modelValue: [25, 75], range: true, step: 25 });
+
+            expect(activeTicks(wrapper)).toEqual([false, true, true, true, false]);
+        });
+
+        it('should mark the ticks between crossed range handles as active', async () => {
+            const wrapper = await mountTicks({ modelValue: [75, 25], range: true, step: 25 });
+
+            expect(activeTicks(wrapper)).toEqual([false, true, true, true, false]);
+        });
+
+        it('should update the active ticks when the value changes', async () => {
+            const wrapper = await mountTicks({ modelValue: 0, step: 25 });
+
+            await wrapper.find('[role="slider"]').trigger('keydown', { code: 'End' });
+
+            expect(activeTicks(wrapper)).toEqual([true, true, true, true, true]);
+        });
+
+        it('should place the ticks from the end when inverted', async () => {
+            const wrapper = await mountTicks({ modelValue: 50, step: 25, inverted: true });
+
+            expect(offsets(wrapper)).toEqual(['100%', '75%', '50%', '25%', '0%']);
+        });
+
+        it('should place the ticks from the bottom when vertical', async () => {
+            const wrapper = await mountTicks({ modelValue: 50, step: 50, orientation: 'vertical' });
+
+            expect(offsets(wrapper, 'bottom')).toEqual(['0%', '50%', '100%']);
+        });
+
+        it('should hide the ticks from assistive technology', async () => {
+            const wrapper = await mountTicks({ modelValue: 50, step: 50 });
+
+            expect(wrapper.find('.p-slider-ticks').attributes('aria-hidden')).toBe('true');
+        });
+
+        it('should position the ticks layer inline only when unstyled', async () => {
+            const styled = await mountTicks({ modelValue: 50, step: 50 });
+            const unstyled = await mountTicks({ modelValue: 50, step: 50, unstyled: true });
+
+            expect(styled.find('[data-pc-section="ticks"]').element.style.position).toBe('');
+            expect(unstyled.find('[data-pc-section="ticks"]').element.style.position).toBe('absolute');
+            expect(unstyled.find('[data-pc-section="ticks"]').element.style.inset).toBe('0');
+        });
+
+        it('should select the step under the pointer when a tick is clicked', async () => {
+            const wrapper = await mountTicks({ modelValue: 0, step: 25 });
+
+            wrapper.element.getBoundingClientRect = () => ({ left: 0, top: 0 });
+            await ticksOf(wrapper)[3].trigger('click', { pageX: 300 });
+
+            expect(wrapper.props('modelValue')).toBe(75);
+        });
+
+        it('should pass the tick value and active state to pass-through', async () => {
+            const wrapper = await mountTicks({
+                modelValue: 50,
+                step: 50,
+                pt: {
+                    ticks: { 'data-layer': 'yes' },
+                    tick: ({ context }) => ({ 'data-value': context.value, 'data-active': context.active })
+                }
+            });
+
+            expect(wrapper.find('.p-slider-ticks').attributes('data-layer')).toBe('yes');
+            expect(ticksOf(wrapper).map((tick) => [tick.attributes('data-value'), tick.attributes('data-active')])).toEqual([
+                ['0', 'true'],
+                ['50', 'true'],
+                ['100', 'false']
+            ]);
+        });
+    });
 });
