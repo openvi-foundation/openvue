@@ -62651,6 +62651,14 @@
                             "description": "Defines valid properties."
                         },
                         {
+                            "name": "context",
+                            "optional": false,
+                            "readonly": false,
+                            "type": "SliderContext",
+                            "default": "",
+                            "description": "Defines current options."
+                        },
+                        {
                             "name": "attrs",
                             "optional": false,
                             "readonly": false,
@@ -62698,6 +62706,22 @@
                             "description": "Used to pass attributes to the range's DOM element."
                         },
                         {
+                            "name": "ticks",
+                            "optional": true,
+                            "readonly": false,
+                            "type": "SliderPassThroughOptionType",
+                            "default": "",
+                            "description": "Used to pass attributes to the ticks' DOM element."
+                        },
+                        {
+                            "name": "tick",
+                            "optional": true,
+                            "readonly": false,
+                            "type": "SliderPassThroughOptionType",
+                            "default": "",
+                            "description": "Used to pass attributes to the tick's DOM element."
+                        },
+                        {
                             "name": "handle",
                             "optional": true,
                             "readonly": false,
@@ -62741,6 +62765,29 @@
                             "optional": false,
                             "readonly": false,
                             "type": "any"
+                        }
+                    ],
+                    "methods": []
+                },
+                "SliderContext": {
+                    "description": "Defines current options in Slider component.",
+                    "relatedProp": "",
+                    "props": [
+                        {
+                            "name": "value",
+                            "optional": false,
+                            "readonly": false,
+                            "type": "number",
+                            "default": "",
+                            "description": "Value of the step this tick marks."
+                        },
+                        {
+                            "name": "active",
+                            "optional": false,
+                            "readonly": false,
+                            "type": "boolean",
+                            "default": "false",
+                            "description": "Whether the tick is inside the selected range."
                         }
                     ],
                     "methods": []
@@ -62843,6 +62890,14 @@
                             "type": "boolean",
                             "default": "false",
                             "description": "When speficed, allows two boundary values to be picked."
+                        },
+                        {
+                            "name": "ticks",
+                            "optional": true,
+                            "readonly": false,
+                            "type": "boolean",
+                            "default": "false",
+                            "description": "When present, a tick mark is displayed at every step. Ticks are hidden when the steps are too close together to tell apart."
                         },
                         {
                             "name": "invalid",
@@ -63009,6 +63064,10 @@
                     "description": "Custom passthrough attributes for each DOM elements",
                     "props": []
                 },
+                "SliderContext": {
+                    "description": "Defines current options in Slider component.",
+                    "props": []
+                },
                 "SliderSlideEndEvent": {
                     "description": "Custom slide end event.",
                     "props": []
@@ -63080,6 +63139,20 @@
                             "readonly": false,
                             "value": "\"p-slider-range\"",
                             "description": "Class name of the range element"
+                        },
+                        {
+                            "name": "ticks",
+                            "optional": false,
+                            "readonly": false,
+                            "value": "\"p-slider-ticks\"",
+                            "description": "Class name of the ticks element"
+                        },
+                        {
+                            "name": "tick",
+                            "optional": false,
+                            "readonly": false,
+                            "value": "\"p-slider-tick\"",
+                            "description": "Class name of the tick element"
                         },
                         {
                             "name": "handle",

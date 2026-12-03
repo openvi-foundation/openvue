@@ -1,6 +1,17 @@
 <template>
     <div :class="cx('root')" @click="onBarClick" v-bind="ptmi('root')" :data-p-sliding="false" :data-p="dataP">
         <span :class="cx('range')" :style="[sx('range'), rangeStyle()]" v-bind="ptm('range')" :data-p="dataP"></span>
+        <span v-if="tickValues.length" :class="cx('ticks')" :style="sx('ticks', isUnstyled)" aria-hidden="true" v-bind="ptm('ticks')" :data-p="dataP">
+            <span
+                v-for="tick of tickValues"
+                :key="tick"
+                :class="cx('tick', { active: isTickActive(tick) })"
+                :style="[sx('tick'), positionStyle(getPosition(tick))]"
+                v-bind="getTickPTOptions(tick)"
+                :data-p-active="isTickActive(tick)"
+                :data-p="dataP"
+            ></span>
+        </span>
         <span
             v-if="!range"
             :class="cx('handle')"
@@ -75,6 +86,9 @@ import { cn } from '@openuxkit/utils';
 import { getAttribute, getWindowScrollLeft, getWindowScrollTop, isRTL } from '@openuxkit/utils/dom';
 import BaseSlider from './BaseSlider.vue';
 
+// Below this many pixels between two steps the ticks would merge into a line, so none are drawn.
+const MIN_TICK_SPACING = 8;
+
 export default {
     name: 'Slider',
     extends: BaseSlider,
@@ -88,8 +102,30 @@ export default {
     barHeight: null,
     dragListener: null,
     dragEndListener: null,
+    resizeObserver: null,
+    data() {
+        return {
+            trackLength: null
+        };
+    },
+    watch: {
+        ticks(newValue) {
+            newValue ? this.bindResizeObserver() : this.unbindResizeObserver();
+        },
+        orientation: {
+            // After render, so the new orientation's length is measured, not the old one's.
+            flush: 'post',
+            handler() {
+                if (this.ticks) this.updateTrackLength();
+            }
+        }
+    },
+    mounted() {
+        if (this.ticks) this.bindResizeObserver();
+    },
     beforeUnmount() {
         this.unbindDragListeners();
+        this.unbindResizeObserver();
     },
     methods: {
         updateDomData() {
@@ -270,6 +306,23 @@ export default {
                 document.addEventListener('mouseup', this.dragEndListener);
             }
         },
+        updateTrackLength() {
+            this.trackLength = this.horizontal ? this.$el.offsetWidth : this.$el.offsetHeight;
+        },
+        bindResizeObserver() {
+            this.updateTrackLength();
+
+            if (!this.resizeObserver && typeof ResizeObserver !== 'undefined') {
+                this.resizeObserver = new ResizeObserver(() => this.updateTrackLength());
+                this.resizeObserver.observe(this.$el);
+            }
+        },
+        unbindResizeObserver() {
+            if (this.resizeObserver) {
+                this.resizeObserver.disconnect();
+                this.resizeObserver = null;
+            }
+        },
         unbindDragListeners() {
             if (this.dragListener) {
                 document.removeEventListener('mousemove', this.dragListener);
@@ -313,6 +366,26 @@ export default {
         },
         rangeEndHandleStyle() {
             return this.positionStyle(this.rangeEndPosition);
+        },
+        getPosition(value) {
+            return ((value - this.min) * 100) / (this.max - this.min);
+        },
+        isTickActive(tick) {
+            if (this.range) {
+                const [start, end] = this.value;
+
+                return tick >= Math.min(start, end) && tick <= Math.max(start, end);
+            }
+
+            return tick <= this.value;
+        },
+        getTickPTOptions(tick) {
+            return this.ptm('tick', {
+                context: {
+                    value: tick,
+                    active: this.isTickActive(tick)
+                }
+            });
         }
     },
     computed: {
@@ -330,6 +403,16 @@ export default {
             const decimals = (number) => String(number).split('.')[1]?.length ?? 0;
 
             return Math.max(decimals(this.stepSize), decimals(this.min));
+        },
+        tickValues() {
+            if (!this.ticks || !this.trackLength || !(this.max > this.min)) return [];
+
+            const steps = Math.floor((this.max - this.min) / this.stepSize + 1e-9);
+            const spacing = (this.trackLength * this.stepSize) / (this.max - this.min);
+
+            if (steps < 1 || spacing < MIN_TICK_SPACING) return [];
+
+            return Array.from({ length: steps + 1 }, (_, i) => this.roundToPrecision(this.min + i * this.stepSize));
         },
         horizontal() {
             return this.orientation === 'horizontal';

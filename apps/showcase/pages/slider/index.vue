@@ -22,6 +22,7 @@ import InputDoc from '@/doc/slider/InputDoc.vue';
 import InvertedDoc from '@/doc/slider/InvertedDoc.vue';
 import RangeDoc from '@/doc/slider/RangeDoc.vue';
 import StepDoc from '@/doc/slider/StepDoc.vue';
+import TicksDoc from '@/doc/slider/TicksDoc.vue';
 import VerticalDoc from '@/doc/slider/VerticalDoc.vue';
 import PlaygroundDoc from '@/doc/slider/PlaygroundDoc.vue';
 import PTComponent from '@/doc/slider/pt/index.vue';
@@ -55,6 +56,11 @@ export default {
                     id: 'step',
                     label: 'Step',
                     component: StepDoc
+                },
+                {
+                    id: 'ticks',
+                    label: 'Ticks',
+                    component: TicksDoc
                 },
                 {
                     id: 'range',
