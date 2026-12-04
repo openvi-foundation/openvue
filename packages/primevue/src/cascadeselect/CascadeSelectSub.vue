@@ -37,6 +37,7 @@
                 </div>
                 <CascadeSelectSub
                     v-if="isOptionGroup(processedOption) && isOptionActive(processedOption)"
+                    ref="optionList"
                     role="group"
                     :class="cx('optionList')"
                     :selectId="selectId"
@@ -64,6 +65,7 @@
 </template>
 
 <script>
+import { getViewport, isRTL } from '@openuxkit/utils/dom';
 import { equals, isNotEmpty, resolveFieldData } from '@openuxkit/utils/object';
 import BaseComponent from '@openvue/core/basecomponent';
 import AngleRightIcon from '@openvue/icons/angleright';
@@ -150,6 +152,41 @@ export default {
         },
         containerRef(el) {
             this.container = el;
+        },
+        align() {
+            if (!this.container) return;
+
+            // Measure from the default position, after the parent list, so aligning again gives the same result
+            this.container.style.top = '';
+            this.container.style.insetInlineStart = '';
+            this.container.style.insetInlineEnd = '';
+
+            // The insets are relative to the containing block, which is the parent list with the default styles
+            const viewport = getViewport();
+            const parent = (this.container.offsetParent ?? this.container.parentElement).getBoundingClientRect();
+            const list = this.container.getBoundingClientRect();
+            const spaceAfter = isRTL(this.container) ? parent.left : viewport.width - parent.right;
+            const spaceBefore = isRTL(this.container) ? viewport.width - parent.right : parent.left;
+
+            // Open before the parent list when the list doesn't fit after it and there is more space before it
+            if (list.width > spaceAfter && spaceBefore > spaceAfter) {
+                this.container.style.insetInlineStart = 'auto';
+                this.container.style.insetInlineEnd = '100%';
+            }
+
+            // Move up to keep the bottom inside the viewport, but not past its top, so the first options stay reachable
+            const shift = Math.min(list.bottom - viewport.height, list.top);
+
+            if (shift > 0) {
+                this.container.style.top = `${-shift}px`;
+            }
+        },
+        alignOptionLists() {
+            // Outer lists first, as a nested list is measured from where its parent list ends up
+            this.$refs.optionList?.forEach((optionList) => {
+                optionList.align();
+                optionList.alignOptionLists();
+            });
         },
         listAriaLabel() {
             return this.$primevue.config.locale.aria ? this.$primevue.config.locale.aria.listLabel : undefined;
