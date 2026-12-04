@@ -59,6 +59,7 @@
                     <slot name="header" :value="d_value" :options="options" />
                     <div :class="cx('listContainer')" v-bind="ptm('listContainer')">
                         <CascadeSelectSub
+                            ref="list"
                             :id="$id + '_tree'"
                             role="tree"
                             aria-orientation="horizontal"
@@ -134,6 +135,12 @@ export default {
     watch: {
         options() {
             this.autoUpdateModel();
+        },
+        activeOptionPath: {
+            handler() {
+                this.alignOptionLists();
+            },
+            flush: 'post'
         }
     },
     mounted() {
@@ -537,6 +544,7 @@ export default {
 
             addStyle(el, { position: 'absolute', top: '0' });
             this.alignOverlay();
+            this.alignOptionLists();
             this.scrollInView();
 
             // Issue: #7508
@@ -545,6 +553,8 @@ export default {
             OverlayRegistry.register(el, this.$el);
         },
         onOverlayAfterEnter() {
+            // The enter transition transforms the overlay, so lists aligned in onOverlayEnter were measured slightly off
+            this.alignOptionLists();
             this.bindOutsideClickListener();
             this.bindScrollListener();
             this.bindResizeListener();
@@ -571,6 +581,12 @@ export default {
             } else {
                 this.overlay.style.minWidth = getOuterWidth(this.$el) + 'px';
                 absolutePosition(this.overlay, this.$el);
+            }
+        },
+        alignOptionLists() {
+            // Nested lists are stacked inline in mobile mode and need no position
+            if (this.overlay && !this.queryMatches) {
+                this.$refs.list?.alignOptionLists();
             }
         },
         bindOutsideClickListener() {

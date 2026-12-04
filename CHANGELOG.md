@@ -19,6 +19,7 @@ All packages in this repository are released together under a single version.
 
 ### Fixed
 
+- `CascadeSelect` nested option lists stay on screen. A list that doesn't fit after its parent list opens on the other side, also in RTL, and a list that would run past the bottom of the viewport moves up, but never above its top, so the first options are always reachable. A list taller than the viewport can still be cut off at the bottom. ([#610](https://github.com/openvi-foundation/openvue/issues/610))
 - `Slider` left and right arrow keys now move the handle the way they point in RTL. ([#726](https://github.com/openvi-foundation/openvue/issues/726))
 - A disabled `Slider` can no longer be focused with Tab or changed with the keyboard. ([#744](https://github.com/openvi-foundation/openvue/issues/744))
 - `OrderList`, `PickList` and `Listbox` with `multiple` are no longer slow with many selected objects and no `dataKey`. ([#730](https://github.com/openvi-foundation/openvue/issues/730))
