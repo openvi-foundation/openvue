@@ -26,6 +26,10 @@ export interface SliderPassThroughMethodOptions {
      */
     props: SliderProps;
     /**
+     * Defines current options.
+     */
+    context: SliderContext;
+    /**
      * Defines valid attributes.
      */
     attrs: any;
@@ -53,6 +57,14 @@ export interface SliderPassThroughOptions {
      */
     range?: SliderPassThroughOptionType;
     /**
+     * Used to pass attributes to the ticks' DOM element.
+     */
+    ticks?: SliderPassThroughOptionType;
+    /**
+     * Used to pass attributes to the tick's DOM element.
+     */
+    tick?: SliderPassThroughOptionType;
+    /**
      * Used to pass attributes to the handle's DOM element.
      */
     handle?: SliderPassThroughOptionType;
@@ -76,6 +88,21 @@ export interface SliderPassThroughOptions {
  */
 export interface SliderPassThroughAttributes {
     [key: string]: any;
+}
+
+/**
+ * Defines current options in Slider component.
+ */
+export interface SliderContext {
+    /**
+     * Value of the step this tick marks.
+     */
+    value: number;
+    /**
+     * Whether the tick is inside the selected range.
+     * @defaultValue false
+     */
+    active: boolean;
 }
 
 /**
@@ -139,6 +166,11 @@ export interface SliderProps {
      * @defaultValue false
      */
     range?: boolean | undefined;
+    /**
+     * When present, a tick mark is displayed at every step. Ticks are hidden when the steps are too close together to tell apart.
+     * @defaultValue false
+     */
+    ticks?: boolean | undefined;
     /**
      * When present, it specifies that the component should have invalid state style.
      * @defaultValue false

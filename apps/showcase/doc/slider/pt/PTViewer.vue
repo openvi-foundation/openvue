@@ -1,6 +1,6 @@
 <template>
     <DocPTViewer :docs="docs">
-        <Slider v-model="value" class="w-56" />
+        <Slider v-model="value" :step="20" ticks class="w-56" />
     </DocPTViewer>
 </template>
 

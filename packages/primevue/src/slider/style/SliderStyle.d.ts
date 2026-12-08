@@ -19,6 +19,14 @@ export enum SliderClasses {
      */
     range = 'p-slider-range',
     /**
+     * Class name of the ticks element
+     */
+    ticks = 'p-slider-ticks',
+    /**
+     * Class name of the tick element
+     */
+    tick = 'p-slider-tick',
+    /**
      * Class name of the handle element
      */
     handle = 'p-slider-handle'
