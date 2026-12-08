@@ -1046,15 +1046,16 @@ export default {
         hasSelectedOption() {
             return this.$filled;
         },
-        label() {
-            const selectedOptionIndex = this.findSelectedOptionIndex();
+        selectedOption() {
+            const options = this.optionGroupLabel ? this.flatOptions(this.options) : this.options || [];
 
-            return selectedOptionIndex !== -1 ? this.getOptionLabel(this.visibleOptions[selectedOptionIndex]) : this.placeholder || 'p-emptylabel';
+            return options.find((option) => this.isValidSelectedOption(option));
+        },
+        label() {
+            return this.selectedOption !== undefined ? this.getOptionLabel(this.selectedOption) : this.placeholder || 'p-emptylabel';
         },
         editableInputValue() {
-            const selectedOptionIndex = this.findSelectedOptionIndex();
-
-            return selectedOptionIndex !== -1 ? this.getOptionLabel(this.visibleOptions[selectedOptionIndex]) : this.d_value || '';
+            return this.selectedOption !== undefined ? this.getOptionLabel(this.selectedOption) : this.d_value || '';
         },
         equalityKey() {
             return this.optionValue ? null : this.dataKey;
