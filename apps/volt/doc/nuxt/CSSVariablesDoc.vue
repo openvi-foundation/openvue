@@ -63,7 +63,7 @@ const code = ref(`
  * For example;
  * @custom-variant dark (&:where(.app-dark, .app-dark *));
  * should match to;
- * :root[class="app-dark"]
+ * :root.app-dark
 */
 @media (prefers-color-scheme: dark) {
     :root {
