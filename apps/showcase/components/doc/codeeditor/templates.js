@@ -123,7 +123,7 @@ import PrimeUI from 'tailwindcss-primeui';
 
 export default {
     content: ['./index.html', './src/**/*.{vue,js,ts,jsx,tsx}'],
-    darkMode: ['selector', '[class="p-dark"]'],
+    darkMode: ['selector', '.p-dark'],
     plugins: [PrimeUI]
 };
 `
@@ -962,7 +962,7 @@ const staticStyles = {
     --overlay-background: #ffffff;
 }
 
-:root[class='p-dark'] {
+:root.p-dark {
     --body-bg: var(--p-surface-950);
     --body-text-color: var(--p-surface-50);
     --card-border: 1px solid transparent;
