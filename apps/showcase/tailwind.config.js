@@ -2,7 +2,7 @@
 import PrimeUI from 'tailwindcss-primeui';
 
 export default {
-    darkMode: ['selector', '[class="p-dark"]'],
+    darkMode: ['selector', '.p-dark'],
     content: ['./pages/**/*.vue', './layouts/**/*.vue', './components/**/*.{js,vue,ts}', './doc/**/*.{js,vue,ts}', './error.vue'],
     plugins: [PrimeUI],
     theme: {

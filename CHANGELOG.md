@@ -26,6 +26,7 @@ All packages in this repository are released together under a single version.
 - `OrderList`, `PickList` and `Listbox` with `multiple` are no longer slow with many selected objects and no `dataKey`. ([#730](https://github.com/openvi-foundation/openvue/issues/730))
 - `TreeSelect` with a preselected value now expands only the parents of the selected node. Before, it could also expand sibling branches that come before it. ([#750](https://github.com/openvi-foundation/openvue/issues/750))
 - `DataTable` with a `selectionMode="multiple"` column stays fast with many selected rows. If selected rows are copies, such as rows loaded again from a server, set `dataKey` to get the speedup. With `dataKey`, row checkboxes also update when you change a `ref` or `reactive` selection array in place. ([#729](https://github.com/openvi-foundation/openvue/issues/729))
+- Showcase: dark mode covers the whole page when `<html>` has other classes, such as ones a browser extension adds. Before, only the components turned dark. ([#756](https://github.com/openvi-foundation/openvue/pull/756))
 
 ## [1.2.0] - 2026-11-24
 
