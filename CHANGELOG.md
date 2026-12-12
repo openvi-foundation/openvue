@@ -19,6 +19,7 @@ All packages in this repository are released together under a single version.
 
 ### Fixed
 
+- `CascadeSelect` nested option lists stay on screen. A list that doesn't fit after its parent list opens on the other side, also in RTL, and a list that would run past the bottom of the viewport moves up, but never above its top, so the first options are always reachable. A list taller than the viewport can still be cut off at the bottom. ([#610](https://github.com/openvi-foundation/openvue/issues/610))
 - `Slider` left and right arrow keys now move the handle the way they point in RTL. ([#726](https://github.com/openvi-foundation/openvue/issues/726))
 - A disabled `Slider` can no longer be focused with Tab or changed with the keyboard. ([#744](https://github.com/openvi-foundation/openvue/issues/744))
 - `AutoComplete` with `forceSelection` selects only the option you click. Before, when the typed text matched another option's label, e.g. "Berlin" while clicking "Berlin 2", that option was selected first and both emitted `update:modelValue` and `option-select`. ([#600](https://github.com/openvi-foundation/openvue/issues/600))

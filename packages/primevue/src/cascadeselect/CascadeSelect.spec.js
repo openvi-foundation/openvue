@@ -138,6 +138,118 @@ describe('CascadeSelect.vue', () => {
         expect(wrapper.find('.p-cascadeselect-group-icon').classes()).toContain('pi-bell');
     });
 
+    describe('nested list position', () => {
+        // jsdom has no layout or offsetParent: every nested list and its parent element get these rects, in a 1024x768 viewport
+        const rects = { parent: null, list: null };
+        const measured = [];
+        let getBoundingClientRect;
+        let getComputedStyle;
+
+        const rect = ({ left, top, width, height }) => ({ left, top, width, height, right: left + width, bottom: top + height });
+        const optionLists = () => wrapper.findAll('.p-cascadeselect-option-list').map((optionList) => optionList.element);
+
+        const openFirstGroup = async () => {
+            await wrapper.trigger('click');
+            await wrapper.findAll('.p-cascadeselect-option-content')[0].trigger('click');
+        };
+
+        beforeEach(() => {
+            rects.parent = rect({ left: 100, top: 100, width: 200, height: 40 });
+            rects.list = rect({ left: 300, top: 100, width: 200, height: 200 });
+            measured.length = 0;
+            getBoundingClientRect = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function () {
+                if (this.getAttribute('data-pc-section') === 'optionlist') {
+                    measured.push(this);
+
+                    return rects.list;
+                }
+
+                return this.getAttribute('data-pc-section') === 'option' ? rects.parent : rect({ left: 0, top: 0, width: 0, height: 0 });
+            });
+        });
+
+        afterEach(() => {
+            getBoundingClientRect.mockRestore();
+            getComputedStyle?.mockRestore();
+        });
+
+        it('should open a nested list after its parent list when it fits', async () => {
+            await openFirstGroup();
+
+            expect(measured).toEqual(optionLists());
+            expect(optionLists()[0].style.insetInlineStart).toBe('');
+            expect(optionLists()[0].style.top).toBe('');
+        });
+
+        it('should open a nested list before its parent list when it does not fit after it', async () => {
+            rects.parent = rect({ left: 700, top: 100, width: 200, height: 40 });
+            rects.list = rect({ left: 900, top: 100, width: 300, height: 200 });
+
+            await openFirstGroup();
+
+            expect(optionLists()[0].style.insetInlineStart).toBe('auto');
+            expect(optionLists()[0].style.insetInlineEnd).toBe('100%');
+        });
+
+        it('should keep a nested list after its parent list when there is less space before it', async () => {
+            rects.parent = rect({ left: 50, top: 100, width: 800, height: 40 });
+            rects.list = rect({ left: 850, top: 100, width: 300, height: 200 });
+
+            await openFirstGroup();
+
+            expect(optionLists()[0].style.insetInlineEnd).toBe('');
+        });
+
+        it('should open a nested list before its parent list in RTL when it does not fit after it', async () => {
+            const computedStyle = window.getComputedStyle;
+
+            // jsdom doesn't inherit direction from a dir attribute
+            getComputedStyle = vi.spyOn(window, 'getComputedStyle').mockImplementation((element) => Object.assign(computedStyle(element), { direction: 'rtl' }));
+            rects.parent = rect({ left: 100, top: 100, width: 200, height: 40 });
+            rects.list = rect({ left: -200, top: 100, width: 300, height: 200 });
+
+            await openFirstGroup();
+
+            expect(optionLists()[0].style.insetInlineEnd).toBe('100%');
+        });
+
+        it('should move a nested list up just enough to keep it inside the viewport', async () => {
+            rects.list = rect({ left: 300, top: 600, width: 200, height: 300 });
+
+            await openFirstGroup();
+
+            expect(optionLists()[0].style.top).toBe('-132px');
+        });
+
+        it('should start a nested list taller than the viewport at the top of the viewport', async () => {
+            rects.list = rect({ left: 300, top: 300, width: 200, height: 900 });
+
+            await openFirstGroup();
+
+            expect(optionLists()[0].style.top).toBe('-300px');
+        });
+
+        it('should align outer lists before nested ones when opening with a selected value', async () => {
+            await wrapper.setProps({ modelValue: { cname: 'Sydney', code: 'A-SY' } });
+            await wrapper.trigger('click');
+            measured.length = 0;
+
+            wrapper.vm.onOverlayEnter(wrapper.vm.overlay);
+
+            expect(optionLists().length).toBe(2);
+            expect(measured).toEqual(optionLists());
+        });
+
+        it('should not align nested lists in mobile mode', async () => {
+            wrapper.vm.queryMatches = true;
+
+            await openFirstGroup();
+
+            expect(optionLists().length).toBe(1);
+            expect(measured).toEqual([]);
+        });
+    });
+
     describe('nested overlays', () => {
         let overlay;
         let owner;
