@@ -19,6 +19,7 @@ All packages in this repository are released together under a single version.
 
 ### Fixed
 
+- `PanelMenu` no longer keeps an item highlighted after you click it and move the mouse away. The focus highlight now shows only when you use the keyboard. ([#66](https://github.com/openvi-foundation/openvue/issues/66))
 - `Slider` left and right arrow keys now move the handle the way they point in RTL. ([#726](https://github.com/openvi-foundation/openvue/issues/726))
 - A disabled `Slider` can no longer be focused with Tab or changed with the keyboard. ([#744](https://github.com/openvi-foundation/openvue/issues/744))
 - `AutoComplete` with `forceSelection` selects only the option you click. Before, when the typed text matched another option's label, e.g. "Berlin" while clicking "Berlin 2", that option was selected first and both emitted `update:modelValue` and `option-select`. ([#600](https://github.com/openvi-foundation/openvue/issues/600))
