@@ -25,6 +25,7 @@
             @keydown="onInputKeyDown"
             @keypress="onInputKeyPress"
             @paste="onPaste"
+            @cut="onCut"
             @click="onInputClick"
             @focus="onInputFocus"
             @blur="onInputBlur"
@@ -594,7 +595,8 @@ export default {
             }
         },
         onInputKeyPress(event) {
-            if (this.readonly) {
+            // Safari sends keypress for Cmd/Ctrl shortcuts, cancelling it would block select all, copy, cut and paste
+            if (this.readonly || event.ctrlKey || event.metaKey) {
                 return;
             }
 
@@ -611,23 +613,45 @@ export default {
             }
         },
         onPaste(event) {
+            // a paste is cancelled below, so no input event follows to reset the Ctrl/Cmd flag
+            this.isSpecialChar = false;
+
             if (this.readonly || this.disabled) {
                 return;
             }
 
             event.preventDefault();
             let data = (event.clipboardData || window['clipboardData']).getData('Text');
-            if (this.inputId === 'integeronly' && /[^\d-]/.test(data)) {
-                return;
-            }
 
             if (data) {
                 let filteredData = this.parseValue(data);
 
-                if (filteredData != null) {
-                    this.insert(event, filteredData.toString());
+                // a field that shows no fraction digits would round a pasted fraction away
+                if (filteredData == null || (this.numberFormat.resolvedOptions().maximumFractionDigits === 0 && String(filteredData).includes('.'))) {
+                    return;
                 }
+
+                this.insert(event, filteredData.toString());
             }
+        },
+        onCut(event) {
+            // the input event of a cut would otherwise restore the value saved on the Ctrl/Cmd keydown
+            this.isSpecialChar = false;
+
+            if (this.readonly || this.disabled || !event.clipboardData) {
+                return;
+            }
+
+            const input = this.$refs.input.$el;
+            const { selectionStart, selectionEnd, value } = input;
+
+            if (selectionStart === selectionEnd) {
+                return;
+            }
+
+            event.preventDefault();
+            event.clipboardData.setData('text/plain', value.slice(selectionStart, selectionEnd));
+            this.updateValue(event, this.deleteRange(value, selectionStart, selectionEnd), null, 'delete-range');
         },
         onClearClick(event) {
             this.updateModel(event, null);
