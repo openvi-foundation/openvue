@@ -84,6 +84,7 @@ export default {
     resizeListener: null,
     resizeObserver: null,
     initialized: false,
+    unwatchItems: null,
     watch: {
         numToleratedItems(newValue) {
             this.d_numToleratedItems = newValue;
@@ -93,20 +94,12 @@ export default {
                 this.d_loading = newValue;
             }
         },
-        items: {
-            handler(newValue, oldValue) {
-                if (!oldValue || oldValue.length !== (newValue || []).length || typeof this.getItemSize === 'function') {
-                    this.init();
-                    this.calculateAutoSize();
-                }
-            },
-            deep: true
-        },
         itemSize() {
             this.init();
             this.calculateAutoSize();
         },
-        getItemSize() {
+        getItemSize(newValue, oldValue) {
+            typeof newValue !== typeof oldValue && this.watchItems();
             this.init();
             this.calculateAutoSize();
         },
@@ -121,6 +114,9 @@ export default {
             this.init();
             this.calculateAutoSize();
         }
+    },
+    created() {
+        this.watchItems();
     },
     mounted() {
         this.viewInit();
@@ -137,6 +133,19 @@ export default {
         this.initialized = false;
     },
     methods: {
+        watchItems() {
+            this.unwatchItems?.();
+            this.unwatchItems =
+                typeof this.getItemSize === 'function'
+                    ? this.$watch('items', this.onItemsChange, { deep: true })
+                    : this.$watch('items', (newValue, oldValue) => {
+                          if (!oldValue || oldValue.length !== (newValue || []).length) this.onItemsChange();
+                      });
+        },
+        onItemsChange() {
+            this.init();
+            this.calculateAutoSize();
+        },
         viewInit() {
             if (isVisible(this.element)) {
                 this.setContentEl(this.content);

@@ -1,6 +1,7 @@
 import { mount } from '@vue/test-utils';
-import { reactive } from 'vue';
+import { nextTick, reactive } from 'vue';
 import Tree from './Tree.vue';
+import TreeNode from './TreeNode.vue';
 
 describe('Tree.vue', () => {
     let wrapper;
@@ -124,6 +125,63 @@ describe('Tree.vue', () => {
 
         expect(wrapper.emitted('node-expand')[0][0]).toBe(nodes[0]);
         expect(wrapper.text()).toContain('Node 0 child');
+    });
+
+    describe('tab index', () => {
+        const nodes = () => [
+            { key: '0', label: 'Node 0', children: [{ key: '0-0', label: 'Node 0-0' }] },
+            { key: '1', label: 'Node 1', children: [{ key: '1-0', label: 'Node 1-0' }] },
+            { key: '2', label: 'Node 2' }
+        ];
+
+        const tabbableLabels = (wrapper) =>
+            wrapper
+                .findAll('[role="treeitem"]')
+                .filter((node) => node.element.tabIndex === 0)
+                .map((node) => node.attributes('aria-label'));
+
+        let tree;
+
+        afterEach(() => {
+            tree?.unmount();
+            tree = undefined;
+            vi.restoreAllMocks();
+        });
+
+        it('should make only the first node tabbable', async () => {
+            tree = mount(Tree, { attachTo: document.body, props: { value: nodes(), expandedKeys: { 0: true, 1: true } } });
+            await nextTick();
+
+            expect(tabbableLabels(tree)).toEqual(['Node 0']);
+        });
+
+        it('should make only the selected node tabbable', async () => {
+            tree = mount(Tree, { attachTo: document.body, props: { value: nodes(), expandedKeys: { 0: true, 1: true }, selectionMode: 'single', selectionKeys: { '1-0': true } } });
+            await nextTick();
+
+            expect(tabbableLabels(tree)).toEqual(['Node 1-0']);
+        });
+
+        it('should keep one tabbable node after a node is expanded', async () => {
+            tree = mount(Tree, { attachTo: document.body, props: { value: nodes() } });
+            await nextTick();
+
+            await tree.find('.p-tree-node-toggle-button').trigger('click');
+            await nextTick();
+
+            expect(tree.text()).toContain('Node 0-0');
+            expect(tabbableLabels(tree)).toEqual(['Node 0']);
+        });
+
+        it('should set tab indexes once per render, not once per node', async () => {
+            const setAllNodesTabIndexes = vi.spyOn(TreeNode.methods, 'setAllNodesTabIndexes');
+            const value = Array.from({ length: 50 }, (_, i) => ({ key: `${i}`, label: `Node ${i}` }));
+
+            tree = mount(Tree, { attachTo: document.body, props: { value } });
+            await nextTick();
+
+            expect(setAllNodesTabIndexes).toHaveBeenCalledTimes(1);
+        });
     });
 
     it('should render icon', ({ expect }) => {
