@@ -1,5 +1,6 @@
-import { mount } from '@vue/test-utils';
+import { flushPromises, mount } from '@vue/test-utils';
 import PrimeVue from 'openvue/config';
+import { defineComponent, h, nextTick, reactive } from 'vue';
 import VirtualScroller from './VirtualScroller.vue';
 
 window.ResizeObserver = class {
@@ -55,6 +56,80 @@ describe('VirtualScroller.vue', () => {
             expect(wrapper.vm.getIndexAtOffset(0)).toBe(0);
             expect(wrapper.vm.getIndexAtOffset(90)).toBe(3);
             expect(wrapper.vm.getIndexAtOffset(599)).toBe(19);
+        });
+    });
+
+    describe('items watcher (getItemSize not provided)', () => {
+        const countInits = (wrapper) => {
+            const init = wrapper.vm.init;
+            const counter = { calls: 0 };
+
+            wrapper.vm.init = (...args) => {
+                counter.calls++;
+
+                return init.apply(wrapper.vm, args);
+            };
+
+            return counter;
+        };
+
+        it('should update when items is replaced by a longer array', async () => {
+            const wrapper = mountScroller();
+
+            await wrapper.setProps({ items: buildItems(30) });
+
+            expect(wrapper.vm.spacerStyle.height).toBe('900px');
+        });
+
+        it('should not init when items is replaced by an array of the same length', async () => {
+            const wrapper = mountScroller();
+            const inits = countInits(wrapper);
+
+            await wrapper.setProps({ items: buildItems(20) });
+
+            expect(inits.calls).toBe(0);
+        });
+
+        it('should not init when an item changes in place', async () => {
+            const items = reactive(buildItems(20));
+            const wrapper = mountScroller({ items });
+            const inits = countInits(wrapper);
+
+            items[0].id = 100;
+            items[1] = { id: 101 };
+            await nextTick();
+
+            expect(inits.calls).toBe(0);
+        });
+
+        it('should not emit another lazy-load when items is pushed to in place', async () => {
+            const items = reactive(buildItems(20));
+            const wrapper = mountScroller({ items, lazy: true });
+
+            await flushPromises();
+            const lazyLoads = wrapper.emitted('lazy-load').length;
+
+            items.push({ id: 20 });
+            await nextTick();
+            await flushPromises();
+
+            expect(wrapper.emitted('lazy-load').length).toBe(lazyLoads);
+        });
+
+        it('should not read every item when mounted', () => {
+            let reads = 0;
+            const items = new Proxy(buildItems(1000), {
+                get(target, key, receiver) {
+                    if (typeof key === 'string' && /^\d+$/.test(key)) reads++;
+
+                    return Reflect.get(target, key, receiver);
+                }
+            });
+
+            // Mounted through a host so test-utils does not walk the items prop itself.
+            mount(defineComponent({ render: () => h(VirtualScroller, { items, itemSize: 30 }) }), { global: { plugins: [PrimeVue] } });
+
+            expect(reads).toBeLessThan(100);
         });
     });
 
@@ -135,6 +210,18 @@ describe('VirtualScroller.vue', () => {
             const wrapper = mountScroller({ items: buildItems(1000), getItemSize: () => 0 });
 
             expect(wrapper.vm.getLastByCumulative(0, 2, 4)).toBe(8);
+        });
+
+        it('should rebuild cumulative sizes when an item changes in place', async () => {
+            const items = reactive(buildItems(20).map((item) => ({ ...item, size: 30 })));
+            const wrapper = mountScroller({ items, getItemSize: (index) => items[index].size });
+
+            expect(wrapper.vm.spacerStyle.height).toBe('600px');
+
+            items[3].size = 130;
+            await nextTick();
+
+            expect(wrapper.vm.spacerStyle.height).toBe('700px');
         });
 
         it('should omit zero-height items while preserving their absolute indexes', () => {
