@@ -5,6 +5,8 @@
  * @module aura
  *
  */
+import type { Preset } from '@openuxkit/themes/types';
+
 export interface ColorSchemeDesignToken<T> {
     colorScheme?: {
         light?: Omit<T, 'colorScheme'>;
@@ -72,7 +74,7 @@ export interface SemanticDesignTokens {
     iconSize?: string;
     anchorGutter?: string;
     primary?: PaletteDesignToken;
-    formField: {
+    formField?: {
         paddingX?: string;
         paddingY?: string;
         borderRadius?: string;
@@ -87,3 +89,10 @@ export interface SemanticDesignTokens {
     // @todo
     [key: string]: any;
 }
+
+declare const Aura: Preset<{
+    primitive?: PrimitiveDesignTokens;
+    semantic?: SemanticDesignTokens;
+}>;
+
+export default Aura;
