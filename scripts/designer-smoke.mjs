@@ -115,6 +115,12 @@ try {
         }
     });
 
+    // Seed the showcase header's star badge so the test can detect every
+    // off-origin data request without contacting GitHub during page load.
+    await page.addInitScript(() => {
+        sessionStorage.setItem('openvue:stars', JSON.stringify({ count: 42, at: Date.now() }));
+    });
+
     // A component route, so the Component token tab is live.
     await page.goto(`${url}/button`, { waitUntil: 'networkidle' });
 
