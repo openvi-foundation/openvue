@@ -133,6 +133,25 @@ describe('VirtualScroller.vue', () => {
     });
 
     describe('variable-size path (getItemSize provided)', () => {
+        it('stops tracking item contents when switching back to fixed sizes', async () => {
+            const items = reactive([{ size: 20 }, { size: 50 }]);
+            const wrapper = mountScroller({ items });
+
+            await wrapper.setProps({ getItemSize: (i) => items[i].size });
+            items[0].size = 40;
+            await nextTick();
+            expect(wrapper.vm.spacerStyle.height).toBe('90px');
+
+            await wrapper.setProps({ getItemSize: undefined });
+            const spacer = wrapper.vm.spacerStyle;
+
+            expect(spacer.height).toBe('60px');
+            items[0].size = 30;
+            await nextTick();
+            expect(wrapper.vm.spacerStyle).toBe(spacer);
+            wrapper.unmount();
+        });
+
         // header on every fifth row: sizes 80, 30, 30, 30, 30, 80, 30, ...
         const stepSize = (index) => (index % 5 === 0 ? 80 : 30);
 

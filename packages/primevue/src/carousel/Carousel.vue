@@ -283,7 +283,7 @@ function navBackward(e, index) {
 
     $state.allowAutoplay = false;
 
-    if (e.cancelable) {
+    if (e?.cancelable) {
         e.preventDefault();
     }
 }
@@ -295,7 +295,7 @@ function navForward(e, index) {
 
     $state.allowAutoplay = false;
 
-    if (e.cancelable) {
+    if (e?.cancelable) {
         e.preventDefault();
     }
 }
@@ -753,4 +753,6 @@ onBeforeUnmount(() => {
         stopAutoplay();
     }
 });
+
+defineExpose({ navForward, navBackward });
 </script>

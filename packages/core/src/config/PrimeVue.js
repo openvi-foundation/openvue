@@ -182,12 +182,25 @@ export function setup(app, options) {
     app.provide(PrimeVueSymbol, PrimeVue);
 
     if (isClient()) setupConfig(app, PrimeVue);
-    else Theme.setTheme(PrimeVue.config.theme);
+    else setAppTheme(PrimeVue.config.theme);
 
     return PrimeVue;
 }
 
 const cleanups = new Map();
+let appThemeUpdates = 0;
+
+// ThemeService broadcasts synchronously. Only explicit global theme changes
+// (e.g. usePreset) should be copied back to every app's configuration.
+function setAppTheme(theme) {
+    appThemeUpdates++;
+
+    try {
+        Theme.setTheme(theme);
+    } finally {
+        appThemeUpdates--;
+    }
+}
 
 export function clearConfig(app) {
     if (app) cleanups.get(app)?.();
@@ -217,7 +230,7 @@ export function setupConfig(app, PrimeVue) {
     };
 
     const onThemeChange = (newTheme) => {
-        if (toRaw(PrimeVue.config.theme) !== toRaw(newTheme)) {
+        if (!appThemeUpdates && toRaw(PrimeVue.config.theme) !== toRaw(newTheme)) {
             isThemeChanged = true;
             PrimeVue.config.theme = newTheme;
         }
@@ -246,7 +259,7 @@ export function setupConfig(app, PrimeVue) {
         () => PrimeVue.config.theme,
         (newValue, oldValue) => {
             if (!isThemeChanged) {
-                Theme.setTheme(newValue);
+                setAppTheme(newValue);
             }
 
             if (!PrimeVue.config.unstyled) {

@@ -249,7 +249,16 @@ async function browserUmdSmoke(dir, instance) {
     };
     const html = `<!doctype html><html><body><div id="app"></div><script src="/vue.js"></script><script src="/openvue.js"></script><script src="/aura.js"></script><script>
         const Button = OpenVue.Button.default || OpenVue.Button;
-        Vue.createApp({ render: () => Vue.h(Button, { label: 'UMD works' }) }).mount('#app');
+        const Dialog = OpenVue.Dialog.default || OpenVue.Dialog;
+        const button = Vue.ref();
+        const dialog = Vue.ref();
+        Vue.createApp({
+            render: () => Vue.h('div', [Vue.h(Button, { label: 'UMD works', ref: button }), Vue.h(Dialog, { ref: dialog })])
+        }).mount('#app');
+        // Production inlines templates. Check refs both with and without an explicit defineExpose().
+        if (typeof dialog.value?.maximize !== 'function' || typeof button.value?.ptm !== 'function') {
+            throw new Error('UMD template refs lost component methods');
+        }
         window.__openvueUmdReady = Boolean(Vue && OpenVue && OpenVue.Themes && OpenVue.Themes.Aura);
     </script></body></html>`;
     const server = createServer((request, response) => {
@@ -429,6 +438,12 @@ async function browserSmoke(dir, fixture) {
 
             await staticDialog.waitFor();
             assertOverlayInViewport(await staticDialog.boundingBox(), viewport, `${pkg.name} dialog`);
+            const toggleSize = staticDialog.locator('[data-testid="maximize-dialog"]');
+
+            await toggleSize.click();
+            await page.locator('.p-dialog-maximized').waitFor();
+            await toggleSize.click();
+            await page.locator('.p-dialog-maximized').waitFor({ state: 'hidden' });
             await page.keyboard.press('Escape');
             await staticDialog.waitFor({ state: 'hidden' });
 

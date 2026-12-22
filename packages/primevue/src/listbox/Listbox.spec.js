@@ -319,6 +319,18 @@ describe('Listbox.vue', () => {
     });
 
     describe('selectionEquals', () => {
+        it('does not compare a missing or cleared single selection', async () => {
+            const wrapper = mount(Listbox, { props: { options: cities(), optionLabel: 'name', selectionEquals: (selected, option) => selected.code === option.code } });
+
+            expect(selectedLabels(wrapper)).toEqual([]);
+            await wrapper.setProps({ modelValue: { code: 'RM' } });
+            expect(selectedLabels(wrapper)).toEqual(['Rome']);
+            await wrapper.setProps({ modelValue: null });
+            expect(selectedLabels(wrapper)).toEqual([]);
+            expect(wrapper.findAll('li.p-listbox-option')).toHaveLength(cities().length);
+            wrapper.unmount();
+        });
+
         const selectionEquals = (value, candidate) => String(value).toLowerCase() === String(candidate).toLowerCase();
         const mountCaseInsensitive = (props) => mount(Listbox, { props: { options: cities(), optionLabel: 'name', multiple: true, optionValue: 'code', selectionEquals, ...props } });
 

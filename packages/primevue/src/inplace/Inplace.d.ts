@@ -182,6 +182,11 @@ export interface InplaceEmitsOptions {
 
 export declare type InplaceEmits = EmitFn<InplaceEmitsOptions>;
 
+export interface InplaceMethods {
+    open(event?: Event): void;
+    close(event?: Event): void;
+}
+
 /**
  * **PrimeVue - Inplace**
  *
@@ -194,11 +199,11 @@ export declare type InplaceEmits = EmitFn<InplaceEmitsOptions>;
  * @group Component
  *
  */
-declare const Inplace: DefineComponent<InplaceProps, InplaceSlots, InplaceEmits>;
+declare const Inplace: DefineComponent<InplaceProps, InplaceSlots, InplaceEmits, InplaceMethods>;
 
 declare module 'vue' {
     export interface GlobalComponents {
-        Inplace: DefineComponent<InplaceProps, InplaceSlots, InplaceEmits>;
+        Inplace: DefineComponent<InplaceProps, InplaceSlots, InplaceEmits, InplaceMethods>;
     }
 }
 

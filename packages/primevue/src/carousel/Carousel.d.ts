@@ -399,6 +399,11 @@ export interface CarouselEmitsOptions {
 
 export declare type CarouselEmits = EmitFn<CarouselEmitsOptions>;
 
+export interface CarouselMethods {
+    navForward(event?: Event, index?: number): void;
+    navBackward(event?: Event, index?: number): void;
+}
+
 /**
  * **PrimeVue - Carousel**
  *
@@ -411,11 +416,11 @@ export declare type CarouselEmits = EmitFn<CarouselEmitsOptions>;
  * @group Component
  *
  */
-declare const Carousel: DefineComponent<CarouselProps, CarouselSlots, CarouselEmits>;
+declare const Carousel: DefineComponent<CarouselProps, CarouselSlots, CarouselEmits, CarouselMethods>;
 
 declare module 'vue' {
     export interface GlobalComponents {
-        Carousel: DefineComponent<CarouselProps, CarouselSlots, CarouselEmits>;
+        Carousel: DefineComponent<CarouselProps, CarouselSlots, CarouselEmits, CarouselMethods>;
     }
 }
 

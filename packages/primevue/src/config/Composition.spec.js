@@ -12,7 +12,8 @@ import RadioButton from 'openvue/radiobutton';
 import RadioButtonGroup from 'openvue/radiobuttongroup';
 import Select from 'openvue/select';
 import TieredMenu from 'openvue/tieredmenu';
-import { createSSRApp, h, isReactive, nextTick, reactive, ref, shallowRef } from 'vue';
+import Tooltip from 'openvue/tooltip';
+import { createSSRApp, h, isReactive, nextTick, reactive, ref, shallowRef, withDirectives } from 'vue';
 import { renderToString } from 'vue/server-renderer';
 
 describe('Composition API compatibility', () => {
@@ -141,6 +142,19 @@ describe('Composition API compatibility', () => {
 
                 expect(wrapper.attributes('data-result')).toBe('pt');
                 wrapper.unmount();
+            }
+
+            const directives = mount({ render: () => h('div', [h(Button, { label: 'Ripple' }), withDirectives(h('span'), [[Tooltip, 'Help']]), h(Button, { label: 'Second' })]) }, { global: { plugins: [[PrimeVue, { ripple: true }]] } });
+
+            try {
+                expect(directives.findAll('[data-p-ink]')).toHaveLength(2);
+                expect(directives.find('[data-pd-tooltip]').exists()).toBe(true);
+                const ids = directives.findAll('button').map((button) => button.element.$pd.ripple.attrSelector);
+
+                expect(new Set(ids).size).toBe(2);
+                expect(Object.hasOwn).toBeUndefined();
+            } finally {
+                directives.unmount();
             }
         } finally {
             Object.hasOwn = hasOwn;

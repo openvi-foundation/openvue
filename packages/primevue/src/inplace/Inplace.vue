@@ -12,7 +12,7 @@
 <script setup>
 import { useComponent, useTemplateRefs } from '@openvue/core/usecomponent';
 import InplaceStyle from 'openvue/inplace/style';
-import { reactive, toRefs, watch } from 'vue';
+import { nextTick, reactive, toRefs, watch } from 'vue';
 import { inplaceProps, inplaceEmits } from './BaseInplace.js';
 
 defineOptions({ name: 'Inplace', inheritAttrs: false });
@@ -44,9 +44,7 @@ function close(event) {
     emit('close', event);
     emit('update:active', false);
 
-    setTimeout(() => {
-        $refs.display.focus();
-    }, 0);
+    nextTick(() => $refs.display?.focus());
 }
 
 register({ open, close });
@@ -59,4 +57,6 @@ watch(
 );
 
 finishSetup();
+
+defineExpose({ open, close });
 </script>

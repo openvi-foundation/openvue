@@ -3,7 +3,7 @@ export { default as ConnectedOverlayScrollHandler } from './ConnectedOverlayScro
 export { default as HelperSet } from './HelperSet';
 export { default as OverlayRegistry } from './OverlayRegistry';
 export { default as SafeTriangle } from './SafeTriangle';
-export { default as UniqueComponentId } from './UniqueComponentId';
+export { default as UniqueComponentId, uuid } from './UniqueComponentId';
 
 // Object.hasOwn() is missing in browsers that 1.x supported (Safari < 15.4).
 export function hasOwn(obj, key) {

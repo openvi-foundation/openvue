@@ -439,7 +439,8 @@ function removeUploadedFile(index) {
 }
 
 function clearInputElement() {
-    $refs.fileInput.value = '';
+    // An in-flight upload can finish after the input has been unmounted.
+    if ($refs.fileInput) $refs.fileInput.value = '';
 }
 
 function clearIEInput() {

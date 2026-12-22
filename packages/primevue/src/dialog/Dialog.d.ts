@@ -445,6 +445,11 @@ export interface DialogEmitsOptions {
 
 export declare type DialogEmits = EmitFn<DialogEmitsOptions>;
 
+export interface DialogMethods {
+    maximize(event?: Event): void;
+    close(): void;
+}
+
 /**
  * **PrimeVue - Dialog**
  *
@@ -457,11 +462,11 @@ export declare type DialogEmits = EmitFn<DialogEmitsOptions>;
  * @group Component
  *
  */
-declare const Dialog: DefineComponent<DialogProps, DialogSlots, DialogEmits>;
+declare const Dialog: DefineComponent<DialogProps, DialogSlots, DialogEmits, DialogMethods>;
 
 declare module 'vue' {
     export interface GlobalComponents {
-        Dialog: DefineComponent<DialogProps, DialogSlots, DialogEmits>;
+        Dialog: DefineComponent<DialogProps, DialogSlots, DialogEmits, DialogMethods>;
     }
 }
 

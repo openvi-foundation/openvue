@@ -18,6 +18,30 @@ describe('FileUpload.vue', () => {
         expect(wrapper.find('input[type="file"]').exists()).toBe(true);
     });
 
+    it('handles an upload completing after unmount', async () => {
+        const wrapper = mountFileUpload({
+            props: {
+                name: 'file',
+                url: '/upload',
+                auto: true,
+                onBeforeSend: ({ xhr }) => {
+                    xhr.send = vi.fn();
+                }
+            }
+        });
+        const input = wrapper.get('input[type="file"]');
+
+        Object.defineProperty(input.element, 'files', { value: [new File(['test'], 'test.txt')] });
+        await input.trigger('change');
+
+        const { xhr } = wrapper.emitted('before-send')[0][0];
+
+        expect(xhr.send).toHaveBeenCalledOnce();
+        wrapper.unmount();
+        Object.defineProperty(xhr, 'readyState', { value: 4 });
+        expect(() => xhr.onreadystatechange()).not.toThrow();
+    });
+
     describe('inputId', () => {
         it('should not render an id on the input by default', () => {
             const wrapper = mountFileUpload();

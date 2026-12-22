@@ -5,8 +5,8 @@
 </template>
 
 <script setup>
-import { uuid } from '@openuxkit/utils';
 import { useComponent } from '@openvue/core/usecomponent';
+import { uuid } from '@openvue/core/utils';
 import { editableHolderEmits, useEditableHolder } from '@openvue/core/useeditableholder';
 import RadioButtonGroupStyle from 'openvue/radiobuttongroup/style';
 import { onMounted, reactive, toRefs, watch } from 'vue';

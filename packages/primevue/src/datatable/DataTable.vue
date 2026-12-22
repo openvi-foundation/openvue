@@ -2598,5 +2598,5 @@ onBeforeUnmount(() => {
     $state.d_columns.clear();
     $state.d_columnGroups.clear();
 });
-defineExpose({ exportCSV, getVirtualScrollerRef });
+defineExpose({ exportCSV, getVirtualScrollerRef, resetPage });
 </script>

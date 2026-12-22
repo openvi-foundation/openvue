@@ -10,15 +10,25 @@ All packages in this repository are released together under a single version.
 
 ### Added
 
+- Added `selectionEquals(selected, candidate)` to `AutoComplete`, `Listbox`, `MultiSelect` and `DataTable` for custom selection matching.
+- Added TypeScript declarations for `Dialog.maximize()` and `close()`, `ScrollPanel.refresh()` and `scrollTop()`, `Inplace.open()` and `close()`, `Carousel.navForward()` and `navBackward()`, and `resetPage()` on `DataView`, `DataTable` and `TreeTable`.
 - Added `inverted` prop to `Slider` that places the maximum value at the start and the minimum value at the end. ([#726](https://github.com/openvi-foundation/openvue/issues/726))
 - Added `ticks` prop to `Slider` that shows a tick mark at every step. ([#634](https://github.com/openvi-foundation/openvue/issues/634))
 
 ### Changed
 
+- OpenVue components now use the Composition API. Your application can keep using the Options API. Replace `extends: Button` and imports of internal `Base*.vue` files with wrapper components that forward attributes and slots. Tests that spy on `Component.methods` should check emitted events or rendered output instead.
+- `openvue` now declares Vue `^3.5.0` as a peer dependency. Upgrade Vue before installing OpenVue 2 to keep a single Vue runtime.
+- The `InputNumber` type now matches its runtime behavior. Read `input.value.getFormatter` as a property.
 - `DataTable` header checkbox for a `selectionMode="multiple"` column now follows the same rule as the row checkboxes. With `dataKey`, rows are matched by their `dataKey` value, compared as strings, even with `compareSelectionBy="equals"`. Without `dataKey`, clicking a row or its checkbox no longer picks up in-place changes (for example with `push`) to a `shallowRef` or `markRaw` selection array. Replace the array instead: `selected.value = [...selected.value, item]`. Arrays in a `ref` or `reactive` are not affected. ([#729](https://github.com/openvi-foundation/openvue/issues/729))
 
 ### Fixed
 
+- `FileUpload` no longer tries to clear a removed input when a request completes after unmount.
+- `TreeTable` renders its empty slot while waiting for dynamically supplied columns.
+- Production ESM and UMD builds preserve component methods on template refs, including components without an explicit `defineExpose`.
+- Mounting a second app or changing its local theme no longer replaces another app's theme configuration. Global preset updates and document styles are still shared.
+- Ripple and Tooltip can generate IDs in browsers without `Object.hasOwn`.
 - `MultiSelect`, `TreeSelect` and `Tree` open faster with many options or nodes. ([#297](https://github.com/openvi-foundation/openvue/issues/297))
 - `InputNumber` keyboard shortcuts for select all, copy, cut and paste now work in Safari, cut removes the selected text, and pasting a formatted number such as `1,234` works. ([#65](https://github.com/openvi-foundation/openvue/issues/65))
 - `PanelMenu` no longer keeps an item highlighted after you click it and move the mouse away. The focus highlight now shows only when you use the keyboard. ([#66](https://github.com/openvi-foundation/openvue/issues/66))

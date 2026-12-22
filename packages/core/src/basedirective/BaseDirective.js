@@ -1,10 +1,9 @@
 import { Theme } from '@openuxkit/styled';
 import { getKeyValue, isArray, isFunction, isObject, isString, resolve, toCapitalCase, toFlatCase } from '@openuxkit/utils/object';
-import { uuid } from '@openuxkit/utils/uuid';
 import Base from '@openvue/core/base';
 import BaseStyle from '@openvue/core/base/style';
 import PrimeVueService from '@openvue/core/service';
-import { hasOwn } from '@openvue/core/utils';
+import { hasOwn, uuid } from '@openvue/core/utils';
 import { mergeProps } from 'vue';
 
 const BaseDirective = {

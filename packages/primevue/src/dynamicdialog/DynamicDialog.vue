@@ -13,8 +13,8 @@
 </template>
 
 <script setup>
-import { uuid } from '@openuxkit/utils';
 import { useComponent } from '@openvue/core/usecomponent';
+import { uuid } from '@openvue/core/utils';
 import Dialog from 'openvue/dialog';
 import DynamicDialogStyle from 'openvue/dynamicdialog/style';
 import DynamicDialogEventBus from 'openvue/dynamicdialogeventbus';

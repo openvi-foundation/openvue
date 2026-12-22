@@ -1,5 +1,5 @@
 import { addClass, createElement, hasClass, removeClass } from '@openuxkit/utils/dom';
-import { uuid } from '@openuxkit/utils/uuid';
+import { uuid } from '@openvue/core/utils';
 import BaseBadgeDirective from './BaseBadgeDirective';
 
 const BadgeDirective = BaseBadgeDirective.extend('badge', {

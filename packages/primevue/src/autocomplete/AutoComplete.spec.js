@@ -612,6 +612,19 @@ describe('AutoComplete.vue selection', () => {
     });
 
     describe('selectionEquals', () => {
+        it('does not compare a missing or cleared single selection', async () => {
+            const wrapper = mountAutoComplete({ multiple: false, selectionEquals: (selected, option) => selected.code === option.code });
+
+            await openOverlay(wrapper);
+            expect(selectedLabels(wrapper)).toEqual([]);
+            await wrapper.setProps({ modelValue: { code: 'RM' } });
+            expect(selectedLabels(wrapper)).toEqual(['Rome']);
+            await wrapper.setProps({ modelValue: null });
+            expect(selectedLabels(wrapper)).toEqual([]);
+            expect(wrapper.findAll('li.p-autocomplete-option')).toHaveLength(cities().length);
+            wrapper.unmount();
+        });
+
         const selectionEquals = (value, candidate) => String(value).toLowerCase() === String(candidate).toLowerCase();
         const mountCaseInsensitive = (props) => mountAutoComplete({ suggestions: cityNames(), optionLabel: undefined, selectionEquals, ...props });
 

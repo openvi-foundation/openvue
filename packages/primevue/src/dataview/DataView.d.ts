@@ -394,6 +394,10 @@ export interface DataViewEmitsOptions {
 
 export declare type DataViewEmits = EmitFn<DataViewEmitsOptions>;
 
+export interface DataViewMethods {
+    resetPage(): void;
+}
+
 /**
  * **PrimeVue - DataView**
  *
@@ -406,11 +410,11 @@ export declare type DataViewEmits = EmitFn<DataViewEmitsOptions>;
  * @group Component
  *
  */
-declare const DataView: DefineComponent<DataViewProps, DataViewSlots, DataViewEmits>;
+declare const DataView: DefineComponent<DataViewProps, DataViewSlots, DataViewEmits, DataViewMethods>;
 
 declare module 'vue' {
     export interface GlobalComponents {
-        DataView: DefineComponent<DataViewProps, DataViewSlots, DataViewEmits>;
+        DataView: DefineComponent<DataViewProps, DataViewSlots, DataViewEmits, DataViewMethods>;
     }
 }
 

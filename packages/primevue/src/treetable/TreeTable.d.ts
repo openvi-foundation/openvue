@@ -1007,6 +1007,10 @@ export interface TreeTableEmitsOptions {
 
 export declare type TreeTableEmits = EmitFn<TreeTableEmitsOptions>;
 
+export interface TreeTableMethods {
+    resetPage(): void;
+}
+
 /**
  * **PrimeVue - TreeTable**
  *
@@ -1019,11 +1023,11 @@ export declare type TreeTableEmits = EmitFn<TreeTableEmitsOptions>;
  * @group Component
  *
  */
-declare const TreeTable: DefineComponent<TreeTableProps, TreeTableSlots, TreeTableEmits>;
+declare const TreeTable: DefineComponent<TreeTableProps, TreeTableSlots, TreeTableEmits, TreeTableMethods>;
 
 declare module 'vue' {
     export interface GlobalComponents {
-        TreeTable: DefineComponent<TreeTableProps, TreeTableSlots, TreeTableEmits>;
+        TreeTable: DefineComponent<TreeTableProps, TreeTableSlots, TreeTableEmits, TreeTableMethods>;
     }
 }
 

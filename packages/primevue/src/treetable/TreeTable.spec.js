@@ -125,6 +125,14 @@ const mountAdvanced = ({ filters, filterMode = 'lenient', filterDisplay = null, 
     );
 
 describe('TreeTable', () => {
+    it('renders the empty slot before any columns are available', () => {
+        const wrapper = mount(TreeTable, { global: { plugins: [PrimeVue] }, slots: { empty: 'No entries' } });
+
+        expect(wrapper.get('tbody td').text()).toBe('No entries');
+        expect(wrapper.get('tbody td').attributes('colspan')).toBe('1');
+        wrapper.unmount();
+    });
+
     it('should style nested rows from the TreeTable (selectable, after expanding)', async () => {
         const wrapper = mount(
             {

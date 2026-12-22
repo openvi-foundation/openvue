@@ -1678,6 +1678,9 @@ export interface DataTableEmitsOptions<T = any> {
 export declare type DataTableEmits = EmitFn<DataTableEmitsOptions>;
 
 export interface DataTableMethods {
+    /** Return to the first page and emit update:first. */
+    resetPage(): void;
+
     /**
      * Exports the data to CSV format.
      * @param {DataTableExportCSVOptions} [options] - Export options.

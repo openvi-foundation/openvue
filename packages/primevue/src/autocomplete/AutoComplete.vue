@@ -1039,6 +1039,8 @@ function isValidSelectedOption(option) {
 }
 
 function isEquals(value, optionValue) {
+    if (props.selectionEquals && value == null) return false;
+
     return props.selectionEquals ? props.selectionEquals(value, optionValue) : equals(value, optionValue, equalityKey.value);
 }
 

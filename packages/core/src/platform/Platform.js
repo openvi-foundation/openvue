@@ -1,5 +1,5 @@
 // The only module that touches renderer internals: a Vapor build swaps it through an alias.
-import { callWithAsyncErrorHandling, getCurrentInstance, unref } from 'vue';
+import { callWithAsyncErrorHandling, getCurrentInstance, onBeforeMount, unref } from 'vue';
 
 export const isVapor = false;
 
@@ -35,6 +35,14 @@ export function registerInstanceFacade(facade) {
 
     instance[FACADE] = facade;
     instance.exposeProxy = createRefProxy(instance, facade);
+
+    // Inline production templates omit the implicit expose(). Vue only uses
+    // exposeProxy if exposed exists. Let an explicit defineExpose() run first.
+    if (!instance.exposed) {
+        onBeforeMount(() => {
+            instance.exposed ??= {};
+        });
+    }
 }
 
 // <script setup> closes a component: without this a template ref loses every member it reached in 1.x.

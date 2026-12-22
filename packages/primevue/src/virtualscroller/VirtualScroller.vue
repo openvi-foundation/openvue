@@ -91,7 +91,8 @@ const $fields = {
     lazyLoadState: undefined,
     resizeListener: undefined,
     resizeObserver: undefined,
-    initialized: undefined
+    initialized: undefined,
+    unwatchItems: null
 };
 
 const containerClass = computed(() => {
@@ -164,6 +165,26 @@ const loadedColumns = computed(() => {
 
     return props.columns;
 });
+
+function watchItems() {
+    $fields.unwatchItems?.();
+
+    // Fixed sizes do not depend on the contents of each item.
+    const variable = typeof props.getItemSize === 'function';
+
+    $fields.unwatchItems = watch(
+        () => props.items,
+        (items, previous) => {
+            if (variable || !previous || previous.length !== (items?.length ?? 0)) onItemsChange();
+        },
+        { deep: variable }
+    );
+}
+
+function onItemsChange() {
+    init();
+    calculateAutoSize();
+}
 
 function viewInit() {
     if (isVisible($fields.element)) {
@@ -830,6 +851,8 @@ register({
     loadedItems,
     loadedRows,
     loadedColumns,
+    watchItems,
+    onItemsChange,
     viewInit,
     init,
     buildCumulativeSizes,
@@ -881,25 +904,7 @@ watch(
         }
     }
 );
-// Only variable sizes depend on item contents. Rebind when the sizing mode changes.
-watch(
-    () => typeof props.getItemSize === 'function',
-    (variable, _, onCleanup) => {
-        const stop = watch(
-            () => props.items,
-            (items, previous) => {
-                if (variable || !previous || previous.length !== (items?.length ?? 0)) {
-                    init();
-                    calculateAutoSize();
-                }
-            },
-            { deep: variable }
-        );
-
-        onCleanup(stop);
-    },
-    { immediate: true }
-);
+watchItems();
 watch(
     () => props.itemSize,
     () => {
@@ -909,9 +914,9 @@ watch(
 );
 watch(
     () => props.getItemSize,
-    () => {
-        init();
-        calculateAutoSize();
+    (newValue, oldValue) => {
+        if (typeof newValue !== typeof oldValue) watchItems();
+        onItemsChange();
     }
 );
 watch(
@@ -950,6 +955,7 @@ onUpdated(() => {
     !$fields.initialized && viewInit();
 });
 onUnmounted(() => {
+    $fields.unwatchItems?.();
     clearTimeout($fields.scrollTimeout);
     clearTimeout($fields.resizeTimeout);
     unbindResizeListener();

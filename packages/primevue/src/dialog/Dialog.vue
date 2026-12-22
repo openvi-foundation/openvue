@@ -490,4 +490,6 @@ onBeforeUnmount(() => {
     $fields.container = null;
     $fields.mask = null;
 });
+
+defineExpose({ maximize, close });
 </script>

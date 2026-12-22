@@ -152,6 +152,11 @@ export interface ScrollPanelEmitsOptions {}
 
 export declare type ScrollPanelEmits = EmitFn<ScrollPanelEmitsOptions>;
 
+export interface ScrollPanelMethods {
+    refresh(): void;
+    scrollTop(top: number): void;
+}
+
 /**
  * **PrimeVue - ScrollPanel**
  *
@@ -164,11 +169,11 @@ export declare type ScrollPanelEmits = EmitFn<ScrollPanelEmitsOptions>;
  * @group Component
  *
  */
-declare const ScrollPanel: DefineComponent<ScrollPanelProps, ScrollPanelSlots, ScrollPanelEmits>;
+declare const ScrollPanel: DefineComponent<ScrollPanelProps, ScrollPanelSlots, ScrollPanelEmits, ScrollPanelMethods>;
 
 declare module 'vue' {
     export interface GlobalComponents {
-        ScrollPanel: DefineComponent<ScrollPanelProps, ScrollPanelSlots, ScrollPanelEmits>;
+        ScrollPanel: DefineComponent<ScrollPanelProps, ScrollPanelSlots, ScrollPanelEmits, ScrollPanelMethods>;
     }
 }
 

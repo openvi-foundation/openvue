@@ -1,7 +1,7 @@
 import { mount } from '@vue/test-utils';
 import { defaultOptions, usePrimeVue } from '@openvue/core/config';
 import PrimeVue from 'openvue/config';
-import { defineComponent, h } from 'vue';
+import { defineComponent, h, nextTick } from 'vue';
 
 // Each app gets its own copy of the default options (no nested object shared with defaultOptions or other apps).
 describe('PrimeVue config isolation', () => {
@@ -13,6 +13,26 @@ describe('PrimeVue config isolation', () => {
         }
     });
     const mountApp = () => mount(Probe, { global: { plugins: [PrimeVue] } });
+
+    it('keeps local theme assignments in the app that made them', async () => {
+        const themed = (prefix) => mount(Probe, { global: { plugins: [[PrimeVue, { theme: { options: { prefix } } }]] } });
+        const first = themed('first');
+        const second = themed('second');
+
+        try {
+            await nextTick();
+            expect(first.vm.config.theme.options.prefix).toBe('first');
+            second.vm.config.theme = { options: { prefix: 'changed' } };
+            await nextTick();
+            expect(first.vm.config.theme.options.prefix).toBe('first');
+            first.vm.config.theme = undefined;
+            await nextTick();
+            expect(second.vm.config.theme.options.prefix).toBe('changed');
+        } finally {
+            first.unmount();
+            second.unmount();
+        }
+    });
 
     it('does not share nested default objects between apps', () => {
         const first = mountApp().vm.config;

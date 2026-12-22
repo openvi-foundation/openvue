@@ -17,7 +17,10 @@
             <i v-badge="'2'" class="pi pi-bell" aria-label="Badge directive"></i>
         </section>
 
-        <Dialog v-model:visible="dialogVisible" header="OpenVue dialog" modal><p>Dialog content</p></Dialog>
+        <Dialog ref="dialog" v-model:visible="dialogVisible" header="OpenVue dialog" modal maximizable>
+            <p>Dialog content</p>
+            <button data-testid="maximize-dialog" @click="dialog?.maximize($event)">Toggle size</button>
+        </Dialog>
         <Popover ref="popover"><p data-testid="popover-content">Positioned overlay</p></Popover>
 
         <div v-focustrap><InputText aria-label="Focus trap input" /></div>
@@ -152,6 +155,7 @@ const name = ref('OpenVue');
 const checked = ref(true);
 const amount = ref(40);
 const selected = ref();
+const dialog = ref<{ maximize(event: Event): void }>();
 const dialogVisible = ref(false);
 const surfaceReady = ref(false);
 const surfaceComponents = ref<SurfaceComponent[]>([]);

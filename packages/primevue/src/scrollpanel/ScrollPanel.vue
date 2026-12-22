@@ -435,4 +435,6 @@ onBeforeUnmount(() => {
         window.cancelAnimationFrame($fields.frame);
     }
 });
+
+defineExpose({ refresh, scrollTop });
 </script>

@@ -150,7 +150,7 @@
                         ></TTRow>
                     </template>
                     <tr v-else :class="cx('emptyMessage')" v-bind="ptm('emptyMessage')">
-                        <td :colspan="columns.length" v-bind="ptm('emptyMessageCell')">
+                        <td :colspan="columns.length || 1" v-bind="ptm('emptyMessageCell')">
                             <slot name="empty"></slot>
                         </td>
                     </tr>
@@ -278,7 +278,7 @@ const $fields = {
 };
 
 const columns = computed(() => {
-    return $state.d_columns.get(instance);
+    return $state.d_columns.get(instance) ?? [];
 });
 const headerFilterButtonProps = computed(() => {
     return {
@@ -1178,4 +1178,6 @@ onBeforeUnmount(() => {
     destroyStyleElement();
     $state.d_columns.clear();
 });
+
+defineExpose({ resetPage });
 </script>

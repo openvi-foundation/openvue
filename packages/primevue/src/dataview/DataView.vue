@@ -220,4 +220,6 @@ watch(
 );
 
 finishSetup();
+
+defineExpose({ resetPage });
 </script>
