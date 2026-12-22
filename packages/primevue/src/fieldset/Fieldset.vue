@@ -36,60 +36,64 @@
     </fieldset>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
+import { toPlatformDirective } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
 import MinusIcon from '@openvue/icons/minus';
 import PlusIcon from '@openvue/icons/plus';
+import FieldsetStyle from 'openvue/fieldset/style';
 import Ripple from 'openvue/ripple';
-import BaseFieldset from './BaseFieldset.vue';
+import { computed, reactive, toRefs, watch } from 'vue';
+import { fieldsetProps, fieldsetEmits } from './BaseFieldset.js';
 
-export default {
-    name: 'Fieldset',
-    extends: BaseFieldset,
-    inheritAttrs: false,
-    emits: ['update:collapsed', 'toggle'],
-    data() {
-        return {
-            d_collapsed: this.collapsed
-        };
-    },
-    watch: {
-        collapsed(newValue) {
-            this.d_collapsed = newValue;
-        }
-    },
-    methods: {
-        toggle(event) {
-            this.d_collapsed = !this.d_collapsed;
-            this.$emit('update:collapsed', this.d_collapsed);
-            this.$emit('toggle', {
-                originalEvent: event,
-                value: this.d_collapsed
-            });
-        },
-        onKeyDown(event) {
-            if (event.code === 'Enter' || event.code === 'NumpadEnter' || event.code === 'Space') {
-                this.toggle(event);
-                event.preventDefault();
-            }
-        }
-    },
-    computed: {
-        buttonAriaLabel() {
-            return this.toggleButtonProps && this.toggleButtonProps.ariaLabel ? this.toggleButtonProps.ariaLabel : this.legend;
-        },
-        dataP() {
-            return cn({
-                toggleable: this.toggleable
-            });
-        }
-    },
-    directives: {
-        ripple: Ripple
-    },
-    components: {
-        PlusIcon,
-        MinusIcon
+defineOptions({ name: 'Fieldset', inheritAttrs: false, components: { PlusIcon, MinusIcon } });
+
+const props = defineProps(fieldsetProps);
+const $state = reactive({});
+const emit = defineEmits(fieldsetEmits);
+const { cx, ptm, ptmi, $id, register, finishSetup } = useComponent({ name: 'Fieldset', props, state: $state, style: FieldsetStyle, provides: ['$pcFieldset'] });
+Object.assign($state, {
+    d_collapsed: props.collapsed
+});
+const { d_collapsed } = toRefs($state);
+const vRipple = toPlatformDirective(Ripple);
+
+const buttonAriaLabel = computed(() => {
+    return props.toggleButtonProps && props.toggleButtonProps.ariaLabel ? props.toggleButtonProps.ariaLabel : props.legend;
+});
+const dataP = computed(() => {
+    return cn({
+        toggleable: props.toggleable
+    });
+});
+
+function toggle(event) {
+    $state.d_collapsed = !$state.d_collapsed;
+    emit('update:collapsed', $state.d_collapsed);
+    emit('toggle', {
+        originalEvent: event,
+        value: $state.d_collapsed
+    });
+}
+
+function onKeyDown(event) {
+    if (event.code === 'Enter' || event.code === 'NumpadEnter' || event.code === 'Space') {
+        toggle(event);
+        event.preventDefault();
     }
-};
+}
+
+register({ buttonAriaLabel, dataP, toggle, onKeyDown });
+
+watch(
+    () => props.collapsed,
+    (newValue) => {
+        $state.d_collapsed = newValue;
+    }
+);
+
+finishSetup();
+
+defineExpose({ toggle });
 </script>

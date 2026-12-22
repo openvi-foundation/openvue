@@ -34,7 +34,10 @@ fs.readdirSync(path.resolve(__root, INPUT_DIR), { withFileTypes: true })
 
                 exports[`./${folderName}`] = `./${INPUT_DIR}${folderName}/${file}`;
 
-                if (validModuleFolder) {
+                // The root index lists icon components only; useicon has no default export and stays on its subpath.
+                const isComponent = file.endsWith('.vue') || /\bexport\s+default\b/.test(fs.readFileSync(path.resolve(folderPath, file), 'utf8'));
+
+                if (validModuleFolder && isComponent) {
                     modules.esm.push(
                         `
 // ${fileName}

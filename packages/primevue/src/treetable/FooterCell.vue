@@ -5,101 +5,97 @@
     </td>
 </template>
 
-<script>
+<script setup>
 import { getNextElementSibling, getOuterWidth, getPreviousElementSibling } from '@openuxkit/utils/dom';
-import BaseComponent from '@openvue/core/basecomponent';
+import { useRootElement } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
 import { getVNodeProp } from '@openvue/core/utils';
-import { mergeProps } from 'vue';
+import { computed, mergeProps, onMounted, onUpdated, reactive, toRefs } from 'vue';
+import { footerCellProps } from './BaseFooterCell.js';
 
-export default {
-    name: 'FooterCell',
-    hostName: 'TreeTable',
-    extends: BaseComponent,
-    props: {
-        column: {
-            type: Object,
-            default: null
+defineOptions({ name: 'FooterCell' });
+
+const props = defineProps(footerCellProps);
+const $state = reactive({});
+const { cx, ptm, ptmo, $parentInstance, instance, finishSetup } = useComponent({ name: 'FooterCell', props, state: $state, hostName: 'TreeTable' });
+Object.assign($state, {
+    styleObject: {}
+});
+const { styleObject } = toRefs($state);
+const $el = useRootElement();
+
+const containerClass = computed(() => {
+    return [columnProp('footerClass'), columnProp('class'), cx('footerCell')];
+});
+const containerStyle = computed(() => {
+    let bodyStyle = columnProp('footerStyle');
+    let columnStyle = columnProp('style');
+
+    return columnProp('frozen') ? [columnStyle, bodyStyle, $state.styleObject] : [columnStyle, bodyStyle];
+});
+
+function columnProp(prop) {
+    return getVNodeProp(props.column, prop);
+}
+
+function getColumnPT(key) {
+    const columnMetaData = {
+        props: props.column.props,
+        parent: {
+            instance: instance,
+            props: props,
+            state: $state
         },
-        index: {
-            type: Number,
-            default: null
+        context: {
+            index: props.index,
+            frozen: columnProp('frozen'),
+            size: $parentInstance?.size
         }
-    },
-    data() {
-        return {
-            styleObject: {}
-        };
-    },
-    mounted() {
-        if (this.columnProp('frozen')) {
-            this.updateStickyPosition();
-        }
-    },
-    updated() {
-        if (this.columnProp('frozen')) {
-            this.updateStickyPosition();
-        }
-    },
-    methods: {
-        columnProp(prop) {
-            return getVNodeProp(this.column, prop);
-        },
-        getColumnPT(key) {
-            const columnMetaData = {
-                props: this.column.props,
-                parent: {
-                    instance: this,
-                    props: this.$props,
-                    state: this.$data
-                },
-                context: {
-                    index: this.index,
-                    frozen: this.columnProp('frozen'),
-                    size: this.$parentInstance?.size
-                }
-            };
+    };
 
-            return mergeProps(this.ptm(`column.${key}`, { column: columnMetaData }), this.ptm(`column.${key}`, columnMetaData), this.ptmo(this.getColumnProp(), key, columnMetaData));
-        },
-        getColumnProp() {
-            return this.column.props && this.column.props.pt ? this.column.props.pt : undefined;
-        },
-        updateStickyPosition() {
-            if (this.columnProp('frozen')) {
-                let align = this.columnProp('alignFrozen');
+    return mergeProps(ptm(`column.${key}`, { column: columnMetaData }), ptm(`column.${key}`, columnMetaData), ptmo(getColumnProp(), key, columnMetaData));
+}
 
-                if (align === 'right') {
-                    let pos = 0;
-                    let next = getNextElementSibling(this.$el, '[data-p-frozen-column="true"]');
+function getColumnProp() {
+    return props.column.props && props.column.props.pt ? props.column.props.pt : undefined;
+}
 
-                    if (next) {
-                        pos = getOuterWidth(next) + parseFloat(next.style['inset-inline-end'] || 0);
-                    }
+function updateStickyPosition() {
+    if (columnProp('frozen')) {
+        let align = columnProp('alignFrozen');
 
-                    this.styleObject.insetInlineEnd = pos + 'px';
-                } else {
-                    let pos = 0;
-                    let prev = getPreviousElementSibling(this.$el, '[data-p-frozen-column="true"]');
+        if (align === 'right') {
+            let pos = 0;
+            let next = getNextElementSibling($el.value, '[data-p-frozen-column="true"]');
 
-                    if (prev) {
-                        pos = getOuterWidth(prev) + parseFloat(prev.style['inset-inline-start'] || 0);
-                    }
-
-                    this.styleObject.insetInlineStart = pos + 'px';
-                }
+            if (next) {
+                pos = getOuterWidth(next) + parseFloat(next.style['inset-inline-end'] || 0);
             }
-        }
-    },
-    computed: {
-        containerClass() {
-            return [this.columnProp('footerClass'), this.columnProp('class'), this.cx('footerCell')];
-        },
-        containerStyle() {
-            let bodyStyle = this.columnProp('footerStyle');
-            let columnStyle = this.columnProp('style');
 
-            return this.columnProp('frozen') ? [columnStyle, bodyStyle, this.styleObject] : [columnStyle, bodyStyle];
+            $state.styleObject.insetInlineEnd = pos + 'px';
+        } else {
+            let pos = 0;
+            let prev = getPreviousElementSibling($el.value, '[data-p-frozen-column="true"]');
+
+            if (prev) {
+                pos = getOuterWidth(prev) + parseFloat(prev.style['inset-inline-start'] || 0);
+            }
+
+            $state.styleObject.insetInlineStart = pos + 'px';
         }
     }
-};
+}
+
+finishSetup({ containerClass, containerStyle, columnProp, getColumnPT, getColumnProp, updateStickyPosition });
+
+onMounted(() => {
+    if (columnProp('frozen')) {
+        updateStickyPosition();
+    }
+});
+onUpdated(() => {
+    if (columnProp('frozen')) {
+        updateStickyPosition();
+    }
+});
 </script>

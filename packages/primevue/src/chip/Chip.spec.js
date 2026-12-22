@@ -32,17 +32,14 @@ describe('Chip.vue', () => {
     });
 
     it('When removable is true and keydown triggered OnKeydown method should be called', async () => {
-        const closeSpy = vi.spyOn(wrapper.vm, 'onKeydown');
+        await wrapper.find('.p-chip-remove-icon').trigger('keydown', { key: 'Enter' });
 
-        wrapper.vm.onKeydown({ key: 'Enter' });
-
-        expect(closeSpy).toHaveBeenCalled();
+        expect(wrapper.emitted().remove).toHaveLength(1);
     });
     it('When onKeyDown method triggered close method should be called', async () => {
-        const closeSpy = vi.spyOn(wrapper.vm, 'close');
-
         await wrapper.vm.onKeydown({ key: 'Enter' });
 
-        expect(closeSpy).toHaveBeenCalled();
+        expect(wrapper.emitted().remove).toHaveLength(1);
+        expect(wrapper.find('.p-chip.p-component').exists()).toBe(false);
     });
 });

@@ -89,1072 +89,1173 @@
     </span>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
 import { clearSelection, getSelection } from '@openuxkit/utils/dom';
 import { isEmpty, isNotEmpty } from '@openuxkit/utils/object';
+import { runSetupHook } from '@openvue/core/platform';
+import { useComponent, useTemplateRefs } from '@openvue/core/usecomponent';
+import { useInput } from '@openvue/core/useinput';
 import AngleDownIcon from '@openvue/icons/angledown';
 import AngleUpIcon from '@openvue/icons/angleup';
 import TimesIcon from '@openvue/icons/times';
+import InputNumberStyle from 'openvue/inputnumber/style';
 import InputText from 'openvue/inputtext';
+import { computed, onMounted, reactive, shallowReactive, toRef, toRefs, watch } from 'vue';
+import { inputNumberProps, inputNumberEmits } from './BaseInputNumber.js';
+import { getParserKey, rememberParser, restoreParser } from './NumberParserCache';
 import { addDecimal, compareDecimal, negateDecimal, toDecimalString } from './InputNumberDecimal';
-import BaseInputNumber from './BaseInputNumber.vue';
 
-export default {
-    name: 'InputNumber',
-    extends: BaseInputNumber,
-    inheritAttrs: false,
-    emits: ['input', 'focus', 'blur'],
-    inject: {
-        $pcFluid: { default: null }
-    },
-    numberFormat: null,
-    _numeral: null,
-    _decimal: null,
-    _group: null,
-    _minusSign: null,
-    _currency: null,
-    _suffix: null,
-    _prefix: null,
-    _index: null,
-    groupChar: '',
-    isSpecialChar: null,
-    prefixChar: null,
-    suffixChar: null,
-    timer: null,
-    data() {
-        return {
-            // @deprecated
-            d_modelValue: this.d_value,
-            focused: false
-        };
-    },
-    watch: {
-        d_value: {
-            immediate: true,
-            handler(newValue) {
-                // @deprecated since v4.2.0
-                this.d_modelValue = newValue;
-
-                if (this.$refs.clearIcon?.$el?.style) {
-                    this.$refs.clearIcon.$el.style.display = isEmpty(newValue) ? 'none' : 'block';
-                }
-            }
-        },
-        locale(newValue, oldValue) {
-            this.updateConstructParser(newValue, oldValue);
-        },
-        localeMatcher(newValue, oldValue) {
-            this.updateConstructParser(newValue, oldValue);
-        },
-        mode(newValue, oldValue) {
-            this.updateConstructParser(newValue, oldValue);
-        },
-        currency(newValue, oldValue) {
-            this.updateConstructParser(newValue, oldValue);
-        },
-        currencyDisplay(newValue, oldValue) {
-            this.updateConstructParser(newValue, oldValue);
-        },
-        useGrouping(newValue, oldValue) {
-            this.updateConstructParser(newValue, oldValue);
-        },
-        minFractionDigits(newValue, oldValue) {
-            this.updateConstructParser(newValue, oldValue);
-        },
-        maxFractionDigits(newValue, oldValue) {
-            this.updateConstructParser(newValue, oldValue);
-        },
-        roundingMode(newValue, oldValue) {
-            this.updateConstructParser(newValue, oldValue);
-        },
-        suffix(newValue, oldValue) {
-            this.updateConstructParser(newValue, oldValue);
-        },
-        prefix(newValue, oldValue) {
-            this.updateConstructParser(newValue, oldValue);
-        }
-    },
-    created() {
-        this.constructParser();
-    },
-    mounted() {
-        if (this.$refs.clearIcon?.$el?.style) {
-            this.$refs.clearIcon.$el.style.display = !this.$filled ? 'none' : 'block';
-        }
-    },
-    methods: {
-        getOptions() {
-            return {
-                localeMatcher: this.localeMatcher,
-                style: this.mode,
-                currency: this.currency,
-                currencyDisplay: this.currencyDisplay,
-                useGrouping: this.useGrouping,
-                minimumFractionDigits: this.minFractionDigits,
-                maximumFractionDigits: this.maxFractionDigits,
-                roundingMode: this.roundingMode
-            };
-        },
-        constructParser() {
-            this.numberFormat = new Intl.NumberFormat(this.locale, this.getOptions());
-            const numerals = [...new Intl.NumberFormat(this.locale, { useGrouping: false }).format(9876543210)].reverse();
-            const index = new Map(numerals.map((d, i) => [d, i]));
-
-            this._numeral = new RegExp(`[${numerals.join('')}]`, 'g');
-            this._group = this.getGroupingExpression();
-            this._minusSign = this.getMinusSignExpression();
-            this._decimal = this.getDecimalExpression();
-            this._currency = this.getCurrencyExpression();
-            this._suffix = this.getSuffixExpression();
-            this._prefix = this.getPrefixExpression();
-            this._index = (d) => index.get(d);
-        },
-        updateConstructParser(newValue, oldValue) {
-            if (newValue !== oldValue) {
-                this.constructParser();
-            }
-        },
-        escapeRegExp(text) {
-            return text.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
-        },
-        getDecimalExpression() {
-            const formatter = new Intl.NumberFormat(this.locale, { ...this.getOptions(), useGrouping: false });
-            const decimal = formatter.formatToParts(1.1).find((part) => part.type === 'decimal');
-
-            return new RegExp(`[${decimal ? decimal.value : ''}]`, 'g');
-        },
-        getGroupingExpression() {
-            const formatter = new Intl.NumberFormat(this.locale, { useGrouping: true });
-
-            this.groupChar = formatter.format(1000000).trim().replace(this._numeral, '').charAt(0);
-
-            return new RegExp(`[${this.groupChar}]`, 'g');
-        },
-        getMinusSignExpression() {
-            const formatter = new Intl.NumberFormat(this.locale, { useGrouping: false });
-
-            return new RegExp(`[${formatter.format(-1).trim().replace(this._numeral, '')}]`, 'g');
-        },
-        getCurrencyExpression() {
-            if (this.currency) {
-                const formatter = new Intl.NumberFormat(this.locale, { style: 'currency', currency: this.currency, currencyDisplay: this.currencyDisplay, minimumFractionDigits: 0, maximumFractionDigits: 0, roundingMode: this.roundingMode });
-
-                return new RegExp(`[${formatter.format(1).replace(/\s/g, '').replace(this._numeral, '').replace(this._group, '').replace(this._decimal, '')}]`, 'g');
-            }
-
-            return new RegExp(`[]`, 'g');
-        },
-        getPrefixExpression() {
-            if (this.prefix) {
-                this.prefixChar = this.prefix;
-            } else {
-                const formatter = new Intl.NumberFormat(this.locale, { style: this.mode, currency: this.currency, currencyDisplay: this.currencyDisplay });
-                const one = new Intl.NumberFormat(this.locale).format(1);
-
-                this.prefixChar = formatter.format(1).split(one)[0];
-            }
-
-            return new RegExp(`${this.escapeRegExp(this.prefixChar || '')}`, 'g');
-        },
-        getSuffixExpression() {
-            if (this.suffix) {
-                this.suffixChar = this.suffix;
-            } else {
-                const formatter = new Intl.NumberFormat(this.locale, { style: this.mode, currency: this.currency, currencyDisplay: this.currencyDisplay, minimumFractionDigits: 0, maximumFractionDigits: 0, roundingMode: this.roundingMode });
-                const one = new Intl.NumberFormat(this.locale).format(1);
-
-                this.suffixChar = formatter.format(1).split(one)[1];
-            }
-
-            return new RegExp(`${this.escapeRegExp(this.suffixChar || '')}`, 'g');
-        },
-        formatValue(value) {
-            if (value != null) {
-                if (value === '-') {
-                    // Minus sign
-                    return value;
-                }
-
-                // Intl.NumberFormat formats decimal strings exactly; '-0' is kept so the typed minus survives
-                let valueStr = value === '-0' ? value : (toDecimalString(value) ?? value);
-
-                if (this.format) {
-                    let formatter = new Intl.NumberFormat(this.locale, this.getOptions());
-                    let formattedValue = formatter.format(valueStr);
-
-                    if (this.prefix) {
-                        formattedValue = this.prefix + formattedValue;
-                    }
-
-                    if (this.suffix) {
-                        formattedValue = formattedValue + this.suffix;
-                    }
-
-                    return formattedValue;
-                }
-
-                return valueStr.toString();
-            }
-
-            return '';
-        },
-        parseValue(text) {
-            let filteredText = text
-                .replace(this._suffix, '')
-                .replace(this._prefix, '')
-                .trim()
-                .replace(/\s/g, '')
-                .replace(this._currency, '')
-                .replace(this._group, '')
-                .replace(this._minusSign, '-')
-                .replace(this._decimal, '.')
-                .replace(this._numeral, this._index);
-
-            if (filteredText) {
-                if (filteredText === '-')
-                    // Minus sign
-                    return filteredText;
-
-                // kept as a decimal string, +filteredText would round past Number.MAX_SAFE_INTEGER
-                let parsedValue = toDecimalString(filteredText);
-
-                // keep the minus of '-0' until the fraction is typed
-                return parsedValue === '0' && filteredText.startsWith('-') ? '-0' : parsedValue;
-            }
-
-            return null;
-        },
-        repeat(event, interval, dir) {
-            if (this.readonly) {
-                return;
-            }
-
-            let i = interval || 500;
-
-            this.clearTimer();
-            this.timer = setTimeout(() => {
-                this.repeat(event, 40, dir);
-            }, i);
-
-            this.spin(event, dir);
-        },
-        spin(event, dir) {
-            if (this.$refs.input) {
-                let step = (dir < 0 ? negateDecimal(this.step) : toDecimalString(this.step)) ?? '0';
-                let inputValue = this.$refs.input.$el.value;
-                let parsedValue = this.parseValue(inputValue);
-                let currentValue = parsedValue === null || parsedValue === '-' ? '0' : parsedValue;
-                let newValue = this.validateValue(addDecimal(currentValue, step));
-
-                this.updateInput(newValue, null, 'spin');
-                this.updateModel(event, newValue);
-
-                // formatted text on purpose, re-parsing a plain decimal breaks locales that group with '.'
-                this.handleOnInput(event, inputValue, newValue);
-            }
-        },
-        onUpButtonMouseDown(event) {
-            if (!this.disabled) {
-                this.$refs.input.$el.focus();
-                this.repeat(event, null, 1);
-                event.preventDefault();
-            }
-        },
-        onUpButtonMouseUp() {
-            if (!this.disabled) {
-                this.clearTimer();
-            }
-        },
-        onUpButtonMouseLeave() {
-            if (!this.disabled) {
-                this.clearTimer();
-            }
-        },
-        onUpButtonKeyUp() {
-            if (!this.disabled) {
-                this.clearTimer();
-            }
-        },
-        onUpButtonKeyDown(event) {
-            if (event.code === 'Space' || event.code === 'Enter' || event.code === 'NumpadEnter') {
-                this.repeat(event, null, 1);
-            }
-        },
-        onDownButtonMouseDown(event) {
-            if (!this.disabled) {
-                this.$refs.input.$el.focus();
-                this.repeat(event, null, -1);
-                event.preventDefault();
-            }
-        },
-        onDownButtonMouseUp() {
-            if (!this.disabled) {
-                this.clearTimer();
-            }
-        },
-        onDownButtonMouseLeave() {
-            if (!this.disabled) {
-                this.clearTimer();
-            }
-        },
-        onDownButtonKeyUp() {
-            if (!this.disabled) {
-                this.clearTimer();
-            }
-        },
-        onDownButtonKeyDown(event) {
-            if (event.code === 'Space' || event.code === 'Enter' || event.code === 'NumpadEnter') {
-                this.repeat(event, null, -1);
-            }
-        },
-        onUserInput() {
-            if (this.isSpecialChar) {
-                this.$refs.input.$el.value = this.lastValue;
-            }
-
-            this.isSpecialChar = false;
-        },
-        onInputKeyDown(event) {
-            if (this.readonly) {
-                return;
-            }
-
-            // block composition input
-            if (event.isComposing) {
-                return;
-            }
-
-            if (event.altKey || event.ctrlKey || event.metaKey) {
-                this.isSpecialChar = true;
-                this.lastValue = this.$refs.input.$el.value;
-
-                return;
-            }
-
-            this.lastValue = event.target.value;
-
-            let selectionStart = event.target.selectionStart;
-            let selectionEnd = event.target.selectionEnd;
-            let selectionRange = selectionEnd - selectionStart;
-            let inputValue = event.target.value;
-            let newValueStr = null;
-            const code = event.code || event.key;
-
-            switch (code) {
-                case 'ArrowUp':
-                    this.spin(event, 1);
-                    event.preventDefault();
-                    break;
-
-                case 'ArrowDown':
-                    this.spin(event, -1);
-                    event.preventDefault();
-                    break;
-
-                case 'ArrowLeft':
-                    if (selectionRange > 1) {
-                        const cursorPosition = this.isNumeralChar(inputValue.charAt(selectionStart)) ? selectionStart + 1 : selectionStart + 2;
-
-                        this.$refs.input.$el.setSelectionRange(cursorPosition, cursorPosition);
-                    } else if (!this.isNumeralChar(inputValue.charAt(selectionStart - 1))) {
-                        event.preventDefault();
-                    }
-
-                    break;
-
-                case 'ArrowRight':
-                    if (selectionRange > 1) {
-                        const cursorPosition = selectionEnd - 1;
-
-                        this.$refs.input.$el.setSelectionRange(cursorPosition, cursorPosition);
-                    } else if (!this.isNumeralChar(inputValue.charAt(selectionStart))) {
-                        event.preventDefault();
-                    }
-
-                    break;
-
-                case 'Tab':
-                case 'Enter':
-                case 'NumpadEnter':
-                    newValueStr = this.validateValue(this.parseValue(inputValue));
-                    this.$refs.input.$el.value = this.formatValue(newValueStr);
-                    this.$refs.input.$el.setAttribute('aria-valuenow', newValueStr);
-                    this.updateModel(event, newValueStr);
-                    break;
-
-                case 'Backspace': {
-                    event.preventDefault();
-
-                    if (selectionStart === selectionEnd) {
-                        if (selectionStart >= inputValue.length && this.suffixChar !== null) {
-                            selectionStart = inputValue.length - this.suffixChar.length;
-                            this.$refs.input.$el.setSelectionRange(selectionStart, selectionStart);
-                        }
-
-                        const deleteChar = inputValue.charAt(selectionStart - 1);
-                        const { decimalCharIndex, decimalCharIndexWithoutPrefix } = this.getDecimalCharIndexes(inputValue);
-
-                        if (this.isNumeralChar(deleteChar)) {
-                            const decimalLength = this.getDecimalLength(inputValue);
-
-                            if (this._group.test(deleteChar)) {
-                                this._group.lastIndex = 0;
-                                newValueStr = inputValue.slice(0, selectionStart - 2) + inputValue.slice(selectionStart - 1);
-                            } else if (this._decimal.test(deleteChar)) {
-                                this._decimal.lastIndex = 0;
-
-                                if (decimalLength) {
-                                    this.$refs.input.$el.setSelectionRange(selectionStart - 1, selectionStart - 1);
-                                } else {
-                                    newValueStr = inputValue.slice(0, selectionStart - 1) + inputValue.slice(selectionStart);
-                                }
-                            } else if (decimalCharIndex > 0 && selectionStart > decimalCharIndex) {
-                                const insertedText = this.isDecimalMode() && (this.minFractionDigits || 0) < decimalLength ? '' : '0';
-
-                                newValueStr = inputValue.slice(0, selectionStart - 1) + insertedText + inputValue.slice(selectionStart);
-                            } else if (decimalCharIndexWithoutPrefix === 1) {
-                                newValueStr = inputValue.slice(0, selectionStart - 1) + '0' + inputValue.slice(selectionStart);
-                                newValueStr = compareDecimal(this.parseValue(newValueStr), 0) === 1 ? newValueStr : '';
-                            } else {
-                                newValueStr = inputValue.slice(0, selectionStart - 1) + inputValue.slice(selectionStart);
-                            }
-                        }
-
-                        this.updateValue(event, newValueStr, null, 'delete-single');
-                    } else {
-                        newValueStr = this.deleteRange(inputValue, selectionStart, selectionEnd);
-                        this.updateValue(event, newValueStr, null, 'delete-range');
-                    }
-
-                    break;
-                }
-
-                case 'Delete':
-                    event.preventDefault();
-
-                    if (selectionStart === selectionEnd) {
-                        const deleteChar = inputValue.charAt(selectionStart);
-                        const { decimalCharIndex, decimalCharIndexWithoutPrefix } = this.getDecimalCharIndexes(inputValue);
-
-                        if (this.isNumeralChar(deleteChar)) {
-                            const decimalLength = this.getDecimalLength(inputValue);
-
-                            if (this._group.test(deleteChar)) {
-                                this._group.lastIndex = 0;
-                                newValueStr = inputValue.slice(0, selectionStart) + inputValue.slice(selectionStart + 2);
-                            } else if (this._decimal.test(deleteChar)) {
-                                this._decimal.lastIndex = 0;
-
-                                if (decimalLength) {
-                                    this.$refs.input.$el.setSelectionRange(selectionStart + 1, selectionStart + 1);
-                                } else {
-                                    newValueStr = inputValue.slice(0, selectionStart) + inputValue.slice(selectionStart + 1);
-                                }
-                            } else if (decimalCharIndex > 0 && selectionStart > decimalCharIndex) {
-                                const insertedText = this.isDecimalMode() && (this.minFractionDigits || 0) < decimalLength ? '' : '0';
-
-                                newValueStr = inputValue.slice(0, selectionStart) + insertedText + inputValue.slice(selectionStart + 1);
-                            } else if (decimalCharIndexWithoutPrefix === 1) {
-                                newValueStr = inputValue.slice(0, selectionStart) + '0' + inputValue.slice(selectionStart + 1);
-                                newValueStr = compareDecimal(this.parseValue(newValueStr), 0) === 1 ? newValueStr : '';
-                            } else {
-                                newValueStr = inputValue.slice(0, selectionStart) + inputValue.slice(selectionStart + 1);
-                            }
-                        }
-
-                        this.updateValue(event, newValueStr, null, 'delete-back-single');
-                    } else {
-                        newValueStr = this.deleteRange(inputValue, selectionStart, selectionEnd);
-                        this.updateValue(event, newValueStr, null, 'delete-range');
-                    }
-
-                    break;
-
-                case 'Home':
-                    event.preventDefault();
-
-                    if (isNotEmpty(this.min)) {
-                        this.updateModel(event, this.min);
-                    }
-
-                    break;
-
-                case 'End':
-                    event.preventDefault();
-
-                    if (isNotEmpty(this.max)) {
-                        this.updateModel(event, this.max);
-                    }
-
-                    break;
-
-                default:
-                    break;
-            }
-        },
-        onInputKeyPress(event) {
-            if (this.readonly) {
-                return;
-            }
-
-            let char = event.key.replace(this._numeral, this._index);
-            let isDecimalSign = this.isDecimalSign(char);
-            const isMinusSign = this.isMinusSign(char);
-
-            if (event.code !== 'Enter') {
-                event.preventDefault();
-            }
-
-            if ((Number(char) >= 0 && Number(char) <= 9) || isMinusSign || isDecimalSign) {
-                this.insert(event, char, { isDecimalSign, isMinusSign });
-            }
-        },
-        onPaste(event) {
-            if (this.readonly || this.disabled) {
-                return;
-            }
-
-            event.preventDefault();
-            let data = (event.clipboardData || window['clipboardData']).getData('Text');
-            if (this.inputId === 'integeronly' && /[^\d-]/.test(data)) {
-                return;
-            }
-
-            if (data) {
-                let filteredData = this.parseValue(data);
-
-                if (filteredData != null) {
-                    this.insert(event, filteredData.toString());
-                }
-            }
-        },
-        onClearClick(event) {
-            this.updateModel(event, null);
-            this.$refs.input.$el.focus();
-        },
-        allowMinusSign() {
-            return this.min === null || compareDecimal(this.min, 0) === -1;
-        },
-        isMinusSign(char) {
-            if (this._minusSign.test(char) || char === '-') {
-                this._minusSign.lastIndex = 0;
-
-                return true;
-            }
-
-            return false;
-        },
-        isDecimalSign(char) {
-            if ((this.locale?.includes('fr') && ['.', ','].includes(char)) || this._decimal.test(char)) {
-                this._decimal.lastIndex = 0;
-
-                return true;
-            }
-
-            return false;
-        },
-        isDecimalMode() {
-            return this.mode === 'decimal';
-        },
-        getDecimalCharIndexes(val) {
-            let decimalCharIndex = val.search(this._decimal);
-
-            this._decimal.lastIndex = 0;
-
-            const filteredVal = val.replace(this._prefix, '').trim().replace(/\s/g, '').replace(this._currency, '');
-            const decimalCharIndexWithoutPrefix = filteredVal.search(this._decimal);
-
-            this._decimal.lastIndex = 0;
-
-            return { decimalCharIndex, decimalCharIndexWithoutPrefix };
-        },
-        getCharIndexes(val) {
-            const decimalCharIndex = val.search(this._decimal);
-
-            this._decimal.lastIndex = 0;
-            const minusCharIndex = val.search(this._minusSign);
-
-            this._minusSign.lastIndex = 0;
-            const suffixCharIndex = val.search(this._suffix);
-
-            this._suffix.lastIndex = 0;
-            const currencyCharIndex = val.search(this._currency);
-
-            this._currency.lastIndex = 0;
-
-            return { decimalCharIndex, minusCharIndex, suffixCharIndex, currencyCharIndex };
-        },
-        insert(event, text, sign = { isDecimalSign: false, isMinusSign: false }) {
-            const minusCharIndexOnText = text.search(this._minusSign);
-
-            this._minusSign.lastIndex = 0;
-
-            if (!this.allowMinusSign() && minusCharIndexOnText !== -1) {
-                return;
-            }
-
-            const selectionStart = this.$refs.input.$el.selectionStart;
-            const selectionEnd = this.$refs.input.$el.selectionEnd;
-            let inputValue = this.$refs.input.$el.value.trim();
-            const { decimalCharIndex, minusCharIndex, suffixCharIndex, currencyCharIndex } = this.getCharIndexes(inputValue);
-            let newValueStr;
-
-            if (sign.isMinusSign) {
-                const isNewMinusSign = minusCharIndex === -1;
-
-                if (selectionStart === 0 || selectionStart === currencyCharIndex + 1) {
-                    newValueStr = inputValue;
-
-                    if (isNewMinusSign || selectionEnd !== 0) {
-                        newValueStr = this.insertText(inputValue, text, 0, selectionEnd);
-                    }
-
-                    this.updateValue(event, newValueStr, text, 'insert');
-                }
-            } else if (sign.isDecimalSign) {
-                if (decimalCharIndex > 0 && selectionStart === decimalCharIndex) {
-                    this.updateValue(event, inputValue, text, 'insert');
-                } else if (decimalCharIndex > selectionStart && decimalCharIndex < selectionEnd) {
-                    newValueStr = this.insertText(inputValue, text, selectionStart, selectionEnd);
-                    this.updateValue(event, newValueStr, text, 'insert');
-                } else if (decimalCharIndex === -1 && this.maxFractionDigits) {
-                    newValueStr = this.insertText(inputValue, text, selectionStart, selectionEnd);
-                    this.updateValue(event, newValueStr, text, 'insert');
-                }
-            } else {
-                const maxFractionDigits = this.numberFormat.resolvedOptions().maximumFractionDigits;
-                const operation = selectionStart !== selectionEnd ? 'range-insert' : 'insert';
-
-                if (decimalCharIndex > 0 && selectionStart > decimalCharIndex) {
-                    if (selectionStart + text.length - (decimalCharIndex + 1) <= maxFractionDigits) {
-                        const charIndex = currencyCharIndex >= selectionStart ? currencyCharIndex - 1 : suffixCharIndex >= selectionStart ? suffixCharIndex : inputValue.length;
-
-                        newValueStr = inputValue.slice(0, selectionStart) + text + inputValue.slice(selectionStart + text.length, charIndex) + inputValue.slice(charIndex);
-                        this.updateValue(event, newValueStr, text, operation);
-                    }
-                } else {
-                    newValueStr = this.insertText(inputValue, text, selectionStart, selectionEnd);
-                    this.updateValue(event, newValueStr, text, operation);
-                }
-            }
-        },
-        insertText(value, text, start, end) {
-            let textSplit = text === '.' ? text : text.split('.');
-
-            if (textSplit.length === 2) {
-                const decimalCharIndex = value.slice(start, end).search(this._decimal);
-
-                this._decimal.lastIndex = 0;
-
-                return decimalCharIndex > 0 ? value.slice(0, start) + this.formatValue(text) + value.slice(end) : this.formatValue(text) || value;
-            } else if (end - start === value.length) {
-                return this.formatValue(text);
-            } else if (start === 0) {
-                return text + value.slice(end);
-            } else if (end === value.length) {
-                return value.slice(0, start) + text;
-            } else {
-                return value.slice(0, start) + text + value.slice(end);
-            }
-        },
-        deleteRange(value, start, end) {
-            let newValueStr;
-
-            if (end - start === value.length) newValueStr = '';
-            else if (start === 0) newValueStr = value.slice(end);
-            else if (end === value.length) newValueStr = value.slice(0, start);
-            else newValueStr = value.slice(0, start) + value.slice(end);
-
-            return newValueStr;
-        },
-        initCursor() {
-            let selectionStart = this.$refs.input.$el.selectionStart;
-            let inputValue = this.$refs.input.$el.value;
-            let valueLength = inputValue.length;
-            let index = null;
-
-            // remove prefix
-            let prefixLength = (this.prefixChar || '').length;
-
-            inputValue = inputValue.replace(this._prefix, '');
-            selectionStart = selectionStart - prefixLength;
-
-            let char = inputValue.charAt(selectionStart);
-
-            if (this.isNumeralChar(char)) {
-                return selectionStart + prefixLength;
-            }
-
-            //left
-            let i = selectionStart - 1;
-
-            while (i >= 0) {
-                char = inputValue.charAt(i);
-
-                if (this.isNumeralChar(char)) {
-                    index = i + prefixLength;
-                    break;
-                } else {
-                    i--;
-                }
-            }
-
-            if (index !== null) {
-                this.$refs.input.$el.setSelectionRange(index + 1, index + 1);
-            } else {
-                i = selectionStart;
-
-                while (i < valueLength) {
-                    char = inputValue.charAt(i);
-
-                    if (this.isNumeralChar(char)) {
-                        index = i + prefixLength;
-                        break;
-                    } else {
-                        i++;
-                    }
-                }
-
-                if (index !== null) {
-                    this.$refs.input.$el.setSelectionRange(index, index);
-                }
-            }
-
-            return index || 0;
-        },
-        onInputClick() {
-            const currentValue = this.$refs.input.$el.value;
-
-            if (!this.readonly && currentValue !== getSelection()) {
-                this.initCursor();
-            }
-        },
-        isNumeralChar(char) {
-            if (char.length === 1 && (this._numeral.test(char) || this._decimal.test(char) || this._group.test(char) || this._minusSign.test(char))) {
-                this.resetRegex();
-
-                return true;
-            }
-
-            return false;
-        },
-        resetRegex() {
-            this._numeral.lastIndex = 0;
-            this._decimal.lastIndex = 0;
-            this._group.lastIndex = 0;
-            this._minusSign.lastIndex = 0;
-        },
-        updateValue(event, valueStr, insertedValueStr, operation) {
-            let currentValue = this.$refs.input.$el.value;
-            let newValue = null;
-
-            if (valueStr != null) {
-                newValue = this.parseValue(valueStr);
-                newValue = !newValue && !this.allowEmpty ? 0 : newValue;
-                this.updateInput(newValue, insertedValueStr, operation, valueStr);
-
-                this.handleOnInput(event, currentValue, newValue);
-            }
-        },
-        handleOnInput(event, currentValue, newValue) {
-            if (this.isValueChanged(currentValue, newValue)) {
-                // same type as the model value, a lone minus is passed through
-                let value = newValue === '-' ? newValue : this.toModelValue(newValue);
-
-                this.$emit('input', { originalEvent: event, value, formattedValue: currentValue });
-                this.formField.onInput?.({ originalEvent: event, value });
-            }
-        },
-        isValueChanged(currentValue, newValue) {
-            if (newValue === null && currentValue !== null) {
-                return true;
-            }
-
-            if (newValue != null) {
-                let parsedCurrentValue = typeof currentValue === 'string' ? this.parseValue(currentValue) : currentValue;
-
-                let result = compareDecimal(newValue, parsedCurrentValue);
-
-                // not a decimal on either side, e.g. a lone minus: compare as before
-                return result === null ? newValue !== parsedCurrentValue : result !== 0;
-            }
-
-            return false;
-        },
-        validateValue(value) {
-            if (value === '-' || value == null) {
-                return null;
-            }
-
-            value = toDecimalString(value);
-
-            if (value === null) {
-                return null;
-            }
-
-            // exact comparison, so bounds past Number.MAX_SAFE_INTEGER are honoured
-            if (this.min != null && compareDecimal(value, this.min) === -1) {
-                return toDecimalString(this.min);
-            }
-
-            if (this.max != null && compareDecimal(value, this.max) === 1) {
-                return toDecimalString(this.max);
-            }
-
-            return value;
-        },
-        updateInput(value, insertedValueStr, operation, valueStr) {
-            insertedValueStr = insertedValueStr || '';
-
-            let inputValue = this.$refs.input.$el.value;
-            let newValue = this.formatValue(value);
-            let currentLength = inputValue.length;
-
-            if (newValue !== valueStr) {
-                newValue = this.concatValues(newValue, valueStr);
-            }
-
-            if (currentLength === 0) {
-                this.$refs.input.$el.value = newValue;
-                this.$refs.input.$el.setSelectionRange(0, 0);
-                const index = this.initCursor();
-                const selectionEnd = index + insertedValueStr.length;
-
-                this.$refs.input.$el.setSelectionRange(selectionEnd, selectionEnd);
-            } else {
-                let selectionStart = this.$refs.input.$el.selectionStart;
-                let selectionEnd = this.$refs.input.$el.selectionEnd;
-
-                this.$refs.input.$el.value = newValue;
-                let newLength = newValue.length;
-
-                if (operation === 'range-insert') {
-                    const startValue = this.parseValue((inputValue || '').slice(0, selectionStart));
-                    const startValueStr = startValue !== null ? startValue.toString() : '';
-                    const startExpr = startValueStr.split('').join(`(${this.groupChar})?`);
-                    const sRegex = new RegExp(startExpr, 'g');
-
-                    sRegex.test(newValue);
-
-                    const tExpr = insertedValueStr.split('').join(`(${this.groupChar})?`);
-                    const tRegex = new RegExp(tExpr, 'g');
-
-                    tRegex.test(newValue.slice(sRegex.lastIndex));
-
-                    selectionEnd = sRegex.lastIndex + tRegex.lastIndex;
-                    this.$refs.input.$el.setSelectionRange(selectionEnd, selectionEnd);
-                } else if (newLength === currentLength) {
-                    if (operation === 'insert') {
-                        const droppedLength = valueStr ? Math.max(0, valueStr.length - newLength) : 0;
-
-                        selectionEnd = selectionEnd + 1 - droppedLength;
-                        this.$refs.input.$el.setSelectionRange(selectionEnd, selectionEnd);
-                    } else if (operation === 'delete-back-single') {
-                        this.$refs.input.$el.setSelectionRange(selectionEnd + 1, selectionEnd + 1);
-                    } else if (operation === 'delete-single') {
-                        this.$refs.input.$el.setSelectionRange(selectionEnd - 1, selectionEnd - 1);
-                    } else if (operation === 'delete-range' || operation === 'spin') {
-                        this.$refs.input.$el.setSelectionRange(selectionEnd, selectionEnd);
-                    }
-                } else if (operation === 'delete-back-single') {
-                    let prevChar = inputValue.charAt(selectionEnd - 1);
-                    let nextChar = inputValue.charAt(selectionEnd);
-                    let diff = currentLength - newLength;
-                    let isGroupChar = this._group.test(nextChar);
-
-                    if (isGroupChar && diff === 1) {
-                        selectionEnd += 1;
-                    } else if (!isGroupChar && this.isNumeralChar(prevChar)) {
-                        selectionEnd += -1 * diff + 1;
-                    }
-
-                    this._group.lastIndex = 0;
-                    this.$refs.input.$el.setSelectionRange(selectionEnd, selectionEnd);
-                } else if (inputValue === '-' && operation === 'insert') {
-                    this.$refs.input.$el.setSelectionRange(0, 0);
-                    const index = this.initCursor();
-                    const selectionEnd = index + insertedValueStr.length + 1;
-
-                    this.$refs.input.$el.setSelectionRange(selectionEnd, selectionEnd);
-                } else {
-                    selectionEnd = selectionEnd + (newLength - currentLength);
-                    this.$refs.input.$el.setSelectionRange(selectionEnd, selectionEnd);
-                }
-            }
-
-            this.$refs.input.$el.setAttribute('aria-valuenow', value);
-
-            if (this.$refs.clearIcon?.$el?.style) {
-                this.$refs.clearIcon.$el.style.display = isEmpty(newValue) ? 'none' : 'block';
-            }
-        },
-        concatValues(val1, val2) {
-            if (val1 && val2) {
-                let decimalCharIndex = val2.search(this._decimal);
-
-                this._decimal.lastIndex = 0;
-
-                if (this.suffixChar) {
-                    return decimalCharIndex !== -1 ? val1.replace(this.suffixChar, '').split(this._decimal)[0] + val2.replace(this.suffixChar, '').slice(decimalCharIndex) + this.suffixChar : val1;
-                } else {
-                    return decimalCharIndex !== -1 ? val1.split(this._decimal)[0] + val2.slice(decimalCharIndex) : val1;
-                }
-            }
-
-            return val1;
-        },
-        getDecimalLength(value) {
-            if (value) {
-                const valueSplit = value.split(this._decimal);
-
-                if (valueSplit.length === 2) {
-                    return valueSplit[1].replace(this._suffix, '').trim().replace(/\s/g, '').replace(this._currency, '').length;
-                }
-            }
-
-            return 0;
-        },
-        roundValue(value, roundingMode) {
-            let options = this.numberFormat.resolvedOptions();
-            let formatter = new Intl.NumberFormat('en-US', {
-                useGrouping: false,
-                minimumFractionDigits: options.minimumFractionDigits,
-                maximumFractionDigits: options.maximumFractionDigits,
-                roundingMode: roundingMode ?? options.roundingMode
-            });
-
-            return toDecimalString(formatter.format(value));
-        },
-        fitValue(value) {
-            // past Number.MAX_VALUE the format can only show ∞
-            if (compareDecimal(value, Number.MAX_VALUE) === 1) {
-                value = toDecimalString(Number.MAX_VALUE);
-            } else if (compareDecimal(value, -Number.MAX_VALUE) === -1) {
-                value = toDecimalString(-Number.MAX_VALUE);
-            }
-
-            // without a format the field shows the value as it is
-            if (!this.format) {
-                return value;
-            }
-
-            let roundedValue = this.roundValue(value);
-
-            // a bound finer than the format rounds towards the inside, so the value stays within min and max
-            if (this.max != null && compareDecimal(roundedValue, this.max) === 1) {
-                return this.roundValue(value, 'floor');
-            }
-
-            if (this.min != null && compareDecimal(roundedValue, this.min) === -1) {
-                return this.roundValue(value, 'ceil');
-            }
-
-            return roundedValue;
-        },
-        toModelValue(value) {
-            let valueStr = toDecimalString(value);
-
-            if (valueStr === null) {
-                return null;
-            }
-
-            // the model holds what the field shows
-            valueStr = this.fitValue(valueStr);
-
-            let numberValue = Number(valueStr);
-
-            // a number whenever it holds every digit, the decimal string only when it would not
-            return toDecimalString(numberValue) === valueStr ? numberValue : valueStr;
-        },
-        updateModel(event, value) {
-            this.writeValue(this.toModelValue(value), event);
-        },
-        onInputFocus(event) {
-            this.focused = true;
-
-            if (!this.disabled && !this.readonly && this.$refs.input.$el.value !== getSelection() && this.highlightOnFocus) {
-                event.target.select();
-            }
-
-            this.$emit('focus', event);
-        },
-        onInputBlur(event) {
-            this.focused = false;
-
-            let input = event.target;
-            let newValue = this.validateValue(this.parseValue(input.value));
-
-            this.$emit('blur', { originalEvent: event, value: input.value });
-            this.formField.onBlur?.(event);
-
-            input.value = this.formatValue(newValue);
-            input.setAttribute('aria-valuenow', newValue);
-            this.updateModel(event, newValue);
-
-            if (!this.disabled && !this.readonly && this.highlightOnFocus) {
-                clearSelection();
-            }
-        },
-        clearTimer() {
-            if (this.timer) {
-                clearTimeout(this.timer);
-            }
-        },
-        maxBoundry() {
-            // null means no value or no bound, `null >= 0` would disable the button
-            let result = compareDecimal(this.d_value, this.max);
-
-            return result !== null && result >= 0;
-        },
-        minBoundry() {
-            let result = compareDecimal(this.d_value, this.min);
-
-            return result !== null && result <= 0;
-        }
-    },
-    computed: {
-        upButtonListeners() {
-            return {
-                mousedown: (event) => this.onUpButtonMouseDown(event),
-                mouseup: (event) => this.onUpButtonMouseUp(event),
-                mouseleave: (event) => this.onUpButtonMouseLeave(event),
-                keydown: (event) => this.onUpButtonKeyDown(event),
-                keyup: (event) => this.onUpButtonKeyUp(event)
-            };
-        },
-        downButtonListeners() {
-            return {
-                mousedown: (event) => this.onDownButtonMouseDown(event),
-                mouseup: (event) => this.onDownButtonMouseUp(event),
-                mouseleave: (event) => this.onDownButtonMouseLeave(event),
-                keydown: (event) => this.onDownButtonKeyDown(event),
-                keyup: (event) => this.onDownButtonKeyUp(event)
-            };
-        },
-        formattedValue() {
-            const val = !this.d_value && !this.allowEmpty ? 0 : this.d_value;
-
-            return this.formatValue(val);
-        },
-        getFormatter() {
-            return this.numberFormat;
-        },
-        dataP() {
-            return cn({
-                invalid: this.$invalid,
-                fluid: this.$fluid,
-                filled: this.$variant === 'filled',
-                [this.size]: this.size,
-                [this.buttonLayout]: this.showButtons && this.buttonLayout
-            });
-        }
-    },
-    components: {
-        InputText,
-        AngleUpIcon,
-        AngleDownIcon,
-        TimesIcon
+defineOptions({ name: 'InputNumber', inheritAttrs: false, components: { InputText, AngleUpIcon, AngleDownIcon, TimesIcon } });
+
+const props = defineProps(inputNumberProps);
+const $state = reactive({});
+const emit = defineEmits(inputNumberEmits);
+const $base = useComponent({ name: 'InputNumber', props, state: $state, style: InputNumberStyle, provides: ['$pcInputNumber'] });
+const { cx, ptm, ptmi, register, finishSetup } = $base;
+const { formField, $formName, $filled, $invalid, writeValue, $variant, $fluid } = useInput($base, props, emit, null);
+Object.assign($state, {
+    d_modelValue: $state.d_value,
+    focused: false
+});
+const { d_modelValue, focused } = toRefs($state);
+const d_value = toRef($state, 'd_value');
+const $refs = useTemplateRefs(['input', 'clearIcon']);
+// Keep the exposed formatter current when the parser is rebuilt.
+const $fields = shallowReactive({
+    numberFormat: undefined,
+    _numeral: undefined,
+    _decimal: undefined,
+    _group: undefined,
+    _minusSign: undefined,
+    _currency: undefined,
+    _suffix: undefined,
+    _prefix: undefined,
+    _index: undefined,
+    groupChar: undefined,
+    isSpecialChar: undefined,
+    prefixChar: undefined,
+    suffixChar: undefined,
+    timer: undefined,
+    lastValue: undefined
+});
+
+const upButtonListeners = computed(() => {
+    return {
+        mousedown: (event) => onUpButtonMouseDown(event),
+        mouseup: (event) => onUpButtonMouseUp(event),
+        mouseleave: (event) => onUpButtonMouseLeave(event),
+        keydown: (event) => onUpButtonKeyDown(event),
+        keyup: (event) => onUpButtonKeyUp(event)
+    };
+});
+const downButtonListeners = computed(() => {
+    return {
+        mousedown: (event) => onDownButtonMouseDown(event),
+        mouseup: (event) => onDownButtonMouseUp(event),
+        mouseleave: (event) => onDownButtonMouseLeave(event),
+        keydown: (event) => onDownButtonKeyDown(event),
+        keyup: (event) => onDownButtonKeyUp(event)
+    };
+});
+const formattedValue = computed(() => {
+    const val = !$state.d_value && !props.allowEmpty ? 0 : $state.d_value;
+
+    return formatValue(val);
+});
+const getFormatter = computed(() => {
+    return $fields.numberFormat;
+});
+const dataP = computed(() => {
+    return cn({
+        invalid: $invalid.value,
+        fluid: $fluid.value,
+        filled: $variant.value === 'filled',
+        [props.size]: props.size,
+        [props.buttonLayout]: props.showButtons && props.buttonLayout
+    });
+});
+
+function getOptions() {
+    return {
+        localeMatcher: props.localeMatcher,
+        style: props.mode,
+        currency: props.currency,
+        currencyDisplay: props.currencyDisplay,
+        useGrouping: props.useGrouping,
+        minimumFractionDigits: props.minFractionDigits,
+        maximumFractionDigits: props.maxFractionDigits,
+        roundingMode: props.roundingMode
+    };
+}
+
+function constructParser() {
+    const options = getOptions();
+    const key = getParserKey(props.locale, options, props.prefix, props.suffix);
+
+    if (restoreParser(key, $fields)) return;
+    $fields.numberFormat = new Intl.NumberFormat(props.locale, options);
+    const numerals = [...new Intl.NumberFormat(props.locale, { useGrouping: false }).format(9876543210)].reverse();
+
+    $fields._numeral = new RegExp(`[${numerals.join('')}]`, 'g');
+    $fields._group = getGroupingExpression();
+    $fields._minusSign = getMinusSignExpression();
+    $fields._decimal = getDecimalExpression();
+    $fields._currency = getCurrencyExpression();
+    $fields._suffix = getSuffixExpression();
+    $fields._prefix = getPrefixExpression();
+    rememberParser(key, $fields, numerals);
+}
+
+function updateConstructParser(newValue, oldValue) {
+    if (newValue !== oldValue) {
+        constructParser();
     }
-};
+}
+
+function escapeRegExp(text) {
+    return text.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
+}
+
+function getDecimalExpression() {
+    const formatter = new Intl.NumberFormat(props.locale, { ...getOptions(), useGrouping: false });
+    const decimal = formatter.formatToParts(1.1).find((part) => part.type === 'decimal');
+
+    return new RegExp(`[${decimal ? decimal.value : ''}]`, 'g');
+}
+
+function getGroupingExpression() {
+    const formatter = new Intl.NumberFormat(props.locale, { useGrouping: true });
+
+    $fields.groupChar = formatter.format(1000000).trim().replace($fields._numeral, '').charAt(0);
+
+    return new RegExp(`[${$fields.groupChar}]`, 'g');
+}
+
+function getMinusSignExpression() {
+    const formatter = new Intl.NumberFormat(props.locale, { useGrouping: false });
+
+    return new RegExp(`[${formatter.format(-1).trim().replace($fields._numeral, '')}]`, 'g');
+}
+
+function getCurrencyExpression() {
+    if (props.currency) {
+        const formatter = new Intl.NumberFormat(props.locale, { style: 'currency', currency: props.currency, currencyDisplay: props.currencyDisplay, minimumFractionDigits: 0, maximumFractionDigits: 0, roundingMode: props.roundingMode });
+
+        return new RegExp(`[${formatter.format(1).replace(/\s/g, '').replace($fields._numeral, '').replace($fields._group, '').replace($fields._decimal, '')}]`, 'g');
+    }
+
+    return new RegExp(`[]`, 'g');
+}
+
+function getPrefixExpression() {
+    if (props.prefix) {
+        $fields.prefixChar = props.prefix;
+    } else {
+        const formatter = new Intl.NumberFormat(props.locale, { style: props.mode, currency: props.currency, currencyDisplay: props.currencyDisplay });
+        const one = new Intl.NumberFormat(props.locale).format(1);
+
+        $fields.prefixChar = formatter.format(1).split(one)[0];
+    }
+
+    return new RegExp(`${escapeRegExp($fields.prefixChar || '')}`, 'g');
+}
+
+function getSuffixExpression() {
+    if (props.suffix) {
+        $fields.suffixChar = props.suffix;
+    } else {
+        const formatter = new Intl.NumberFormat(props.locale, { style: props.mode, currency: props.currency, currencyDisplay: props.currencyDisplay, minimumFractionDigits: 0, maximumFractionDigits: 0, roundingMode: props.roundingMode });
+        const one = new Intl.NumberFormat(props.locale).format(1);
+
+        $fields.suffixChar = formatter.format(1).split(one)[1];
+    }
+
+    return new RegExp(`${escapeRegExp($fields.suffixChar || '')}`, 'g');
+}
+
+function formatValue(value) {
+    if (value != null) {
+        if (value === '-') {
+            // Minus sign
+            return value;
+        }
+
+        // Intl.NumberFormat formats decimal strings exactly; '-0' is kept so the typed minus survives
+        let valueStr = value === '-0' ? value : (toDecimalString(value) ?? value);
+
+        if (props.format) {
+            const formatter = $fields.numberFormat || new Intl.NumberFormat(props.locale, getOptions());
+            let formattedValue = formatter.format(valueStr);
+
+            if (props.prefix) {
+                formattedValue = props.prefix + formattedValue;
+            }
+
+            if (props.suffix) {
+                formattedValue = formattedValue + props.suffix;
+            }
+
+            return formattedValue;
+        }
+
+        return valueStr.toString();
+    }
+
+    return '';
+}
+
+function parseValue(text) {
+    let filteredText = text
+        .replace($fields._suffix, '')
+        .replace($fields._prefix, '')
+        .trim()
+        .replace(/\s/g, '')
+        .replace($fields._currency, '')
+        .replace($fields._group, '')
+        .replace($fields._minusSign, '-')
+        .replace($fields._decimal, '.')
+        .replace($fields._numeral, $fields._index);
+
+    if (filteredText) {
+        if (filteredText === '-')
+            // Minus sign
+            return filteredText;
+
+        // kept as a decimal string, +filteredText would round past Number.MAX_SAFE_INTEGER
+        let parsedValue = toDecimalString(filteredText);
+
+        // keep the minus of '-0' until the fraction is typed
+        return parsedValue === '0' && filteredText.startsWith('-') ? '-0' : parsedValue;
+    }
+
+    return null;
+}
+
+function repeat(event, interval, dir) {
+    if (props.readonly) {
+        return;
+    }
+
+    let i = interval || 500;
+
+    clearTimer();
+    $fields.timer = setTimeout(() => {
+        repeat(event, 40, dir);
+    }, i);
+
+    spin(event, dir);
+}
+
+function spin(event, dir) {
+    if ($refs.input) {
+        let step = (dir < 0 ? negateDecimal(props.step) : toDecimalString(props.step)) ?? '0';
+        let inputValue = $refs.input.$el.value;
+        let parsedValue = parseValue(inputValue);
+        let currentValue = parsedValue === null || parsedValue === '-' ? '0' : parsedValue;
+        let newValue = validateValue(addDecimal(currentValue, step));
+
+        updateInput(newValue, null, 'spin');
+        updateModel(event, newValue);
+
+        // formatted text on purpose, re-parsing a plain decimal breaks locales that group with '.'
+        handleOnInput(event, inputValue, newValue);
+    }
+}
+
+function onUpButtonMouseDown(event) {
+    if (!props.disabled) {
+        $refs.input.$el.focus();
+        repeat(event, null, 1);
+        event.preventDefault();
+    }
+}
+
+function onUpButtonMouseUp() {
+    if (!props.disabled) {
+        clearTimer();
+    }
+}
+
+function onUpButtonMouseLeave() {
+    if (!props.disabled) {
+        clearTimer();
+    }
+}
+
+function onUpButtonKeyUp() {
+    if (!props.disabled) {
+        clearTimer();
+    }
+}
+
+function onUpButtonKeyDown(event) {
+    if (event.code === 'Space' || event.code === 'Enter' || event.code === 'NumpadEnter') {
+        repeat(event, null, 1);
+    }
+}
+
+function onDownButtonMouseDown(event) {
+    if (!props.disabled) {
+        $refs.input.$el.focus();
+        repeat(event, null, -1);
+        event.preventDefault();
+    }
+}
+
+function onDownButtonMouseUp() {
+    if (!props.disabled) {
+        clearTimer();
+    }
+}
+
+function onDownButtonMouseLeave() {
+    if (!props.disabled) {
+        clearTimer();
+    }
+}
+
+function onDownButtonKeyUp() {
+    if (!props.disabled) {
+        clearTimer();
+    }
+}
+
+function onDownButtonKeyDown(event) {
+    if (event.code === 'Space' || event.code === 'Enter' || event.code === 'NumpadEnter') {
+        repeat(event, null, -1);
+    }
+}
+
+function onUserInput() {
+    if ($fields.isSpecialChar) {
+        $refs.input.$el.value = $fields.lastValue;
+    }
+
+    $fields.isSpecialChar = false;
+}
+
+function onInputKeyDown(event) {
+    if (props.readonly) {
+        return;
+    }
+
+    // block composition input
+    if (event.isComposing) {
+        return;
+    }
+
+    if (event.altKey || event.ctrlKey || event.metaKey) {
+        $fields.isSpecialChar = true;
+        $fields.lastValue = $refs.input.$el.value;
+
+        return;
+    }
+
+    $fields.lastValue = event.target.value;
+
+    let selectionStart = event.target.selectionStart;
+    let selectionEnd = event.target.selectionEnd;
+    let selectionRange = selectionEnd - selectionStart;
+    let inputValue = event.target.value;
+    let newValueStr = null;
+    const code = event.code || event.key;
+
+    switch (code) {
+        case 'ArrowUp':
+            spin(event, 1);
+            event.preventDefault();
+            break;
+
+        case 'ArrowDown':
+            spin(event, -1);
+            event.preventDefault();
+            break;
+
+        case 'ArrowLeft':
+            if (selectionRange > 1) {
+                const cursorPosition = isNumeralChar(inputValue.charAt(selectionStart)) ? selectionStart + 1 : selectionStart + 2;
+
+                $refs.input.$el.setSelectionRange(cursorPosition, cursorPosition);
+            } else if (!isNumeralChar(inputValue.charAt(selectionStart - 1))) {
+                event.preventDefault();
+            }
+
+            break;
+
+        case 'ArrowRight':
+            if (selectionRange > 1) {
+                const cursorPosition = selectionEnd - 1;
+
+                $refs.input.$el.setSelectionRange(cursorPosition, cursorPosition);
+            } else if (!isNumeralChar(inputValue.charAt(selectionStart))) {
+                event.preventDefault();
+            }
+
+            break;
+
+        case 'Tab':
+        case 'Enter':
+        case 'NumpadEnter':
+            newValueStr = validateValue(parseValue(inputValue));
+            $refs.input.$el.value = formatValue(newValueStr);
+            $refs.input.$el.setAttribute('aria-valuenow', newValueStr);
+            updateModel(event, newValueStr);
+            break;
+
+        case 'Backspace': {
+            event.preventDefault();
+
+            if (selectionStart === selectionEnd) {
+                if (selectionStart >= inputValue.length && $fields.suffixChar !== null) {
+                    selectionStart = inputValue.length - $fields.suffixChar.length;
+                    $refs.input.$el.setSelectionRange(selectionStart, selectionStart);
+                }
+
+                const deleteChar = inputValue.charAt(selectionStart - 1);
+                const { decimalCharIndex, decimalCharIndexWithoutPrefix } = getDecimalCharIndexes(inputValue);
+
+                if (isNumeralChar(deleteChar)) {
+                    const decimalLength = getDecimalLength(inputValue);
+
+                    if ($fields._group.test(deleteChar)) {
+                        $fields._group.lastIndex = 0;
+                        newValueStr = inputValue.slice(0, selectionStart - 2) + inputValue.slice(selectionStart - 1);
+                    } else if ($fields._decimal.test(deleteChar)) {
+                        $fields._decimal.lastIndex = 0;
+
+                        if (decimalLength) {
+                            $refs.input.$el.setSelectionRange(selectionStart - 1, selectionStart - 1);
+                        } else {
+                            newValueStr = inputValue.slice(0, selectionStart - 1) + inputValue.slice(selectionStart);
+                        }
+                    } else if (decimalCharIndex > 0 && selectionStart > decimalCharIndex) {
+                        const insertedText = isDecimalMode() && (props.minFractionDigits || 0) < decimalLength ? '' : '0';
+
+                        newValueStr = inputValue.slice(0, selectionStart - 1) + insertedText + inputValue.slice(selectionStart);
+                    } else if (decimalCharIndexWithoutPrefix === 1) {
+                        newValueStr = inputValue.slice(0, selectionStart - 1) + '0' + inputValue.slice(selectionStart);
+                        newValueStr = compareDecimal(parseValue(newValueStr), 0) === 1 ? newValueStr : '';
+                    } else {
+                        newValueStr = inputValue.slice(0, selectionStart - 1) + inputValue.slice(selectionStart);
+                    }
+                }
+
+                updateValue(event, newValueStr, null, 'delete-single');
+            } else {
+                newValueStr = deleteRange(inputValue, selectionStart, selectionEnd);
+                updateValue(event, newValueStr, null, 'delete-range');
+            }
+
+            break;
+        }
+
+        case 'Delete':
+            event.preventDefault();
+
+            if (selectionStart === selectionEnd) {
+                const deleteChar = inputValue.charAt(selectionStart);
+                const { decimalCharIndex, decimalCharIndexWithoutPrefix } = getDecimalCharIndexes(inputValue);
+
+                if (isNumeralChar(deleteChar)) {
+                    const decimalLength = getDecimalLength(inputValue);
+
+                    if ($fields._group.test(deleteChar)) {
+                        $fields._group.lastIndex = 0;
+                        newValueStr = inputValue.slice(0, selectionStart) + inputValue.slice(selectionStart + 2);
+                    } else if ($fields._decimal.test(deleteChar)) {
+                        $fields._decimal.lastIndex = 0;
+
+                        if (decimalLength) {
+                            $refs.input.$el.setSelectionRange(selectionStart + 1, selectionStart + 1);
+                        } else {
+                            newValueStr = inputValue.slice(0, selectionStart) + inputValue.slice(selectionStart + 1);
+                        }
+                    } else if (decimalCharIndex > 0 && selectionStart > decimalCharIndex) {
+                        const insertedText = isDecimalMode() && (props.minFractionDigits || 0) < decimalLength ? '' : '0';
+
+                        newValueStr = inputValue.slice(0, selectionStart) + insertedText + inputValue.slice(selectionStart + 1);
+                    } else if (decimalCharIndexWithoutPrefix === 1) {
+                        newValueStr = inputValue.slice(0, selectionStart) + '0' + inputValue.slice(selectionStart + 1);
+                        newValueStr = compareDecimal(parseValue(newValueStr), 0) === 1 ? newValueStr : '';
+                    } else {
+                        newValueStr = inputValue.slice(0, selectionStart) + inputValue.slice(selectionStart + 1);
+                    }
+                }
+
+                updateValue(event, newValueStr, null, 'delete-back-single');
+            } else {
+                newValueStr = deleteRange(inputValue, selectionStart, selectionEnd);
+                updateValue(event, newValueStr, null, 'delete-range');
+            }
+
+            break;
+
+        case 'Home':
+            event.preventDefault();
+
+            if (isNotEmpty(props.min)) {
+                updateModel(event, props.min);
+            }
+
+            break;
+
+        case 'End':
+            event.preventDefault();
+
+            if (isNotEmpty(props.max)) {
+                updateModel(event, props.max);
+            }
+
+            break;
+
+        default:
+            break;
+    }
+}
+
+function onInputKeyPress(event) {
+    if (props.readonly) {
+        return;
+    }
+
+    let char = event.key.replace($fields._numeral, $fields._index);
+    let localIsDecimalSign = isDecimalSign(char);
+    const localIsMinusSign = isMinusSign(char);
+
+    if (event.code !== 'Enter') {
+        event.preventDefault();
+    }
+
+    if ((Number(char) >= 0 && Number(char) <= 9) || localIsMinusSign || localIsDecimalSign) {
+        insert(event, char, { isDecimalSign: localIsDecimalSign, isMinusSign: localIsMinusSign });
+    }
+}
+
+function onPaste(event) {
+    if (props.readonly || props.disabled) {
+        return;
+    }
+
+    event.preventDefault();
+    let data = (event.clipboardData || window['clipboardData']).getData('Text');
+    if (props.inputId === 'integeronly' && /[^\d-]/.test(data)) {
+        return;
+    }
+
+    if (data) {
+        let filteredData = parseValue(data);
+
+        if (filteredData != null) {
+            insert(event, filteredData.toString());
+        }
+    }
+}
+
+function onClearClick(event) {
+    updateModel(event, null);
+    $refs.input.$el.focus();
+}
+
+function allowMinusSign() {
+    return props.min === null || compareDecimal(props.min, 0) === -1;
+}
+
+function isMinusSign(char) {
+    if ($fields._minusSign.test(char) || char === '-') {
+        $fields._minusSign.lastIndex = 0;
+
+        return true;
+    }
+
+    return false;
+}
+
+function isDecimalSign(char) {
+    if ((props.locale?.includes('fr') && ['.', ','].includes(char)) || $fields._decimal.test(char)) {
+        $fields._decimal.lastIndex = 0;
+
+        return true;
+    }
+
+    return false;
+}
+
+function isDecimalMode() {
+    return props.mode === 'decimal';
+}
+
+function getDecimalCharIndexes(val) {
+    let decimalCharIndex = val.search($fields._decimal);
+
+    $fields._decimal.lastIndex = 0;
+
+    const filteredVal = val.replace($fields._prefix, '').trim().replace(/\s/g, '').replace($fields._currency, '');
+    const decimalCharIndexWithoutPrefix = filteredVal.search($fields._decimal);
+
+    $fields._decimal.lastIndex = 0;
+
+    return { decimalCharIndex, decimalCharIndexWithoutPrefix };
+}
+
+function getCharIndexes(val) {
+    const decimalCharIndex = val.search($fields._decimal);
+
+    $fields._decimal.lastIndex = 0;
+    const minusCharIndex = val.search($fields._minusSign);
+
+    $fields._minusSign.lastIndex = 0;
+    const suffixCharIndex = val.search($fields._suffix);
+
+    $fields._suffix.lastIndex = 0;
+    const currencyCharIndex = val.search($fields._currency);
+
+    $fields._currency.lastIndex = 0;
+
+    return { decimalCharIndex, minusCharIndex, suffixCharIndex, currencyCharIndex };
+}
+
+function insert(event, text, sign = { isDecimalSign: false, isMinusSign: false }) {
+    const minusCharIndexOnText = text.search($fields._minusSign);
+
+    $fields._minusSign.lastIndex = 0;
+
+    if (!allowMinusSign() && minusCharIndexOnText !== -1) {
+        return;
+    }
+
+    const selectionStart = $refs.input.$el.selectionStart;
+    const selectionEnd = $refs.input.$el.selectionEnd;
+    let inputValue = $refs.input.$el.value.trim();
+    const { decimalCharIndex, minusCharIndex, suffixCharIndex, currencyCharIndex } = getCharIndexes(inputValue);
+    let newValueStr;
+
+    if (sign.isMinusSign) {
+        const isNewMinusSign = minusCharIndex === -1;
+
+        if (selectionStart === 0 || selectionStart === currencyCharIndex + 1) {
+            newValueStr = inputValue;
+
+            if (isNewMinusSign || selectionEnd !== 0) {
+                newValueStr = insertText(inputValue, text, 0, selectionEnd);
+            }
+
+            updateValue(event, newValueStr, text, 'insert');
+        }
+    } else if (sign.isDecimalSign) {
+        if (decimalCharIndex > 0 && selectionStart === decimalCharIndex) {
+            updateValue(event, inputValue, text, 'insert');
+        } else if (decimalCharIndex > selectionStart && decimalCharIndex < selectionEnd) {
+            newValueStr = insertText(inputValue, text, selectionStart, selectionEnd);
+            updateValue(event, newValueStr, text, 'insert');
+        } else if (decimalCharIndex === -1 && props.maxFractionDigits) {
+            newValueStr = insertText(inputValue, text, selectionStart, selectionEnd);
+            updateValue(event, newValueStr, text, 'insert');
+        }
+    } else {
+        const maxFractionDigits = $fields.numberFormat.resolvedOptions().maximumFractionDigits;
+        const operation = selectionStart !== selectionEnd ? 'range-insert' : 'insert';
+
+        if (decimalCharIndex > 0 && selectionStart > decimalCharIndex) {
+            if (selectionStart + text.length - (decimalCharIndex + 1) <= maxFractionDigits) {
+                const charIndex = currencyCharIndex >= selectionStart ? currencyCharIndex - 1 : suffixCharIndex >= selectionStart ? suffixCharIndex : inputValue.length;
+
+                newValueStr = inputValue.slice(0, selectionStart) + text + inputValue.slice(selectionStart + text.length, charIndex) + inputValue.slice(charIndex);
+                updateValue(event, newValueStr, text, operation);
+            }
+        } else {
+            newValueStr = insertText(inputValue, text, selectionStart, selectionEnd);
+            updateValue(event, newValueStr, text, operation);
+        }
+    }
+}
+
+function insertText(value, text, start, end) {
+    let textSplit = text === '.' ? text : text.split('.');
+
+    if (textSplit.length === 2) {
+        const decimalCharIndex = value.slice(start, end).search($fields._decimal);
+
+        $fields._decimal.lastIndex = 0;
+
+        return decimalCharIndex > 0 ? value.slice(0, start) + formatValue(text) + value.slice(end) : formatValue(text) || value;
+    } else if (end - start === value.length) {
+        return formatValue(text);
+    } else if (start === 0) {
+        return text + value.slice(end);
+    } else if (end === value.length) {
+        return value.slice(0, start) + text;
+    } else {
+        return value.slice(0, start) + text + value.slice(end);
+    }
+}
+
+function deleteRange(value, start, end) {
+    let newValueStr;
+
+    if (end - start === value.length) newValueStr = '';
+    else if (start === 0) newValueStr = value.slice(end);
+    else if (end === value.length) newValueStr = value.slice(0, start);
+    else newValueStr = value.slice(0, start) + value.slice(end);
+
+    return newValueStr;
+}
+
+function initCursor() {
+    let selectionStart = $refs.input.$el.selectionStart;
+    let inputValue = $refs.input.$el.value;
+    let valueLength = inputValue.length;
+    let index = null;
+
+    // remove prefix
+    let prefixLength = ($fields.prefixChar || '').length;
+
+    inputValue = inputValue.replace($fields._prefix, '');
+    selectionStart = selectionStart - prefixLength;
+
+    let char = inputValue.charAt(selectionStart);
+
+    if (isNumeralChar(char)) {
+        return selectionStart + prefixLength;
+    }
+
+    //left
+    let i = selectionStart - 1;
+
+    while (i >= 0) {
+        char = inputValue.charAt(i);
+
+        if (isNumeralChar(char)) {
+            index = i + prefixLength;
+            break;
+        } else {
+            i--;
+        }
+    }
+
+    if (index !== null) {
+        $refs.input.$el.setSelectionRange(index + 1, index + 1);
+    } else {
+        i = selectionStart;
+
+        while (i < valueLength) {
+            char = inputValue.charAt(i);
+
+            if (isNumeralChar(char)) {
+                index = i + prefixLength;
+                break;
+            } else {
+                i++;
+            }
+        }
+
+        if (index !== null) {
+            $refs.input.$el.setSelectionRange(index, index);
+        }
+    }
+
+    return index || 0;
+}
+
+function onInputClick() {
+    const currentValue = $refs.input.$el.value;
+
+    if (!props.readonly && currentValue !== getSelection()) {
+        initCursor();
+    }
+}
+
+function isNumeralChar(char) {
+    if (char.length === 1 && ($fields._numeral.test(char) || $fields._decimal.test(char) || $fields._group.test(char) || $fields._minusSign.test(char))) {
+        resetRegex();
+
+        return true;
+    }
+
+    return false;
+}
+
+function resetRegex() {
+    $fields._numeral.lastIndex = 0;
+    $fields._decimal.lastIndex = 0;
+    $fields._group.lastIndex = 0;
+    $fields._minusSign.lastIndex = 0;
+}
+
+function updateValue(event, valueStr, insertedValueStr, operation) {
+    let currentValue = $refs.input.$el.value;
+    let newValue = null;
+
+    if (valueStr != null) {
+        newValue = parseValue(valueStr);
+        newValue = !newValue && !props.allowEmpty ? 0 : newValue;
+        updateInput(newValue, insertedValueStr, operation, valueStr);
+
+        handleOnInput(event, currentValue, newValue);
+    }
+}
+
+function handleOnInput(event, currentValue, newValue) {
+    if (isValueChanged(currentValue, newValue)) {
+        // same type as the model value, a lone minus is passed through
+        let value = newValue === '-' ? newValue : toModelValue(newValue);
+
+        emit('input', { originalEvent: event, value, formattedValue: currentValue });
+        formField.value.onInput?.({ originalEvent: event, value });
+    }
+}
+
+function isValueChanged(currentValue, newValue) {
+    if (newValue === null && currentValue !== null) {
+        return true;
+    }
+
+    if (newValue != null) {
+        let parsedCurrentValue = typeof currentValue === 'string' ? parseValue(currentValue) : currentValue;
+
+        let result = compareDecimal(newValue, parsedCurrentValue);
+
+        // not a decimal on either side, e.g. a lone minus: compare as before
+        return result === null ? newValue !== parsedCurrentValue : result !== 0;
+    }
+
+    return false;
+}
+
+function validateValue(value) {
+    if (value === '-' || value == null) {
+        return null;
+    }
+
+    value = toDecimalString(value);
+
+    if (value === null) {
+        return null;
+    }
+
+    // exact comparison, so bounds past Number.MAX_SAFE_INTEGER are honoured
+    if (props.min != null && compareDecimal(value, props.min) === -1) {
+        return toDecimalString(props.min);
+    }
+
+    if (props.max != null && compareDecimal(value, props.max) === 1) {
+        return toDecimalString(props.max);
+    }
+
+    return value;
+}
+
+function updateInput(value, insertedValueStr, operation, valueStr) {
+    insertedValueStr = insertedValueStr || '';
+
+    let inputValue = $refs.input.$el.value;
+    let newValue = formatValue(value);
+    let currentLength = inputValue.length;
+
+    if (newValue !== valueStr) {
+        newValue = concatValues(newValue, valueStr);
+    }
+
+    if (currentLength === 0) {
+        $refs.input.$el.value = newValue;
+        $refs.input.$el.setSelectionRange(0, 0);
+        const index = initCursor();
+        const selectionEnd = index + insertedValueStr.length;
+
+        $refs.input.$el.setSelectionRange(selectionEnd, selectionEnd);
+    } else {
+        let selectionStart = $refs.input.$el.selectionStart;
+        let selectionEnd = $refs.input.$el.selectionEnd;
+
+        $refs.input.$el.value = newValue;
+        let newLength = newValue.length;
+
+        if (operation === 'range-insert') {
+            const startValue = parseValue((inputValue || '').slice(0, selectionStart));
+            const startValueStr = startValue !== null ? startValue.toString() : '';
+            const startExpr = startValueStr.split('').join(`(${$fields.groupChar})?`);
+            const sRegex = new RegExp(startExpr, 'g');
+
+            sRegex.test(newValue);
+
+            const tExpr = insertedValueStr.split('').join(`(${$fields.groupChar})?`);
+            const tRegex = new RegExp(tExpr, 'g');
+
+            tRegex.test(newValue.slice(sRegex.lastIndex));
+
+            selectionEnd = sRegex.lastIndex + tRegex.lastIndex;
+            $refs.input.$el.setSelectionRange(selectionEnd, selectionEnd);
+        } else if (newLength === currentLength) {
+            if (operation === 'insert') {
+                const droppedLength = valueStr ? Math.max(0, valueStr.length - newLength) : 0;
+
+                selectionEnd = selectionEnd + 1 - droppedLength;
+                $refs.input.$el.setSelectionRange(selectionEnd, selectionEnd);
+            } else if (operation === 'delete-back-single') {
+                $refs.input.$el.setSelectionRange(selectionEnd + 1, selectionEnd + 1);
+            } else if (operation === 'delete-single') {
+                $refs.input.$el.setSelectionRange(selectionEnd - 1, selectionEnd - 1);
+            } else if (operation === 'delete-range' || operation === 'spin') {
+                $refs.input.$el.setSelectionRange(selectionEnd, selectionEnd);
+            }
+        } else if (operation === 'delete-back-single') {
+            let prevChar = inputValue.charAt(selectionEnd - 1);
+            let nextChar = inputValue.charAt(selectionEnd);
+            let diff = currentLength - newLength;
+            let isGroupChar = $fields._group.test(nextChar);
+
+            if (isGroupChar && diff === 1) {
+                selectionEnd += 1;
+            } else if (!isGroupChar && isNumeralChar(prevChar)) {
+                selectionEnd += -1 * diff + 1;
+            }
+
+            $fields._group.lastIndex = 0;
+            $refs.input.$el.setSelectionRange(selectionEnd, selectionEnd);
+        } else if (inputValue === '-' && operation === 'insert') {
+            $refs.input.$el.setSelectionRange(0, 0);
+            const index = initCursor();
+            const selectionEnd = index + insertedValueStr.length + 1;
+
+            $refs.input.$el.setSelectionRange(selectionEnd, selectionEnd);
+        } else {
+            selectionEnd = selectionEnd + (newLength - currentLength);
+            $refs.input.$el.setSelectionRange(selectionEnd, selectionEnd);
+        }
+    }
+
+    $refs.input.$el.setAttribute('aria-valuenow', value);
+
+    if ($refs.clearIcon?.$el?.style) {
+        $refs.clearIcon.$el.style.display = isEmpty(newValue) ? 'none' : 'block';
+    }
+}
+
+function concatValues(val1, val2) {
+    if (val1 && val2) {
+        let decimalCharIndex = val2.search($fields._decimal);
+
+        $fields._decimal.lastIndex = 0;
+
+        if ($fields.suffixChar) {
+            return decimalCharIndex !== -1 ? val1.replace($fields.suffixChar, '').split($fields._decimal)[0] + val2.replace($fields.suffixChar, '').slice(decimalCharIndex) + $fields.suffixChar : val1;
+        } else {
+            return decimalCharIndex !== -1 ? val1.split($fields._decimal)[0] + val2.slice(decimalCharIndex) : val1;
+        }
+    }
+
+    return val1;
+}
+
+function getDecimalLength(value) {
+    if (value) {
+        const valueSplit = value.split($fields._decimal);
+
+        if (valueSplit.length === 2) {
+            return valueSplit[1].replace($fields._suffix, '').trim().replace(/\s/g, '').replace($fields._currency, '').length;
+        }
+    }
+
+    return 0;
+}
+
+function roundValue(value, roundingMode) {
+    let options = $fields.numberFormat.resolvedOptions();
+    let formatter = new Intl.NumberFormat('en-US', {
+        useGrouping: false,
+        minimumFractionDigits: options.minimumFractionDigits,
+        maximumFractionDigits: options.maximumFractionDigits,
+        roundingMode: roundingMode ?? options.roundingMode
+    });
+
+    return toDecimalString(formatter.format(value));
+}
+
+function fitValue(value) {
+    // past Number.MAX_VALUE the format can only show ∞
+    if (compareDecimal(value, Number.MAX_VALUE) === 1) {
+        value = toDecimalString(Number.MAX_VALUE);
+    } else if (compareDecimal(value, -Number.MAX_VALUE) === -1) {
+        value = toDecimalString(-Number.MAX_VALUE);
+    }
+
+    // without a format the field shows the value as it is
+    if (!props.format) {
+        return value;
+    }
+
+    let roundedValue = roundValue(value);
+
+    // a bound finer than the format rounds towards the inside, so the value stays within min and max
+    if (props.max != null && compareDecimal(roundedValue, props.max) === 1) {
+        return roundValue(value, 'floor');
+    }
+
+    if (props.min != null && compareDecimal(roundedValue, props.min) === -1) {
+        return roundValue(value, 'ceil');
+    }
+
+    return roundedValue;
+}
+
+function toModelValue(value) {
+    let valueStr = toDecimalString(value);
+
+    if (valueStr === null) {
+        return null;
+    }
+
+    // the model holds what the field shows
+    valueStr = fitValue(valueStr);
+
+    let numberValue = Number(valueStr);
+
+    // a number whenever it holds every digit, the decimal string only when it would not
+    return toDecimalString(numberValue) === valueStr ? numberValue : valueStr;
+}
+
+function updateModel(event, value) {
+    writeValue(toModelValue(value), event);
+}
+
+function onInputFocus(event) {
+    $state.focused = true;
+
+    if (!props.disabled && !props.readonly && $refs.input.$el.value !== getSelection() && props.highlightOnFocus) {
+        event.target.select();
+    }
+
+    emit('focus', event);
+}
+
+function onInputBlur(event) {
+    $state.focused = false;
+
+    let input = event.target;
+    let newValue = validateValue(parseValue(input.value));
+
+    emit('blur', { originalEvent: event, value: input.value });
+    formField.value.onBlur?.(event);
+
+    input.value = formatValue(newValue);
+    input.setAttribute('aria-valuenow', newValue);
+    updateModel(event, newValue);
+
+    if (!props.disabled && !props.readonly && props.highlightOnFocus) {
+        clearSelection();
+    }
+}
+
+function clearTimer() {
+    if ($fields.timer) {
+        clearTimeout($fields.timer);
+    }
+}
+
+function maxBoundry() {
+    // null means no value or no bound, `null >= 0` would disable the button
+    let result = compareDecimal($state.d_value, props.max);
+
+    return result !== null && result >= 0;
+}
+
+function minBoundry() {
+    let result = compareDecimal($state.d_value, props.min);
+
+    return result !== null && result <= 0;
+}
+
+register({
+    upButtonListeners,
+    downButtonListeners,
+    formattedValue,
+    getFormatter,
+    dataP,
+    getOptions,
+    constructParser,
+    updateConstructParser,
+    escapeRegExp,
+    getDecimalExpression,
+    getGroupingExpression,
+    getMinusSignExpression,
+    getCurrencyExpression,
+    getPrefixExpression,
+    getSuffixExpression,
+    formatValue,
+    parseValue,
+    repeat,
+    spin,
+    onUpButtonMouseDown,
+    onUpButtonMouseUp,
+    onUpButtonMouseLeave,
+    onUpButtonKeyUp,
+    onUpButtonKeyDown,
+    onDownButtonMouseDown,
+    onDownButtonMouseUp,
+    onDownButtonMouseLeave,
+    onDownButtonKeyUp,
+    onDownButtonKeyDown,
+    onUserInput,
+    onInputKeyDown,
+    onInputKeyPress,
+    onPaste,
+    onClearClick,
+    allowMinusSign,
+    isMinusSign,
+    isDecimalSign,
+    isDecimalMode,
+    getDecimalCharIndexes,
+    getCharIndexes,
+    insert,
+    insertText,
+    deleteRange,
+    initCursor,
+    onInputClick,
+    isNumeralChar,
+    resetRegex,
+    updateValue,
+    handleOnInput,
+    isValueChanged,
+    validateValue,
+    updateInput,
+    concatValues,
+    getDecimalLength,
+    roundValue,
+    fitValue,
+    toModelValue,
+    updateModel,
+    onInputFocus,
+    onInputBlur,
+    clearTimer,
+    maxBoundry,
+    minBoundry,
+    $fields
+});
+
+watch(
+    () => $state.d_value,
+    (newValue) => {
+        // @deprecated since v4.2.0
+        $state.d_modelValue = newValue;
+
+        if ($refs.clearIcon?.$el?.style) {
+            $refs.clearIcon.$el.style.display = isEmpty(newValue) ? 'none' : 'block';
+        }
+    },
+    { immediate: true }
+);
+watch(() => [props.locale, getOptions(), props.suffix, props.prefix], updateConstructParser);
+
+finishSetup();
+
+runSetupHook(() => {
+    constructParser();
+}, 'c');
+onMounted(() => {
+    if ($refs.clearIcon?.$el?.style) {
+        $refs.clearIcon.$el.style.display = !$filled.value ? 'none' : 'block';
+    }
+});
+
+defineExpose({ getFormatter });
 </script>

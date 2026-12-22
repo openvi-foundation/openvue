@@ -5,47 +5,40 @@
     <slot v-else :class="cx('root')" :props="field.props" v-bind="fieldAttrs"></slot>
 </template>
 
-<script>
-import BaseFormField from './BaseFormField.vue';
+<script setup>
+import { useComponent } from '@openvue/core/usecomponent';
+import FormFieldStyle from '@openvue/forms/formfield/style';
+import { computed, inject, watch } from 'vue';
+import { formFieldProps } from './BaseFormField.js';
 
-export default {
-    name: 'FormField',
-    extends: BaseFormField,
-    inheritAttrs: false,
-    inject: {
-        $pcForm: {
-            default: undefined
-        }
+defineOptions({ name: 'FormField', inheritAttrs: false });
+
+const props = defineProps(formFieldProps);
+const { cx, ptmi, finishSetup } = useComponent({ name: 'FormField', props, style: FormFieldStyle, provides: ['$pcFormField'] });
+const $pcForm = inject('$pcForm', undefined);
+
+const formControl = computed(() => ({
+    name: props.name,
+    resolver: props.resolver,
+    initialValue: props.initialValue,
+    validateOnValueUpdate: props.validateOnValueUpdate,
+    validateOnBlur: props.validateOnBlur,
+    validateOnMount: props.validateOnMount,
+    validateOnSubmit: props.validateOnSubmit
+}));
+const field = computed(() => $pcForm?.fields?.[props.name] || {});
+const fieldAttrs = computed(() => ({
+    ...field.value.props,
+    ...field.value.states
+}));
+
+watch(
+    formControl,
+    (newValue) => {
+        $pcForm?.register?.(props.name, newValue);
     },
-    watch: {
-        formControl: {
-            immediate: true,
-            handler(newValue) {
-                this.$pcForm?.register?.(this.name, newValue);
-            }
-        }
-    },
-    computed: {
-        formControl() {
-            return {
-                name: this.name,
-                resolver: this.resolver,
-                initialValue: this.initialValue,
-                validateOnValueUpdate: this.validateOnValueUpdate,
-                validateOnBlur: this.validateOnBlur,
-                validateOnMount: this.validateOnMount,
-                validateOnSubmit: this.validateOnSubmit
-            };
-        },
-        field() {
-            return this.$pcForm?.fields?.[this.name] || {};
-        },
-        fieldAttrs() {
-            return {
-                ...this.field.props,
-                ...this.field.states
-            };
-        }
-    }
-};
+    { immediate: true }
+);
+
+finishSetup({ $pcForm, formControl, field, fieldAttrs });
 </script>

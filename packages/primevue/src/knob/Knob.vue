@@ -28,204 +28,253 @@
 </template>
 
 <script>
-import BaseKnob from './BaseKnob.vue';
-
-// Set fix value for SSR.
 const Math_PI = 3.14159265358979;
+</script>
 
-export default {
-    name: 'Knob',
-    extends: BaseKnob,
-    inheritAttrs: false,
-    emits: ['change'],
-    data() {
-        return {
-            radius: 40,
-            midX: 50,
-            midY: 50,
-            minRadians: (4 * Math_PI) / 3,
-            maxRadians: -Math_PI / 3
-        };
-    },
-    methods: {
-        updateValueByOffset(offsetX, offsetY) {
-            let dx = offsetX - this.size / 2;
-            let dy = this.size / 2 - offsetY;
-            let angle = Math.atan2(dy, dx);
-            let start = -Math_PI / 2 - Math_PI / 6;
+<script setup>
+import { useRootElement } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
+import { useEditableHolder } from '@openvue/core/useeditableholder';
+import KnobStyle from 'openvue/knob/style';
+import { computed, reactive, toRef, toRefs } from 'vue';
+import { knobProps, knobEmits } from './BaseKnob.js';
 
-            this.updateModel(angle, start);
-        },
-        updateModel(angle, start) {
-            let mappedValue;
+defineOptions({ name: 'Knob', inheritAttrs: false });
 
-            if (angle > this.maxRadians) mappedValue = this.mapRange(angle, this.minRadians, this.maxRadians, this.min, this.max);
-            else if (angle < start) mappedValue = this.mapRange(angle + 2 * Math_PI, this.minRadians, this.maxRadians, this.min, this.max);
-            else return;
+const props = defineProps(knobProps);
+const $state = reactive({});
+const emit = defineEmits(knobEmits);
+const $base = useComponent({ name: 'Knob', props, state: $state, style: KnobStyle, provides: ['$pcKnob'] });
+const { cx, ptm, ptmi, finishSetup } = $base;
+const { formField, writeValue } = useEditableHolder($base, props, emit);
+Object.assign($state, {
+    radius: 40,
+    midX: 50,
+    midY: 50,
+    minRadians: (4 * Math_PI) / 3,
+    maxRadians: -Math_PI / 3
+});
+const { radius, midX, midY, minRadians, maxRadians } = toRefs($state);
+const d_value = toRef($state, 'd_value');
+const $el = useRootElement();
 
-            let newValue = Math.round((mappedValue - this.min) / this.step) * this.step + this.min;
+const rangePath = computed(() => {
+    return `M ${minX.value} ${minY.value} A ${$state.radius} ${$state.radius} 0 1 1 ${maxX.value} ${maxY.value}`;
+});
+const valuePath = computed(() => {
+    return `M ${zeroX.value} ${zeroY.value} A ${$state.radius} ${$state.radius} 0 ${largeArc.value} ${sweep.value} ${valueX.value} ${valueY.value}`;
+});
+const zeroRadians = computed(() => {
+    if (props.min > 0 && props.max > 0) return mapRange(props.min, props.min, props.max, $state.minRadians, $state.maxRadians);
+    else return mapRange(0, props.min, props.max, $state.minRadians, $state.maxRadians);
+});
+const valueRadians = computed(() => {
+    return mapRange($state.d_value, props.min, props.max, $state.minRadians, $state.maxRadians);
+});
+const minX = computed(() => {
+    return $state.midX + Math.cos($state.minRadians) * $state.radius;
+});
+const minY = computed(() => {
+    return $state.midY - Math.sin($state.minRadians) * $state.radius;
+});
+const maxX = computed(() => {
+    return $state.midX + Math.cos($state.maxRadians) * $state.radius;
+});
+const maxY = computed(() => {
+    return $state.midY - Math.sin($state.maxRadians) * $state.radius;
+});
+const zeroX = computed(() => {
+    return $state.midX + Math.cos(zeroRadians.value) * $state.radius;
+});
+const zeroY = computed(() => {
+    return $state.midY - Math.sin(zeroRadians.value) * $state.radius;
+});
+const valueX = computed(() => {
+    return $state.midX + Math.cos(valueRadians.value) * $state.radius;
+});
+const valueY = computed(() => {
+    return $state.midY - Math.sin(valueRadians.value) * $state.radius;
+});
+const largeArc = computed(() => {
+    return Math.abs(zeroRadians.value - valueRadians.value) < Math_PI ? 0 : 1;
+});
+const sweep = computed(() => {
+    return valueRadians.value > zeroRadians.value ? 0 : 1;
+});
+const valueToDisplay = computed(() => {
+    if (typeof props.valueTemplate === 'string') {
+        return props.valueTemplate.replace(/{value}/g, $state.d_value);
+    } else {
+        return props.valueTemplate($state.d_value);
+    }
+});
 
-            this.writeValue(newValue);
-            this.$emit('change', newValue);
-        },
-        updateModelValue(newValue) {
-            if (newValue > this.max) this.writeValue(this.max);
-            else if (newValue < this.min) this.writeValue(this.min);
-            else this.writeValue(newValue);
-        },
-        mapRange(x, inMin, inMax, outMin, outMax) {
-            return ((x - inMin) * (outMax - outMin)) / (inMax - inMin) + outMin;
-        },
-        onClick(event) {
-            if (!this.disabled && !this.readonly) {
-                this.updateValueByOffset(event.offsetX, event.offsetY);
-            }
-        },
-        onBlur(event) {
-            this.formField.onBlur?.(event);
-        },
-        onMouseDown(event) {
-            if (!this.disabled && !this.readonly) {
-                window.addEventListener('mousemove', this.onMouseMove);
-                window.addEventListener('mouseup', this.onMouseUp);
+function updateValueByOffset(offsetX, offsetY) {
+    let dx = offsetX - props.size / 2;
+    let dy = props.size / 2 - offsetY;
+    let angle = Math.atan2(dy, dx);
+    let start = -Math_PI / 2 - Math_PI / 6;
+
+    updateModel(angle, start);
+}
+
+function updateModel(angle, start) {
+    let mappedValue;
+
+    if (angle > $state.maxRadians) mappedValue = mapRange(angle, $state.minRadians, $state.maxRadians, props.min, props.max);
+    else if (angle < start) mappedValue = mapRange(angle + 2 * Math_PI, $state.minRadians, $state.maxRadians, props.min, props.max);
+    else return;
+
+    let newValue = Math.round((mappedValue - props.min) / props.step) * props.step + props.min;
+
+    writeValue(newValue);
+    emit('change', newValue);
+}
+
+function updateModelValue(newValue) {
+    if (newValue > props.max) writeValue(props.max);
+    else if (newValue < props.min) writeValue(props.min);
+    else writeValue(newValue);
+}
+
+function mapRange(x, inMin, inMax, outMin, outMax) {
+    return ((x - inMin) * (outMax - outMin)) / (inMax - inMin) + outMin;
+}
+
+function onClick(event) {
+    if (!props.disabled && !props.readonly) {
+        updateValueByOffset(event.offsetX, event.offsetY);
+    }
+}
+
+function onBlur(event) {
+    formField.value.onBlur?.(event);
+}
+
+function onMouseDown(event) {
+    if (!props.disabled && !props.readonly) {
+        window.addEventListener('mousemove', onMouseMove);
+        window.addEventListener('mouseup', onMouseUp);
+        event.preventDefault();
+    }
+}
+
+function onMouseUp(event) {
+    if (!props.disabled && !props.readonly) {
+        window.removeEventListener('mousemove', onMouseMove);
+        window.removeEventListener('mouseup', onMouseUp);
+        event.preventDefault();
+    }
+}
+
+function onTouchStart(event) {
+    if (!props.disabled && !props.readonly) {
+        window.addEventListener('touchmove', onTouchMove);
+        window.addEventListener('touchend', onTouchEnd);
+        event.preventDefault();
+    }
+}
+
+function onTouchEnd(event) {
+    if (!props.disabled && !props.readonly) {
+        window.removeEventListener('touchmove', onTouchMove);
+        window.removeEventListener('touchend', onTouchEnd);
+        event.preventDefault();
+    }
+}
+
+function onMouseMove(event) {
+    if (!props.disabled && !props.readonly) {
+        updateValueByOffset(event.offsetX, event.offsetY);
+        event.preventDefault();
+    }
+}
+
+function onTouchMove(event) {
+    if (!props.disabled && !props.readonly && event.touches.length == 1) {
+        const rect = $el.value.getBoundingClientRect();
+        const touch = event.targetTouches.item(0);
+        const offsetX = touch.clientX - rect.left;
+        const offsetY = touch.clientY - rect.top;
+
+        updateValueByOffset(offsetX, offsetY);
+    }
+}
+
+function onKeyDown(event) {
+    if (!props.disabled && !props.readonly) {
+        switch (event.code) {
+            case 'ArrowRight':
+
+            case 'ArrowUp': {
                 event.preventDefault();
+                updateModelValue($state.d_value + props.step);
+                break;
             }
-        },
-        onMouseUp(event) {
-            if (!this.disabled && !this.readonly) {
-                window.removeEventListener('mousemove', this.onMouseMove);
-                window.removeEventListener('mouseup', this.onMouseUp);
+
+            case 'ArrowLeft':
+
+            case 'ArrowDown': {
                 event.preventDefault();
+                updateModelValue($state.d_value - props.step);
+                break;
             }
-        },
-        onTouchStart(event) {
-            if (!this.disabled && !this.readonly) {
-                window.addEventListener('touchmove', this.onTouchMove);
-                window.addEventListener('touchend', this.onTouchEnd);
+
+            case 'Home': {
                 event.preventDefault();
+                writeValue(props.min);
+                break;
             }
-        },
-        onTouchEnd(event) {
-            if (!this.disabled && !this.readonly) {
-                window.removeEventListener('touchmove', this.onTouchMove);
-                window.removeEventListener('touchend', this.onTouchEnd);
+
+            case 'End': {
                 event.preventDefault();
+                writeValue(props.max);
+                break;
             }
-        },
-        onMouseMove(event) {
-            if (!this.disabled && !this.readonly) {
-                this.updateValueByOffset(event.offsetX, event.offsetY);
+
+            case 'PageUp': {
                 event.preventDefault();
+                updateModelValue($state.d_value + 10);
+                break;
             }
-        },
-        onTouchMove(event) {
-            if (!this.disabled && !this.readonly && event.touches.length == 1) {
-                const rect = this.$el.getBoundingClientRect();
-                const touch = event.targetTouches.item(0);
-                const offsetX = touch.clientX - rect.left;
-                const offsetY = touch.clientY - rect.top;
 
-                this.updateValueByOffset(offsetX, offsetY);
-            }
-        },
-        onKeyDown(event) {
-            if (!this.disabled && !this.readonly) {
-                switch (event.code) {
-                    case 'ArrowRight':
-
-                    case 'ArrowUp': {
-                        event.preventDefault();
-                        this.updateModelValue(this.d_value + this.step);
-                        break;
-                    }
-
-                    case 'ArrowLeft':
-
-                    case 'ArrowDown': {
-                        event.preventDefault();
-                        this.updateModelValue(this.d_value - this.step);
-                        break;
-                    }
-
-                    case 'Home': {
-                        event.preventDefault();
-                        this.writeValue(this.min);
-                        break;
-                    }
-
-                    case 'End': {
-                        event.preventDefault();
-                        this.writeValue(this.max);
-                        break;
-                    }
-
-                    case 'PageUp': {
-                        event.preventDefault();
-                        this.updateModelValue(this.d_value + 10);
-                        break;
-                    }
-
-                    case 'PageDown': {
-                        event.preventDefault();
-                        this.updateModelValue(this.d_value - 10);
-                        break;
-                    }
-                }
-            }
-        }
-    },
-    computed: {
-        rangePath() {
-            return `M ${this.minX} ${this.minY} A ${this.radius} ${this.radius} 0 1 1 ${this.maxX} ${this.maxY}`;
-        },
-        valuePath() {
-            return `M ${this.zeroX} ${this.zeroY} A ${this.radius} ${this.radius} 0 ${this.largeArc} ${this.sweep} ${this.valueX} ${this.valueY}`;
-        },
-        zeroRadians() {
-            if (this.min > 0 && this.max > 0) return this.mapRange(this.min, this.min, this.max, this.minRadians, this.maxRadians);
-            else return this.mapRange(0, this.min, this.max, this.minRadians, this.maxRadians);
-        },
-        valueRadians() {
-            return this.mapRange(this.d_value, this.min, this.max, this.minRadians, this.maxRadians);
-        },
-        minX() {
-            return this.midX + Math.cos(this.minRadians) * this.radius;
-        },
-        minY() {
-            return this.midY - Math.sin(this.minRadians) * this.radius;
-        },
-        maxX() {
-            return this.midX + Math.cos(this.maxRadians) * this.radius;
-        },
-        maxY() {
-            return this.midY - Math.sin(this.maxRadians) * this.radius;
-        },
-        zeroX() {
-            return this.midX + Math.cos(this.zeroRadians) * this.radius;
-        },
-        zeroY() {
-            return this.midY - Math.sin(this.zeroRadians) * this.radius;
-        },
-        valueX() {
-            return this.midX + Math.cos(this.valueRadians) * this.radius;
-        },
-        valueY() {
-            return this.midY - Math.sin(this.valueRadians) * this.radius;
-        },
-        largeArc() {
-            return Math.abs(this.zeroRadians - this.valueRadians) < Math_PI ? 0 : 1;
-        },
-        sweep() {
-            return this.valueRadians > this.zeroRadians ? 0 : 1;
-        },
-        valueToDisplay() {
-            if (typeof this.valueTemplate === 'string') {
-                return this.valueTemplate.replace(/{value}/g, this.d_value);
-            } else {
-                return this.valueTemplate(this.d_value);
+            case 'PageDown': {
+                event.preventDefault();
+                updateModelValue($state.d_value - 10);
+                break;
             }
         }
     }
-};
-//Derived and forked from https://github.com/kramer99/vue-knob-control
+}
+
+finishSetup({
+    rangePath,
+    valuePath,
+    zeroRadians,
+    valueRadians,
+    minX,
+    minY,
+    maxX,
+    maxY,
+    zeroX,
+    zeroY,
+    valueX,
+    valueY,
+    largeArc,
+    sweep,
+    valueToDisplay,
+    updateValueByOffset,
+    updateModel,
+    updateModelValue,
+    mapRange,
+    onClick,
+    onBlur,
+    onMouseDown,
+    onMouseUp,
+    onTouchStart,
+    onTouchEnd,
+    onMouseMove,
+    onTouchMove,
+    onKeyDown
+});
 </script>

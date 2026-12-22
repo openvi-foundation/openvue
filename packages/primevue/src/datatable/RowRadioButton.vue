@@ -2,58 +2,48 @@
     <RadioButton :modelValue="checked" :binary="true" :disabled="$attrs.disabled" :name="name" @change="onChange" :unstyled="unstyled" :pt="getColumnPT('pcRowRadiobutton')" />
 </template>
 
-<script>
-import BaseComponent from '@openvue/core/basecomponent';
+<script setup>
+import { useComponent } from '@openvue/core/usecomponent';
 import RadioButton from 'openvue/radiobutton';
 import { mergeProps } from 'vue';
+import { rowRadioButtonProps, rowRadioButtonEmits } from './BaseRowRadioButton.js';
 
-export default {
-    name: 'RowRadioButton',
-    hostName: 'DataTable',
-    extends: BaseComponent,
-    emits: ['change'],
-    props: {
-        value: null,
-        checked: null,
-        name: null,
-        column: null,
-        index: {
-            type: Number,
-            default: null
-        }
-    },
-    methods: {
-        getColumnPT(key) {
-            const columnMetaData = {
-                props: this.column.props,
-                parent: {
-                    instance: this,
-                    props: this.$props,
-                    state: this.$data
-                },
-                context: {
-                    index: this.index,
-                    checked: this.checked,
-                    disabled: this.$attrs.disabled
-                }
-            };
+defineOptions({ name: 'RowRadioButton', components: { RadioButton } });
 
-            return mergeProps(this.ptm(`column.${key}`, { column: columnMetaData }), this.ptm(`column.${key}`, columnMetaData), this.ptmo(this.getColumnProp(), key, columnMetaData));
+const props = defineProps(rowRadioButtonProps);
+const emit = defineEmits(rowRadioButtonEmits);
+const { ptm, ptmo, instance, $attrs, finishSetup, state: $state } = useComponent({ name: 'RowRadioButton', props, hostName: 'DataTable' });
+
+function getColumnPT(key) {
+    const columnMetaData = {
+        props: props.column.props,
+        parent: {
+            instance: instance,
+            props: props,
+            state: $state
         },
-        getColumnProp() {
-            return this.column.props && this.column.props.pt ? this.column.props.pt : undefined; //@todo:
-        },
-        onChange(event) {
-            if (!this.$attrs.disabled) {
-                this.$emit('change', {
-                    originalEvent: event,
-                    data: this.value
-                });
-            }
+        context: {
+            index: props.index,
+            checked: props.checked,
+            disabled: $attrs.disabled
         }
-    },
-    components: {
-        RadioButton
+    };
+
+    return mergeProps(ptm(`column.${key}`, { column: columnMetaData }), ptm(`column.${key}`, columnMetaData), ptmo(getColumnProp(), key, columnMetaData));
+}
+
+function getColumnProp() {
+    return props.column.props && props.column.props.pt ? props.column.props.pt : undefined; //@todo:
+}
+
+function onChange(event) {
+    if (!$attrs.disabled) {
+        emit('change', {
+            originalEvent: event,
+            data: props.value
+        });
     }
-};
+}
+
+finishSetup({ getColumnPT, getColumnProp, onChange });
 </script>

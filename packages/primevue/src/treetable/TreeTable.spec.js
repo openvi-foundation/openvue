@@ -125,6 +125,31 @@ const mountAdvanced = ({ filters, filterMode = 'lenient', filterDisplay = null, 
     );
 
 describe('TreeTable', () => {
+    it('should style nested rows from the TreeTable (selectable, after expanding)', async () => {
+        const wrapper = mount(
+            {
+                components: { TreeTable, Column },
+                data() {
+                    return { nodes: createNodes(), expandedKeys: {} };
+                },
+                template: `
+                    <TreeTable :value="nodes" v-model:expandedKeys="expandedKeys" selectionMode="single">
+                        <Column field="name" header="Name" expander />
+                    </TreeTable>
+                `
+            },
+            { global: { plugins: [PrimeVue] }, attachTo: document.body }
+        );
+
+        await wrapper.find('.p-treetable-node-toggle-button').trigger('click');
+
+        const rows = wrapper.findAll('tbody tr');
+
+        expect(rows.length).toBe(5); // 3 roots + 2 children of the first
+        rows.forEach((row) => expect(row.classes()).toContain('p-treetable-selectable-row'));
+        wrapper.unmount();
+    });
+
     describe('legacy filtering (flat filters, filterMatchMode on Column)', () => {
         it('should keep the whole subtree of a matching node in lenient mode', async () => {
             const wrapper = mountLegacy({ filters: { name: 'vue' } });

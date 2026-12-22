@@ -58,6 +58,10 @@ const ALIAS_ENTRIES = [
     { find: '@openvue/core/useid', replacement: path.resolve(__dirname, '../core/src/useid/UseId.js') },
     { find: '@openvue/core/usestyle', replacement: path.resolve(__dirname, '../core/src/usestyle/UseStyle.js') },
     { find: '@openvue/core/utils', replacement: path.resolve(__dirname, '../core/src/utils/Utils.js') },
+    { find: '@openvue/core/platform', replacement: path.resolve(__dirname, '../core/src/platform/Platform.js') },
+    { find: '@openvue/core/usecomponent', replacement: path.resolve(__dirname, '../core/src/usecomponent/UseComponent.js') },
+    { find: '@openvue/core/useeditableholder', replacement: path.resolve(__dirname, '../core/src/useeditableholder/UseEditableHolder.js') },
+    { find: '@openvue/core/useinput', replacement: path.resolve(__dirname, '../core/src/useinput/UseInput.js') },
     { find: '@openvue/core', replacement: path.resolve(__dirname, '../core/src/index.js') },
     { find: '@openvue/icons/baseicon/style', replacement: path.resolve(__dirname, '../icons/src/baseicon/style/BaseIconStyle.js') },
     { find: '@openvue/icons/baseicon', replacement: path.resolve(__dirname, '../icons/src/baseicon/BaseIcon.vue') }
@@ -69,8 +73,7 @@ const BABEL_PLUGIN_OPTIONS = {
     exclude: 'node_modules/**',
     presets: ['@babel/preset-env'],
     plugins: [],
-    skipPreflightCheck: true,
-    babelHelpers: 'runtime',
+    babelHelpers: 'bundled',
     babelrc: false
 };
 
@@ -93,7 +96,8 @@ const TERSER_PLUGIN_OPTIONS = {
     }
 };
 
-const PLUGINS = [vue(), postcss(POSTCSS_PLUGIN_OPTIONS), babel(BABEL_PLUGIN_OPTIONS)];
+const ESM_PLUGINS = [vue(), postcss(POSTCSS_PLUGIN_OPTIONS)];
+const PLUGINS = [...ESM_PLUGINS, babel(BABEL_PLUGIN_OPTIONS)];
 
 const ENTRY = {
     entries: [],
@@ -132,7 +136,7 @@ const ENTRY = {
             ENTRY.entries.push({
                 onwarn: ENTRY.onwarn,
                 input,
-                plugins: [...PLUGINS, minify && terser(TERSER_PLUGIN_OPTIONS)],
+                plugins: [...ESM_PLUGINS, minify && terser(TERSER_PLUGIN_OPTIONS)],
                 external: EXTERNALS,
                 inlineDynamicImports: true,
                 output: [

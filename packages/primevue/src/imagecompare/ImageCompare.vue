@@ -6,21 +6,24 @@
     </div>
 </template>
 
-<script>
+<script setup>
 import { $dt } from '@openuxkit/styled';
 import { setCSSProperty } from '@openuxkit/utils/dom';
-import BaseImageCompare from './BaseImageCompare.vue';
+import { useComponent } from '@openvue/core/usecomponent';
+import ImageCompareStyle from 'openvue/imagecompare/style';
+import { imageCompareProps } from './BaseImageCompare.js';
 
-export default {
-    name: 'ImageCompare',
-    extends: BaseImageCompare,
-    methods: {
-        onSlide(event) {
-            const value = event.target.value;
-            const image = event.target.previousElementSibling;
+defineOptions({ name: 'ImageCompare' });
 
-            setCSSProperty(image, $dt('imagecompare.scope.x').name, `${value}%`);
-        }
-    }
-};
+const props = defineProps(imageCompareProps);
+const { cx, ptm, ptmi, finishSetup } = useComponent({ name: 'ImageCompare', props, style: ImageCompareStyle, provides: ['$pcImageCompare'] });
+
+function onSlide(event) {
+    const value = event.target.value;
+    const image = event.target.previousElementSibling;
+
+    setCSSProperty(image, $dt('imagecompare.scope.x').name, `${value}%`);
+}
+
+finishSetup({ onSlide });
 </script>

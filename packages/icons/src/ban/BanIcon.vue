@@ -7,11 +7,11 @@
     </svg>
 </template>
 
-<script>
-import BaseIcon from '@openvue/icons/baseicon';
+<script setup>
+import { baseIconProps, useIcon } from '@openvue/icons/useicon';
 
-export default {
-    name: 'BanIcon',
-    extends: BaseIcon
-};
+defineOptions({ name: 'BanIcon' });
+
+const props = defineProps(baseIconProps);
+const { pti } = useIcon({ name: 'BanIcon', props });
 </script>

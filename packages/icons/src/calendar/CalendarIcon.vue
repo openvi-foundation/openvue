@@ -6,11 +6,11 @@
         />
     </svg>
 </template>
-<script>
-import BaseIcon from '@openvue/icons/baseicon';
+<script setup>
+import { baseIconProps, useIcon } from '@openvue/icons/useicon';
 
-export default {
-    name: 'CalendarIcon',
-    extends: BaseIcon
-};
+defineOptions({ name: 'CalendarIcon' });
+
+const props = defineProps(baseIconProps);
+const { pti } = useIcon({ name: 'CalendarIcon', props });
 </script>

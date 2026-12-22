@@ -4,18 +4,21 @@
     </div>
 </template>
 
-<script>
-import BaseStepItem from './BaseStepItem.vue';
+<script setup>
+import { useComponent } from '@openvue/core/usecomponent';
+import StepItemStyle from 'openvue/stepitem/style';
+import { computed, inject } from 'vue';
+import { stepItemProps } from './BaseStepItem.js';
 
-export default {
-    name: 'StepItem',
-    extends: BaseStepItem,
-    inheritAttrs: false,
-    inject: ['$pcStepper'],
-    computed: {
-        isActive() {
-            return this.$pcStepper?.d_value === this.value;
-        }
-    }
-};
+defineOptions({ name: 'StepItem', inheritAttrs: false });
+
+const props = defineProps(stepItemProps);
+const { cx, ptmi, finishSetup } = useComponent({ name: 'StepItem', props, style: StepItemStyle, provides: ['$pcStepItem'] });
+const $pcStepper = inject('$pcStepper', undefined);
+
+const isActive = computed(() => {
+    return $pcStepper?.d_value === props.value;
+});
+
+finishSetup({ $pcStepper, isActive });
 </script>

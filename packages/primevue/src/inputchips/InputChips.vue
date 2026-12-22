@@ -59,211 +59,226 @@
     </div>
 </template>
 
-<script>
+<script setup>
+import { useComponent, useTemplateRefs } from '@openvue/core/usecomponent';
 import Chip from 'openvue/chip';
-import BaseInputChips from './BaseInputChips.vue';
+import InputChipsStyle from 'openvue/inputchips/style';
+import { computed, onMounted, reactive, toRefs } from 'vue';
+import { inputChipsProps, inputChipsEmits } from './BaseInputChips.js';
 
-export default {
-    name: 'InputChips',
-    extends: BaseInputChips,
-    inheritAttrs: false,
-    emits: ['update:modelValue', 'add', 'remove', 'focus', 'blur'],
-    data() {
-        return {
-            inputValue: null,
-            focused: false,
-            focusedIndex: null
-        };
-    },
-    mounted() {
-        console.warn('Deprecated since v4. Use AutoComplete component instead with its typeahead property.');
-    },
-    methods: {
-        onWrapperClick() {
-            this.$refs.input.focus();
-        },
-        onInput(event) {
-            this.inputValue = event.target.value;
-            this.focusedIndex = null;
-        },
-        onFocus(event) {
-            this.focused = true;
-            this.focusedIndex = null;
-            this.$emit('focus', event);
-        },
-        onBlur(event) {
-            this.focused = false;
-            this.focusedIndex = null;
+defineOptions({ name: 'InputChips', inheritAttrs: false, components: { Chip } });
 
-            if (this.addOnBlur) {
-                this.addItem(event, event.target.value, false);
-            }
+const props = defineProps(inputChipsProps);
+const $state = reactive({});
+const emit = defineEmits(inputChipsEmits);
+const { cx, ptm, ptmi, $id, finishSetup } = useComponent({ name: 'InputChips', props, state: $state, style: InputChipsStyle, provides: ['$pcInputChips'] });
+Object.assign($state, {
+    inputValue: null,
+    focused: false,
+    focusedIndex: null
+});
+const { inputValue, focused, focusedIndex } = toRefs($state);
+const $refs = useTemplateRefs(['container', 'input']);
 
-            this.$emit('blur', event);
-        },
-        onKeyDown(event) {
-            const inputValue = event.target.value;
+const maxedOut = computed(() => {
+    return props.max && props.modelValue && props.max === props.modelValue.length;
+});
+const focusedOptionId = computed(() => {
+    return $state.focusedIndex !== null ? `${$id.value}_inputchips_item_${$state.focusedIndex}` : null;
+});
 
-            switch (event.code) {
-                case 'Backspace':
-                    if (inputValue.length === 0 && this.modelValue && this.modelValue.length > 0) {
-                        if (this.focusedIndex !== null) {
-                            this.removeItem(event, this.focusedIndex);
-                        } else this.removeItem(event, this.modelValue.length - 1);
-                    }
+function onWrapperClick() {
+    $refs.input.focus();
+}
 
-                    break;
+function onInput(event) {
+    $state.inputValue = event.target.value;
+    $state.focusedIndex = null;
+}
 
-                case 'Enter':
-                case 'NumpadEnter':
-                    if (inputValue && inputValue.trim().length && !this.maxedOut) {
-                        this.addItem(event, inputValue, true);
-                    }
+function onFocus(event) {
+    $state.focused = true;
+    $state.focusedIndex = null;
+    emit('focus', event);
+}
 
-                    break;
+function onBlur(event) {
+    $state.focused = false;
+    $state.focusedIndex = null;
 
-                case 'ArrowLeft':
-                    if (inputValue.length === 0 && this.modelValue && this.modelValue.length > 0) {
-                        this.$refs.container.focus();
-                    }
-
-                    break;
-
-                case 'ArrowRight':
-                    event.stopPropagation();
-                    break;
-
-                default:
-                    if (this.separator) {
-                        if (this.separator === event.key || event.key.match(this.separator)) {
-                            this.addItem(event, inputValue, true);
-                        }
-                    }
-
-                    break;
-            }
-        },
-        onPaste(event) {
-            if (this.separator) {
-                let separator = this.separator.replace('\\n', '\n').replace('\\r', '\r').replace('\\t', '\t');
-                let pastedData = (event.clipboardData || window['clipboardData']).getData('Text');
-
-                if (pastedData) {
-                    let value = this.modelValue || [];
-                    let pastedValues = pastedData.split(separator);
-
-                    pastedValues = pastedValues.filter((val) => this.allowDuplicate || value.indexOf(val) === -1);
-                    value = [...value, ...pastedValues];
-                    this.updateModel(event, value, true);
-                }
-            }
-        },
-        onContainerFocus() {
-            this.focused = true;
-        },
-        onContainerBlur() {
-            this.focusedIndex = -1;
-            this.focused = false;
-        },
-        onContainerKeyDown(event) {
-            switch (event.code) {
-                case 'ArrowLeft':
-                    this.onArrowLeftKeyOn(event);
-                    break;
-
-                case 'ArrowRight':
-                    this.onArrowRightKeyOn(event);
-                    break;
-
-                case 'Backspace':
-                    this.onBackspaceKeyOn(event);
-                    break;
-
-                default:
-                    break;
-            }
-        },
-        onArrowLeftKeyOn() {
-            if (this.inputValue.length === 0 && this.modelValue && this.modelValue.length > 0) {
-                this.focusedIndex = this.focusedIndex === null ? this.modelValue.length - 1 : this.focusedIndex - 1;
-                if (this.focusedIndex < 0) this.focusedIndex = 0;
-            }
-        },
-        onArrowRightKeyOn() {
-            if (this.inputValue.length === 0 && this.modelValue && this.modelValue.length > 0) {
-                if (this.focusedIndex === this.modelValue.length - 1) {
-                    this.focusedIndex = null;
-                    this.$refs.input.focus();
-                } else {
-                    this.focusedIndex++;
-                }
-            }
-        },
-        onBackspaceKeyOn(event) {
-            if (this.focusedIndex !== null) {
-                this.removeItem(event, this.focusedIndex);
-            }
-        },
-        updateModel(event, value, preventDefault) {
-            this.$emit('update:modelValue', value);
-            this.$emit('add', {
-                originalEvent: event,
-                value: value
-            });
-            this.$refs.input.value = '';
-            this.inputValue = '';
-
-            setTimeout(() => {
-                this.maxedOut && (this.focused = false);
-            }, 0);
-
-            if (preventDefault) {
-                event.preventDefault();
-            }
-        },
-        addItem(event, item, preventDefault) {
-            if (item && item.trim().length) {
-                let value = this.modelValue ? [...this.modelValue] : [];
-
-                if (this.allowDuplicate || value.indexOf(item) === -1) {
-                    value.push(item);
-                    this.updateModel(event, value, preventDefault);
-
-                    return;
-                }
-            }
-
-            if (preventDefault) {
-                event.preventDefault();
-            }
-        },
-        removeItem(event, index) {
-            if (this.disabled) {
-                return;
-            }
-
-            let values = [...this.modelValue];
-            const removedItem = values.splice(index, 1);
-
-            this.focusedIndex = null;
-            this.$refs.input.focus();
-            this.$emit('update:modelValue', values);
-            this.$emit('remove', {
-                originalEvent: event,
-                value: removedItem
-            });
-        }
-    },
-    computed: {
-        maxedOut() {
-            return this.max && this.modelValue && this.max === this.modelValue.length;
-        },
-        focusedOptionId() {
-            return this.focusedIndex !== null ? `${this.$id}_inputchips_item_${this.focusedIndex}` : null;
-        }
-    },
-    components: {
-        Chip
+    if (props.addOnBlur) {
+        addItem(event, event.target.value, false);
     }
-};
+
+    emit('blur', event);
+}
+
+function onKeyDown(event) {
+    const inputValue = event.target.value;
+
+    switch (event.code) {
+        case 'Backspace':
+            if (inputValue.length === 0 && props.modelValue && props.modelValue.length > 0) {
+                if ($state.focusedIndex !== null) {
+                    removeItem(event, $state.focusedIndex);
+                } else removeItem(event, props.modelValue.length - 1);
+            }
+
+            break;
+
+        case 'Enter':
+        case 'NumpadEnter':
+            if (inputValue && inputValue.trim().length && !maxedOut.value) {
+                addItem(event, inputValue, true);
+            }
+
+            break;
+
+        case 'ArrowLeft':
+            if (inputValue.length === 0 && props.modelValue && props.modelValue.length > 0) {
+                $refs.container.focus();
+            }
+
+            break;
+
+        case 'ArrowRight':
+            event.stopPropagation();
+            break;
+
+        default:
+            if (props.separator) {
+                if (props.separator === event.key || event.key.match(props.separator)) {
+                    addItem(event, inputValue, true);
+                }
+            }
+
+            break;
+    }
+}
+
+function onPaste(event) {
+    if (props.separator) {
+        let separator = props.separator.replace('\\n', '\n').replace('\\r', '\r').replace('\\t', '\t');
+        let pastedData = (event.clipboardData || window['clipboardData']).getData('Text');
+
+        if (pastedData) {
+            let value = props.modelValue || [];
+            let pastedValues = pastedData.split(separator);
+
+            pastedValues = pastedValues.filter((val) => props.allowDuplicate || value.indexOf(val) === -1);
+            value = [...value, ...pastedValues];
+            updateModel(event, value, true);
+        }
+    }
+}
+
+function onContainerFocus() {
+    $state.focused = true;
+}
+
+function onContainerBlur() {
+    $state.focusedIndex = -1;
+    $state.focused = false;
+}
+
+function onContainerKeyDown(event) {
+    switch (event.code) {
+        case 'ArrowLeft':
+            onArrowLeftKeyOn(event);
+            break;
+
+        case 'ArrowRight':
+            onArrowRightKeyOn(event);
+            break;
+
+        case 'Backspace':
+            onBackspaceKeyOn(event);
+            break;
+
+        default:
+            break;
+    }
+}
+
+function onArrowLeftKeyOn() {
+    if ($state.inputValue.length === 0 && props.modelValue && props.modelValue.length > 0) {
+        $state.focusedIndex = $state.focusedIndex === null ? props.modelValue.length - 1 : $state.focusedIndex - 1;
+        if ($state.focusedIndex < 0) $state.focusedIndex = 0;
+    }
+}
+
+function onArrowRightKeyOn() {
+    if ($state.inputValue.length === 0 && props.modelValue && props.modelValue.length > 0) {
+        if ($state.focusedIndex === props.modelValue.length - 1) {
+            $state.focusedIndex = null;
+            $refs.input.focus();
+        } else {
+            $state.focusedIndex++;
+        }
+    }
+}
+
+function onBackspaceKeyOn(event) {
+    if ($state.focusedIndex !== null) {
+        removeItem(event, $state.focusedIndex);
+    }
+}
+
+function updateModel(event, value, preventDefault) {
+    emit('update:modelValue', value);
+    emit('add', {
+        originalEvent: event,
+        value: value
+    });
+    $refs.input.value = '';
+    $state.inputValue = '';
+
+    setTimeout(() => {
+        maxedOut.value && ($state.focused = false);
+    }, 0);
+
+    if (preventDefault) {
+        event.preventDefault();
+    }
+}
+
+function addItem(event, item, preventDefault) {
+    if (item && item.trim().length) {
+        let value = props.modelValue ? [...props.modelValue] : [];
+
+        if (props.allowDuplicate || value.indexOf(item) === -1) {
+            value.push(item);
+            updateModel(event, value, preventDefault);
+
+            return;
+        }
+    }
+
+    if (preventDefault) {
+        event.preventDefault();
+    }
+}
+
+function removeItem(event, index) {
+    if (props.disabled) {
+        return;
+    }
+
+    let values = [...props.modelValue];
+    const removedItem = values.splice(index, 1);
+
+    $state.focusedIndex = null;
+    $refs.input.focus();
+    emit('update:modelValue', values);
+    emit('remove', {
+        originalEvent: event,
+        value: removedItem
+    });
+}
+
+finishSetup({ maxedOut, focusedOptionId, onWrapperClick, onInput, onFocus, onBlur, onKeyDown, onPaste, onContainerFocus, onContainerBlur, onContainerKeyDown, onArrowLeftKeyOn, onArrowRightKeyOn, onBackspaceKeyOn, updateModel, addItem, removeItem });
+
+onMounted(() => {
+    console.warn('Deprecated since v4. Use AutoComplete component instead with its typeahead property.');
+});
 </script>

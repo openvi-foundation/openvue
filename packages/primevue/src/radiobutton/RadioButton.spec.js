@@ -50,21 +50,17 @@ describe('RadioButton.vue', () => {
     it('When component focused onFocus method should be called', async () => {
         await wrapper.setProps({ inputId: 'test' });
 
-        const spy = vi.spyOn(wrapper.vm, 'onFocus');
-
         await wrapper.find('#test').trigger('focus');
 
-        expect(spy).toHaveBeenCalled();
+        expect(wrapper.emitted().focus).toHaveLength(1);
     });
 
     it('When component blur onBlur method should be called', async () => {
         await wrapper.setProps({ inputId: 'test' });
 
-        const blurSpy = vi.spyOn(wrapper.vm, 'onBlur');
-
         await wrapper.find('#test').trigger('blur');
 
-        expect(blurSpy).toHaveBeenCalled();
+        expect(wrapper.emitted().blur).toHaveLength(1);
     });
 
     it('When onBlur method triggered, false should be false', async () => {

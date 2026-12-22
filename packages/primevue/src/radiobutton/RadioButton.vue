@@ -25,66 +25,70 @@
     </div>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
 import { equals } from '@openuxkit/utils/object';
-import BaseRadioButton from './BaseRadioButton.vue';
+import { useComponent } from '@openvue/core/usecomponent';
+import { useInput } from '@openvue/core/useinput';
+import RadioButtonStyle from 'openvue/radiobutton/style';
+import { computed, inject } from 'vue';
+import { radioButtonProps, radioButtonEmits } from './BaseRadioButton.js';
 
-export default {
-    name: 'RadioButton',
-    extends: BaseRadioButton,
-    inheritAttrs: false,
-    emits: ['change', 'focus', 'blur'],
-    inject: {
-        $pcRadioButtonGroup: {
-            default: undefined
+defineOptions({ name: 'RadioButton', inheritAttrs: false });
+
+const props = defineProps(radioButtonProps);
+const emit = defineEmits(radioButtonEmits);
+const $base = useComponent({ name: 'RadioButton', props, style: RadioButtonStyle, provides: ['$pcRadioButton'] });
+const { cx, ptm, ptmi, finishSetup, state: $state } = $base;
+const { formField, $formName, $invalid, writeValue, $variant } = useInput($base, props, emit);
+const $pcRadioButtonGroup = inject('$pcRadioButtonGroup', undefined);
+
+const groupName = computed(() => {
+    return $pcRadioButtonGroup ? $pcRadioButtonGroup.groupName : $formName.value;
+});
+const checked = computed(() => {
+    const value = $pcRadioButtonGroup ? $pcRadioButtonGroup.d_value : $state.d_value;
+
+    return value != null && (props.binary ? !!value : equals(value, props.value));
+});
+const dataP = computed(() => {
+    return cn({
+        invalid: $invalid.value,
+        checked: checked.value,
+        disabled: props.disabled,
+        filled: $variant.value === 'filled',
+        [props.size]: props.size
+    });
+});
+
+function getPTOptions(key) {
+    const _ptm = key === 'root' ? ptmi : ptm;
+
+    return _ptm(key, {
+        context: {
+            checked: checked.value,
+            disabled: props.disabled
         }
-    },
-    methods: {
-        getPTOptions(key) {
-            const _ptm = key === 'root' ? this.ptmi : this.ptm;
+    });
+}
 
-            return _ptm(key, {
-                context: {
-                    checked: this.checked,
-                    disabled: this.disabled
-                }
-            });
-        },
-        onChange(event) {
-            if (!this.disabled && !this.readonly) {
-                const newModelValue = this.binary ? !this.checked : this.value;
+function onChange(event) {
+    if (!props.disabled && !props.readonly) {
+        const newModelValue = props.binary ? !checked.value : props.value;
 
-                this.$pcRadioButtonGroup ? this.$pcRadioButtonGroup.writeValue(newModelValue, event) : this.writeValue(newModelValue, event);
-                this.$emit('change', event);
-            }
-        },
-        onFocus(event) {
-            this.$emit('focus', event);
-        },
-        onBlur(event) {
-            this.$emit('blur', event);
-            this.formField.onBlur?.(event);
-        }
-    },
-    computed: {
-        groupName() {
-            return this.$pcRadioButtonGroup ? this.$pcRadioButtonGroup.groupName : this.$formName;
-        },
-        checked() {
-            const value = this.$pcRadioButtonGroup ? this.$pcRadioButtonGroup.d_value : this.d_value;
-
-            return value != null && (this.binary ? !!value : equals(value, this.value));
-        },
-        dataP() {
-            return cn({
-                invalid: this.$invalid,
-                checked: this.checked,
-                disabled: this.disabled,
-                filled: this.$variant === 'filled',
-                [this.size]: this.size
-            });
-        }
+        $pcRadioButtonGroup ? $pcRadioButtonGroup.writeValue(newModelValue, event) : writeValue(newModelValue, event);
+        emit('change', event);
     }
-};
+}
+
+function onFocus(event) {
+    emit('focus', event);
+}
+
+function onBlur(event) {
+    emit('blur', event);
+    formField.value.onBlur?.(event);
+}
+
+finishSetup({ $pcRadioButtonGroup, groupName, checked, dataP, getPTOptions, onChange, onFocus, onBlur });
 </script>

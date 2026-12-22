@@ -15,7 +15,7 @@ import type { ColumnGroupPassThroughOptionType } from 'openvue/columngroup';
 import type { PaginatorPassThroughOptionType } from 'openvue/paginator';
 import type { PassThroughOptions } from 'openvue/passthrough';
 import type { RowPassThroughOptionType } from 'openvue/row';
-import type { VirtualScrollerPassThroughOptionType, VirtualScrollerProps } from 'openvue/virtualscroller';
+import type { VirtualScrollerMethods, VirtualScrollerPassThroughOptionType, VirtualScrollerProps } from 'openvue/virtualscroller';
 import { InputHTMLAttributes, TableHTMLAttributes, TransitionProps, VNode } from 'vue';
 
 export declare type DataTablePassThroughOptionType = DataTablePassThroughAttributes | ((options: DataTablePassThroughMethodOptions) => DataTablePassThroughAttributes | string) | string | null | undefined;
@@ -889,6 +889,8 @@ export interface DataTableProps<T = any> {
      * Name of the field that uniquely identifies the a record in the data.
      */
     dataKey?: keyof T | ((item: NoInfer<T>) => string) | undefined;
+    /** Compares a selected row with a candidate row. Overrides dataKey and compareSelectionBy for selection only. */
+    selectionEquals?: (selected: T, candidate: T) => boolean;
     /**
      * Number of rows to display per page.
      * @defaultValue 0
@@ -1682,6 +1684,7 @@ export interface DataTableMethods {
      * @param {Object[]} [data] - Custom exportable data. This param can be used on lazy dataTable.
      */
     exportCSV(options?: DataTableExportCSVOptions, data?: any[]): void;
+    getVirtualScrollerRef(): VirtualScrollerMethods | null;
 }
 
 /**

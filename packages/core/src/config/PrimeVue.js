@@ -1,9 +1,10 @@
 import { Theme, ThemeService } from '@openuxkit/styled';
 import { mergeKeys } from '@openuxkit/utils';
 import { FilterMatchMode } from '@openvue/core/api';
+import { isClient } from '@openuxkit/utils/dom';
 import BaseStyle from '@openvue/core/base/style';
 import PrimeVueService from '@openvue/core/service';
-import { inject, reactive, ref, watch } from 'vue';
+import { inject, reactive, toRaw, watch } from 'vue';
 
 export const defaultOptions = {
     ripple: false,
@@ -155,7 +156,12 @@ export const defaultOptions = {
     }
 };
 
-const PrimeVueSymbol = Symbol();
+export const PrimeVueSymbol = Symbol();
+
+// Returns undefined when the plugin is not installed.
+export function injectPrimeVue() {
+    return inject(PrimeVueSymbol, undefined);
+}
 
 export function usePrimeVue() {
     const PrimeVue = inject(PrimeVueSymbol);
@@ -175,23 +181,22 @@ export function setup(app, options) {
     app.config.globalProperties.$primevue = PrimeVue;
     app.provide(PrimeVueSymbol, PrimeVue);
 
-    clearConfig();
-    setupConfig(app, PrimeVue);
+    if (isClient()) setupConfig(app, PrimeVue);
+    else Theme.setTheme(PrimeVue.config.theme);
 
     return PrimeVue;
 }
 
-let stopWatchers = [];
+const cleanups = new Map();
 
-export function clearConfig() {
-    ThemeService.clear();
-
-    stopWatchers.forEach((fn) => fn?.());
-    stopWatchers = [];
+export function clearConfig(app) {
+    if (app) cleanups.get(app)?.();
+    else for (const dispose of cleanups.values()) dispose();
 }
 
 export function setupConfig(app, PrimeVue) {
-    const isThemeChanged = ref(false);
+    clearConfig(app);
+    let isThemeChanged = false;
 
     /*** Methods and Services ***/
     const loadCommonTheme = () => {
@@ -211,18 +216,20 @@ export function setupConfig(app, PrimeVue) {
         }
     };
 
-    ThemeService.on('theme:change', function (newTheme) {
-        if (!isThemeChanged.value) {
-            app.config.globalProperties.$primevue.config.theme = newTheme;
-            isThemeChanged.value = true;
+    const onThemeChange = (newTheme) => {
+        if (toRaw(PrimeVue.config.theme) !== toRaw(newTheme)) {
+            isThemeChanged = true;
+            PrimeVue.config.theme = newTheme;
         }
-    });
+    };
+
+    ThemeService.on('theme:change', onThemeChange);
 
     /*** Watchers ***/
     const stopConfigWatcher = watch(
         PrimeVue.config,
         (newValue, oldValue) => {
-            PrimeVueService.emit('config:change', { newValue, oldValue });
+            PrimeVueService.emit('config:change', { newValue, oldValue, config: PrimeVue.config });
         },
         { immediate: true, deep: true }
     );
@@ -230,7 +237,7 @@ export function setupConfig(app, PrimeVue) {
     const stopRippleWatcher = watch(
         () => PrimeVue.config.ripple,
         (newValue, oldValue) => {
-            PrimeVueService.emit('config:ripple:change', { newValue, oldValue });
+            PrimeVueService.emit('config:ripple:change', { newValue, oldValue, config: PrimeVue.config });
         },
         { immediate: true, deep: true }
     );
@@ -238,7 +245,7 @@ export function setupConfig(app, PrimeVue) {
     const stopThemeWatcher = watch(
         () => PrimeVue.config.theme,
         (newValue, oldValue) => {
-            if (!isThemeChanged.value) {
+            if (!isThemeChanged) {
                 Theme.setTheme(newValue);
             }
 
@@ -246,7 +253,7 @@ export function setupConfig(app, PrimeVue) {
                 loadCommonTheme();
             }
 
-            isThemeChanged.value = false;
+            isThemeChanged = false;
             PrimeVueService.emit('config:theme:change', { newValue, oldValue });
         },
         { immediate: true, deep: false }
@@ -264,15 +271,34 @@ export function setupConfig(app, PrimeVue) {
         { immediate: true, deep: true }
     );
 
-    stopWatchers.push(stopConfigWatcher);
-    stopWatchers.push(stopRippleWatcher);
-    stopWatchers.push(stopThemeWatcher);
-    stopWatchers.push(stopUnstyledWatcher);
+    const dispose = () => {
+        if (cleanups.get(app) !== dispose) return;
+        cleanups.delete(app);
+        ThemeService.off('theme:change', onThemeChange);
+        stopConfigWatcher();
+        stopRippleWatcher();
+        stopThemeWatcher();
+        stopUnstyledWatcher();
+    };
+
+    cleanups.set(app, dispose);
+    app.onUnmount?.(dispose);
+}
+
+// mergeKeys() keeps nested objects shared: without a copy, apps change each other's config and SSR requests leak.
+function cloneDefaults(value) {
+    if (!value || typeof value !== 'object') return value;
+    if (Array.isArray(value)) return value.map(cloneDefaults);
+    const copy = {};
+
+    for (const key of Object.keys(value)) copy[key] = cloneDefaults(value[key]);
+
+    return copy;
 }
 
 export default {
     install: (app, options) => {
-        const configOptions = mergeKeys(defaultOptions, options);
+        const configOptions = mergeKeys(cloneDefaults(defaultOptions), options);
 
         setup(app, configOptions);
     }

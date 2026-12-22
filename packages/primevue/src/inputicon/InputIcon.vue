@@ -4,17 +4,20 @@
     </span>
 </template>
 
-<script>
-import BaseInputIcon from './BaseInputIcon.vue';
+<script setup>
+import { useComponent } from '@openvue/core/usecomponent';
+import InputIconStyle from 'openvue/inputicon/style';
+import { computed } from 'vue';
+import { inputIconProps } from './BaseInputIcon.js';
 
-export default {
-    name: 'InputIcon',
-    extends: BaseInputIcon,
-    inheritAttrs: false,
-    computed: {
-        containerClass() {
-            return [this.cx('root'), this.class];
-        }
-    }
-};
+defineOptions({ name: 'InputIcon', inheritAttrs: false });
+
+const props = defineProps(inputIconProps);
+const { cx, ptmi, finishSetup } = useComponent({ name: 'InputIcon', props, style: InputIconStyle, provides: ['$pcInputIcon'] });
+
+const containerClass = computed(() => {
+    return [cx('root'), props.class];
+});
+
+finishSetup({ containerClass });
 </script>

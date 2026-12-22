@@ -15,44 +15,53 @@
     </div>
 </template>
 
-<script>
+<script setup>
+import { useRootElement } from '@openvue/core/platform';
+import { useComponent, useTemplateRefs } from '@openvue/core/usecomponent';
+import TerminalStyle from 'openvue/terminal/style';
 import TerminalService from 'openvue/terminalservice';
-import BaseTerminal from './BaseTerminal.vue';
+import { onBeforeUnmount, onMounted, onUpdated, reactive, toRefs } from 'vue';
+import { terminalProps } from './BaseTerminal.js';
 
-export default {
-    name: 'Terminal',
-    extends: BaseTerminal,
-    inheritAttrs: false,
-    data() {
-        return {
-            commandText: null,
-            commands: []
-        };
-    },
-    mounted() {
-        TerminalService.on('response', this.responseListener);
-        this.$refs.input.focus();
-    },
-    updated() {
-        this.$el.scrollTop = this.$el.scrollHeight;
-    },
-    beforeUnmount() {
-        TerminalService.off('response', this.responseListener);
-    },
-    methods: {
-        onClick() {
-            this.$refs.input.focus();
-        },
-        onKeydown(event) {
-            if (event.key === 'Enter' && this.commandText) {
-                this.commands.push({ text: this.commandText });
-                TerminalService.emit('command', this.commandText);
-                this.commandText = '';
-            }
-        },
-        responseListener(response) {
-            this.commands[this.commands.length - 1].response = response;
-        }
+defineOptions({ name: 'Terminal', inheritAttrs: false });
+
+const props = defineProps(terminalProps);
+const $state = reactive({});
+const { cx, ptm, ptmi, finishSetup } = useComponent({ name: 'Terminal', props, state: $state, style: TerminalStyle, provides: ['$pcTerminal'] });
+Object.assign($state, {
+    commandText: null,
+    commands: []
+});
+const { commandText, commands } = toRefs($state);
+const $refs = useTemplateRefs(['input']);
+const $el = useRootElement();
+
+function onClick() {
+    $refs.input.focus();
+}
+
+function onKeydown(event) {
+    if (event.key === 'Enter' && $state.commandText) {
+        $state.commands.push({ text: $state.commandText });
+        TerminalService.emit('command', $state.commandText);
+        $state.commandText = '';
     }
-};
+}
+
+function responseListener(response) {
+    $state.commands[$state.commands.length - 1].response = response;
+}
+
+finishSetup({ onClick, onKeydown, responseListener });
+
+onMounted(() => {
+    TerminalService.on('response', responseListener);
+    $refs.input.focus();
+});
+onUpdated(() => {
+    $el.value.scrollTop = $el.value.scrollHeight;
+});
+onBeforeUnmount(() => {
+    TerminalService.off('response', responseListener);
+});
 </script>

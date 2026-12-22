@@ -15,93 +15,87 @@
     <slot v-else :class="cx('root')" :a11yAttrs="a11yAttrs"></slot>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
 import { isEmpty } from '@openuxkit/utils/object';
+import { toPlatformDirective } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
 import SpinnerIcon from '@openvue/icons/spinner';
 import Badge from 'openvue/badge';
+import ButtonStyle from 'openvue/button/style';
 import Ripple from 'openvue/ripple';
-import { mergeProps } from 'vue';
-import BaseButton from './BaseButton.vue';
+import { computed, inject, mergeProps } from 'vue';
+import { buttonProps } from './BaseButton.js';
 
-export default {
-    name: 'Button',
-    extends: BaseButton,
-    inheritAttrs: false,
-    inject: {
-        $pcFluid: { default: null }
-    },
-    methods: {
-        getPTOptions(key) {
-            const _ptm = key === 'root' ? this.ptmi : this.ptm;
+defineOptions({ name: 'Button', inheritAttrs: false, components: { SpinnerIcon, Badge } });
 
-            return _ptm(key, {
-                context: {
-                    disabled: this.disabled
-                }
-            });
+const props = defineProps(buttonProps);
+const { cx, ptm, ptmi, $attrs, $slots, finishSetup } = useComponent({ name: 'Button', props, style: ButtonStyle, provides: ['$pcButton'] });
+const $pcFluid = inject('$pcFluid', null);
+const vRipple = toPlatformDirective(Ripple);
+
+const disabled = computed(() => {
+    return $attrs.disabled || $attrs.disabled === '' || props.loading;
+});
+const defaultAriaLabel = computed(() => {
+    return props.label ? props.label + (props.badge ? ' ' + props.badge : '') : $attrs.ariaLabel;
+});
+const hasIcon = computed(() => {
+    return props.icon || $slots.icon;
+});
+const attrs = computed(() => {
+    return mergeProps(asAttrs.value, a11yAttrs.value, getPTOptions('root'));
+});
+const asAttrs = computed(() => {
+    return props.as === 'BUTTON' ? { type: 'button', disabled: disabled.value } : undefined;
+});
+const a11yAttrs = computed(() => {
+    return {
+        'aria-label': defaultAriaLabel.value,
+        'data-pc-name': 'button',
+        'data-p-disabled': disabled.value,
+        'data-p-severity': props.severity
+    };
+});
+const hasFluid = computed(() => {
+    return isEmpty(props.fluid) ? !!$pcFluid : props.fluid;
+});
+const dataP = computed(() => {
+    return cn({
+        [props.size]: props.size,
+        'icon-only': hasIcon.value && !props.label && !props.badge,
+        loading: props.loading,
+        fluid: hasFluid.value,
+        rounded: props.rounded,
+        raised: props.raised,
+        outlined: props.outlined || props.variant === 'outlined',
+        text: props.text || props.variant === 'text',
+        link: props.link || props.variant === 'link',
+        vertical: (props.iconPos === 'top' || props.iconPos === 'bottom') && props.label
+    });
+});
+const dataIconP = computed(() => {
+    return cn({
+        [props.iconPos]: props.iconPos,
+        [props.size]: props.size
+    });
+});
+const dataLabelP = computed(() => {
+    return cn({
+        [props.size]: props.size,
+        'icon-only': hasIcon.value && !props.label && !props.badge
+    });
+});
+
+function getPTOptions(key) {
+    const _ptm = key === 'root' ? ptmi : ptm;
+
+    return _ptm(key, {
+        context: {
+            disabled: disabled.value
         }
-    },
-    computed: {
-        disabled() {
-            return this.$attrs.disabled || this.$attrs.disabled === '' || this.loading;
-        },
-        defaultAriaLabel() {
-            return this.label ? this.label + (this.badge ? ' ' + this.badge : '') : this.$attrs.ariaLabel;
-        },
-        hasIcon() {
-            return this.icon || this.$slots.icon;
-        },
-        attrs() {
-            return mergeProps(this.asAttrs, this.a11yAttrs, this.getPTOptions('root'));
-        },
-        asAttrs() {
-            return this.as === 'BUTTON' ? { type: 'button', disabled: this.disabled } : undefined;
-        },
-        a11yAttrs() {
-            return {
-                'aria-label': this.defaultAriaLabel,
-                'data-pc-name': 'button',
-                'data-p-disabled': this.disabled,
-                'data-p-severity': this.severity
-            };
-        },
-        hasFluid() {
-            return isEmpty(this.fluid) ? !!this.$pcFluid : this.fluid;
-        },
-        dataP() {
-            return cn({
-                [this.size]: this.size,
-                'icon-only': this.hasIcon && !this.label && !this.badge,
-                loading: this.loading,
-                fluid: this.hasFluid,
-                rounded: this.rounded,
-                raised: this.raised,
-                outlined: this.outlined || this.variant === 'outlined',
-                text: this.text || this.variant === 'text',
-                link: this.link || this.variant === 'link',
-                vertical: (this.iconPos === 'top' || this.iconPos === 'bottom') && this.label
-            });
-        },
-        dataIconP() {
-            return cn({
-                [this.iconPos]: this.iconPos,
-                [this.size]: this.size
-            });
-        },
-        dataLabelP() {
-            return cn({
-                [this.size]: this.size,
-                'icon-only': this.hasIcon && !this.label && !this.badge
-            });
-        }
-    },
-    components: {
-        SpinnerIcon,
-        Badge
-    },
-    directives: {
-        ripple: Ripple
-    }
-};
+    });
+}
+
+finishSetup({ $pcFluid, disabled, defaultAriaLabel, hasIcon, attrs, asAttrs, a11yAttrs, hasFluid, dataP, dataIconP, dataLabelP, getPTOptions });
 </script>

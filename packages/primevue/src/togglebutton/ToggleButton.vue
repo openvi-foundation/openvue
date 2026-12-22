@@ -26,58 +26,65 @@
     </button>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
 import { isNotEmpty } from '@openuxkit/utils/object';
+import { toPlatformDirective } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
+import { useEditableHolder } from '@openvue/core/useeditableholder';
 import Ripple from 'openvue/ripple';
-import BaseToggleButton from './BaseToggleButton.vue';
+import ToggleButtonStyle from 'openvue/togglebutton/style';
+import { computed, toRef } from 'vue';
+import { toggleButtonProps, toggleButtonEmits } from './BaseToggleButton.js';
 
-export default {
-    name: 'ToggleButton',
-    extends: BaseToggleButton,
-    inheritAttrs: false,
-    emits: ['change'],
-    methods: {
-        getPTOptions(key) {
-            const _ptm = key === 'root' ? this.ptmi : this.ptm;
+defineOptions({ name: 'ToggleButton', inheritAttrs: false });
 
-            return _ptm(key, {
-                context: {
-                    active: this.active,
-                    disabled: this.disabled
-                }
-            });
-        },
-        onChange(event) {
-            if (!this.disabled && !this.readonly) {
-                this.writeValue(!this.d_value, event);
-                this.$emit('change', event);
-            }
-        },
-        onBlur(event) {
-            this.formField.onBlur?.(event);
+const props = defineProps(toggleButtonProps);
+const emit = defineEmits(toggleButtonEmits);
+const $base = useComponent({ name: 'ToggleButton', props, style: ToggleButtonStyle, provides: ['$pcToggleButton'] });
+const { cx, ptm, ptmi, finishSetup, state: $state } = $base;
+const { formField, $invalid, writeValue } = useEditableHolder($base, props, emit);
+const d_value = toRef($state, 'd_value');
+const vRipple = toPlatformDirective(Ripple);
+
+const active = computed(() => {
+    return $state.d_value === true;
+});
+const hasLabel = computed(() => {
+    return isNotEmpty(props.onLabel) && isNotEmpty(props.offLabel);
+});
+const label = computed(() => {
+    return hasLabel.value ? ($state.d_value ? props.onLabel : props.offLabel) : '\u00A0';
+});
+const dataP = computed(() => {
+    return cn({
+        checked: active.value,
+        invalid: $invalid.value,
+        [props.size]: props.size
+    });
+});
+
+function getPTOptions(key) {
+    const _ptm = key === 'root' ? ptmi : ptm;
+
+    return _ptm(key, {
+        context: {
+            active: active.value,
+            disabled: props.disabled
         }
-    },
-    computed: {
-        active() {
-            return this.d_value === true;
-        },
-        hasLabel() {
-            return isNotEmpty(this.onLabel) && isNotEmpty(this.offLabel);
-        },
-        label() {
-            return this.hasLabel ? (this.d_value ? this.onLabel : this.offLabel) : '\u00A0';
-        },
-        dataP() {
-            return cn({
-                checked: this.active,
-                invalid: this.$invalid,
-                [this.size]: this.size
-            });
-        }
-    },
-    directives: {
-        ripple: Ripple
+    });
+}
+
+function onChange(event) {
+    if (!props.disabled && !props.readonly) {
+        writeValue(!$state.d_value, event);
+        emit('change', event);
     }
-};
+}
+
+function onBlur(event) {
+    formField.value.onBlur?.(event);
+}
+
+finishSetup({ active, hasLabel, label, dataP, getPTOptions, onChange, onBlur });
 </script>

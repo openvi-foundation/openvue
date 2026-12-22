@@ -48,9 +48,6 @@
 </template>
 
 <script>
-import { isExist } from '@openuxkit/utils/dom';
-import BaseEditor from './BaseEditor.vue';
-
 const QuillJS = (function () {
     try {
         return window.Quill;
@@ -58,123 +55,151 @@ const QuillJS = (function () {
         return null;
     }
 })();
+</script>
 
-export default {
-    name: 'Editor',
-    extends: BaseEditor,
-    inheritAttrs: false,
-    emits: ['text-change', 'selection-change', 'load'],
-    quill: null,
-    watch: {
-        modelValue(newValue, oldValue) {
-            if (newValue !== oldValue && this.quill && !this.quill.hasFocus()) {
-                this.renderValue(newValue);
-            }
-        },
-        d_value(newValue, oldValue) {
-            if (newValue !== oldValue && this.quill && !this.quill.hasFocus()) {
-                this.renderValue(newValue);
-            }
-        },
-        readonly() {
-            this.handleReadOnlyChange();
-        }
-    },
-    mounted() {
-        const configuration = {
-            modules: {
-                toolbar: this.$refs.toolbarElement,
-                ...this.modules
-            },
-            readOnly: this.readonly,
-            theme: 'snow',
-            formats: this.formats,
-            placeholder: this.placeholder
-        };
-        if (QuillJS) {
-            // Loaded by script only
-            this.quill = new QuillJS(this.$refs.editorElement, configuration);
-            this.initQuill();
-            this.handleLoad();
+<script setup>
+import { isExist } from '@openuxkit/utils/dom';
+import { useComponent, useTemplateRefs } from '@openvue/core/usecomponent';
+import { useEditableHolder } from '@openvue/core/useeditableholder';
+import EditorStyle from 'openvue/editor/style';
+import { onBeforeUnmount, onMounted, watch } from 'vue';
+import { editorProps, editorEmits } from './BaseEditor.js';
+
+defineOptions({ name: 'Editor', inheritAttrs: false });
+
+const props = defineProps(editorProps);
+const emit = defineEmits(editorEmits);
+const $base = useComponent({ name: 'Editor', props, style: EditorStyle, provides: ['$pcEditor'] });
+const { cx, ptm, ptmi, register, finishSetup, state: $state } = $base;
+const { writeValue } = useEditableHolder($base, props, emit);
+const $refs = useTemplateRefs(['toolbarElement', 'editorElement']);
+const $fields = {
+    quill: undefined
+};
+
+function renderValue(value) {
+    if ($fields.quill) {
+        if (value) {
+            const delta = $fields.quill.clipboard.convert({ html: value });
+            $fields.quill.setContents(delta);
         } else {
-            import('quill')
-                .then((module) => {
-                    if (module && isExist(this.$refs.editorElement)) {
-                        if (module.default) {
-                            // webpack
-                            this.quill = new module.default(this.$refs.editorElement, configuration);
-                        } else {
-                            // parceljs
-                            this.quill = new module(this.$refs.editorElement, configuration);
-                        }
-
-                        this.initQuill();
-                    }
-                })
-                .then(() => {
-                    this.handleLoad();
-                });
-        }
-    },
-    beforeUnmount() {
-        this.quill = null;
-    },
-    methods: {
-        renderValue(value) {
-            if (this.quill) {
-                if (value) {
-                    const delta = this.quill.clipboard.convert({ html: value });
-                    this.quill.setContents(delta);
-                } else {
-                    this.quill.setText('');
-                }
-            }
-        },
-        initQuill() {
-            this.renderValue(this.d_value);
-
-            this.quill.on('text-change', (delta, oldContents, source) => {
-                if (source === 'user') {
-                    let html = this.quill.getSemanticHTML();
-                    let text = this.quill.getText().trim();
-
-                    if (html === '<p><br></p>') {
-                        html = '';
-                    }
-
-                    this.writeValue(html);
-                    this.$emit('text-change', {
-                        htmlValue: html,
-                        textValue: text,
-                        delta: delta,
-                        source: source,
-                        instance: this.quill
-                    });
-                }
-            });
-
-            this.quill.on('selection-change', (range, oldRange, source) => {
-                let html = this.quill.getSemanticHTML();
-                let text = this.quill.getText().trim();
-
-                this.$emit('selection-change', {
-                    htmlValue: html,
-                    textValue: text,
-                    range: range,
-                    oldRange: oldRange,
-                    source: source,
-                    instance: this.quill
-                });
-            });
-        },
-        handleLoad() {
-            if (this.quill && this.quill.getModule('toolbar')) {
-                this.$emit('load', { instance: this.quill });
-            }
-        },
-        handleReadOnlyChange() {
-            if (this.quill) this.quill.enable(!this.readonly);
+            $fields.quill.setText('');
         }
     }
-};
+}
+
+function initQuill() {
+    renderValue($state.d_value);
+
+    $fields.quill.on('text-change', (delta, oldContents, source) => {
+        if (source === 'user') {
+            let html = $fields.quill.getSemanticHTML();
+            let text = $fields.quill.getText().trim();
+
+            if (html === '<p><br></p>') {
+                html = '';
+            }
+
+            writeValue(html);
+            emit('text-change', {
+                htmlValue: html,
+                textValue: text,
+                delta: delta,
+                source: source,
+                instance: $fields.quill
+            });
+        }
+    });
+
+    $fields.quill.on('selection-change', (range, oldRange, source) => {
+        let html = $fields.quill.getSemanticHTML();
+        let text = $fields.quill.getText().trim();
+
+        emit('selection-change', {
+            htmlValue: html,
+            textValue: text,
+            range: range,
+            oldRange: oldRange,
+            source: source,
+            instance: $fields.quill
+        });
+    });
+}
+
+function handleLoad() {
+    if ($fields.quill && $fields.quill.getModule('toolbar')) {
+        emit('load', { instance: $fields.quill });
+    }
+}
+
+function handleReadOnlyChange() {
+    if ($fields.quill) $fields.quill.enable(!props.readonly);
+}
+
+register({ renderValue, initQuill, handleLoad, handleReadOnlyChange, $fields });
+
+watch(
+    () => props.modelValue,
+    (newValue, oldValue) => {
+        if (newValue !== oldValue && $fields.quill && !$fields.quill.hasFocus()) {
+            renderValue(newValue);
+        }
+    }
+);
+watch(
+    () => $state.d_value,
+    (newValue, oldValue) => {
+        if (newValue !== oldValue && $fields.quill && !$fields.quill.hasFocus()) {
+            renderValue(newValue);
+        }
+    }
+);
+watch(
+    () => props.readonly,
+    () => {
+        handleReadOnlyChange();
+    }
+);
+
+finishSetup();
+
+onMounted(() => {
+    const configuration = {
+        modules: {
+            toolbar: $refs.toolbarElement,
+            ...props.modules
+        },
+        readOnly: props.readonly,
+        theme: 'snow',
+        formats: props.formats,
+        placeholder: props.placeholder
+    };
+    if (QuillJS) {
+        // Loaded by script only
+        $fields.quill = new QuillJS($refs.editorElement, configuration);
+        initQuill();
+        handleLoad();
+    } else {
+        import('quill')
+            .then((module) => {
+                if (module && isExist($refs.editorElement)) {
+                    if (module.default) {
+                        // webpack
+                        $fields.quill = new module.default($refs.editorElement, configuration);
+                    } else {
+                        // parceljs
+                        $fields.quill = new module($refs.editorElement, configuration);
+                    }
+
+                    initQuill();
+                }
+            })
+            .then(() => {
+                handleLoad();
+            });
+    }
+});
+onBeforeUnmount(() => {
+    $fields.quill = null;
+});
 </script>

@@ -50,7 +50,7 @@ describe('TreeSelect.vue', () => {
             vi.useFakeTimers();
             await wrapper.trigger('click');
 
-            overlay = wrapper.vm.overlay;
+            overlay = wrapper.vm.$fields.overlay;
             wrapper.vm.onOverlayEnter(overlay);
             wrapper.vm.onOverlayAfterEnter();
 

@@ -1,18 +1,21 @@
 <script>
-import BaseComponent from '@openvue/core/basecomponent';
+import { baseComponentProps, useComponent } from '@openvue/core/usecomponent';
+import { getCurrentInstance, inject, onMounted, onUnmounted } from 'vue';
 
+// Renders nothing: registers itself with the parent ColumnGroup, which reads its children.
 export default {
     name: 'Row',
-    extends: BaseComponent,
-    inject: ['$rows'],
-    mounted() {
-        this.$rows?.add(this.$);
-    },
-    unmounted() {
-        this.$rows?.delete(this.$);
-    },
-    render() {
-        return null;
+    props: baseComponentProps,
+    setup(props) {
+        useComponent({ name: 'Row', props }).finishSetup();
+
+        const registry = inject('$rows', undefined);
+        const instance = getCurrentInstance();
+
+        onMounted(() => registry?.add(instance));
+        onUnmounted(() => registry?.delete(instance));
+
+        return () => null;
     }
 };
 </script>

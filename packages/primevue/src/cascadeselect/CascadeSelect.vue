@@ -92,783 +92,937 @@
     </div>
 </template>
 
-<script>
+<script setup>
 import { absolutePosition, addStyle, findSingle, focus, getOuterWidth, isTouchDevice, relativePosition } from '@openuxkit/utils/dom';
 import { equals, findLastIndex, isEmpty, isNotEmpty, isPrintableCharacter, isString, resolveFieldData } from '@openuxkit/utils/object';
 import { ZIndex } from '@openuxkit/utils/zindex';
+import { useRootElement } from '@openvue/core/platform';
+import { useComponent, useTemplateRefs } from '@openvue/core/usecomponent';
+import { useInput } from '@openvue/core/useinput';
 import { ConnectedOverlayScrollHandler, OverlayRegistry } from '@openvue/core/utils';
 import AngleRightIcon from '@openvue/icons/angleright';
 import ChevronDownIcon from '@openvue/icons/chevrondown';
 import SpinnerIcon from '@openvue/icons/spinner';
 import TimesIcon from '@openvue/icons/times';
+import CascadeSelectStyle from 'openvue/cascadeselect/style';
 import OverlayEventBus from 'openvue/overlayeventbus';
 import Portal from 'openvue/portal';
-import BaseCascadeSelect from './BaseCascadeSelect.vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, toRef, toRefs, watch } from 'vue';
+import { cascadeSelectProps, cascadeSelectEmits } from './BaseCascadeSelect.js';
 import CascadeSelectSub from './CascadeSelectSub.vue';
 
-export default {
-    name: 'CascadeSelect',
-    extends: BaseCascadeSelect,
-    inheritAttrs: false,
-    emits: ['change', 'focus', 'blur', 'click', 'group-change', 'before-show', 'before-hide', 'hide', 'show'],
-    outsideClickListener: null,
-    matchMediaListener: null,
-    scrollHandler: null,
-    resizeListener: null,
-    overlay: null,
-    searchTimeout: null,
-    searchValue: null,
-    data() {
-        return {
-            clicked: false,
-            focused: false,
-            focusedOptionInfo: { index: -1, level: 0, parentKey: '' },
-            activeOptionPath: [],
-            overlayVisible: false,
-            dirty: false,
-            mobileActive: false,
-            query: null,
-            queryMatches: false
-        };
-    },
-    watch: {
-        options() {
-            this.autoUpdateModel();
-        }
-    },
-    mounted() {
-        this.autoUpdateModel();
-        this.bindMatchMediaListener();
-    },
-    beforeUnmount() {
-        this.unbindOutsideClickListener();
-        this.unbindResizeListener();
-        this.unbindMatchMediaListener();
+defineOptions({ name: 'CascadeSelect', inheritAttrs: false, components: { CascadeSelectSub, Portal, ChevronDownIcon, SpinnerIcon, AngleRightIcon, TimesIcon } });
 
-        if (this.scrollHandler) {
-            this.scrollHandler.destroy();
-            this.scrollHandler = null;
-        }
+const props = defineProps(cascadeSelectProps);
+const $state = reactive({});
+const emit = defineEmits(cascadeSelectEmits);
+const $base = useComponent({ name: 'CascadeSelect', props, state: $state, style: CascadeSelectStyle, provides: ['$pcCascadeSelect'] });
+const { cx, ptm, ptmi, sx, $id, $attrSelector, getPrimeVue, register, finishSetup } = $base;
+const { formField, $filled, writeValue } = useInput($base, props, emit);
+Object.assign($state, {
+    clicked: false,
+    focused: false,
+    focusedOptionInfo: { index: -1, level: 0, parentKey: '' },
+    activeOptionPath: [],
+    overlayVisible: false,
+    dirty: false,
+    mobileActive: false,
+    query: null,
+    queryMatches: false
+});
+const { clicked, focused, focusedOptionInfo, activeOptionPath, overlayVisible, dirty, mobileActive, query, queryMatches } = toRefs($state);
+const d_value = toRef($state, 'd_value');
+const $refs = useTemplateRefs(['container', 'focusInput', 'clearIcon']);
+const $el = useRootElement();
+const $fields = {
+    outsideClickListener: undefined,
+    matchMediaListener: undefined,
+    scrollHandler: undefined,
+    resizeListener: undefined,
+    overlay: undefined,
+    searchTimeout: undefined,
+    searchValue: undefined
+};
 
-        if (this.overlay) {
-            OverlayRegistry.unregister(this.overlay);
-            ZIndex.clear(this.overlay);
-            this.overlay = null;
-        }
+const hasSelectedOption = computed(() => {
+    return $filled.value;
+});
+const label = computed(() => {
+    const label = props.placeholder || 'p-emptylabel';
 
-        if (this.mobileActive) {
-            this.mobileActive = false;
-        }
-    },
-    methods: {
-        getOptionLabel(option) {
-            return this.optionLabel ? resolveFieldData(option, this.optionLabel) : option;
-        },
-        getOptionValue(option) {
-            return this.optionValue ? resolveFieldData(option, this.optionValue) : option;
-        },
-        isOptionDisabled(option) {
-            return this.optionDisabled ? resolveFieldData(option, this.optionDisabled) : false;
-        },
-        getOptionGroupLabel(optionGroup) {
-            return this.optionGroupLabel ? resolveFieldData(optionGroup, this.optionGroupLabel) : null;
-        },
-        getOptionGroupChildren(optionGroup, level) {
-            return isString(this.optionGroupChildren) ? resolveFieldData(optionGroup, this.optionGroupChildren) : resolveFieldData(optionGroup, this.optionGroupChildren[level]);
-        },
-        isOptionGroup(option, level) {
-            return Object.prototype.hasOwnProperty.call(option, this.optionGroupChildren[level]);
-        },
-        getProccessedOptionLabel(processedOption = {}) {
-            const grouped = this.isProccessedOptionGroup(processedOption);
+    if ($filled.value) {
+        const activeOptionPath = findOptionPathByValue($state.d_value);
+        const processedOption = isNotEmpty(activeOptionPath) ? activeOptionPath[activeOptionPath.length - 1] : null;
 
-            return grouped ? this.getOptionGroupLabel(processedOption.option, processedOption.level) : this.getOptionLabel(processedOption.option);
-        },
-        isProccessedOptionGroup(processedOption) {
-            return isNotEmpty(processedOption?.children);
-        },
-        show(isFocus) {
-            this.$emit('before-show');
-            this.overlayVisible = true;
-            this.activeOptionPath = this.$filled ? this.findOptionPathByValue(this.d_value) : this.activeOptionPath;
+        return processedOption ? getOptionLabel(processedOption.option) : label;
+    }
 
-            if (this.$filled && isNotEmpty(this.activeOptionPath)) {
-                const processedOption = this.activeOptionPath[this.activeOptionPath.length - 1];
+    return label;
+});
+const processedOptions = computed(() => {
+    return createProcessedOptions(props.options || []);
+});
+const visibleOptions = computed(() => {
+    const processedOption = $state.activeOptionPath && $state.activeOptionPath.find((p) => p.key === $state.focusedOptionInfo.parentKey);
 
-                this.focusedOptionInfo = { index: processedOption.index, level: processedOption.level, parentKey: processedOption.parentKey };
-            } else {
-                this.focusedOptionInfo = { index: this.autoOptionFocus ? this.findFirstFocusedOptionIndex() : this.findSelectedOptionIndex(), level: 0, parentKey: '' };
+    return processedOption ? processedOption.children : processedOptions.value;
+});
+const equalityKey = computed(() => {
+    return props.optionValue ? null : props.dataKey;
+});
+const searchResultMessageText = computed(() => {
+    return isNotEmpty(visibleOptions.value) ? searchMessageText.value.replaceAll('{0}', visibleOptions.value.length) : emptySearchMessageText.value;
+});
+const searchMessageText = computed(() => {
+    return props.searchMessage || getPrimeVue().config.locale.searchMessage || '';
+});
+const emptySearchMessageText = computed(() => {
+    return props.emptySearchMessage || getPrimeVue().config.locale.emptySearchMessage || '';
+});
+const emptyMessageText = computed(() => {
+    return props.emptyMessage || getPrimeVue().config.locale.emptyMessage || '';
+});
+const selectionMessageText = computed(() => {
+    return props.selectionMessage || getPrimeVue().config.locale.selectionMessage || '';
+});
+const emptySelectionMessageText = computed(() => {
+    return props.emptySelectionMessage || getPrimeVue().config.locale.emptySelectionMessage || '';
+});
+const selectedMessageText = computed(() => {
+    return $filled.value ? selectionMessageText.value.replaceAll('{0}', '1') : emptySelectionMessageText.value;
+});
+const focusedOptionId = computed(() => {
+    return $state.focusedOptionInfo.index !== -1 ? `${$id.value}${isNotEmpty($state.focusedOptionInfo.parentKey) ? '_' + $state.focusedOptionInfo.parentKey : ''}_${$state.focusedOptionInfo.index}` : null;
+});
+const isClearIconVisible = computed(() => {
+    return props.showClear && $state.d_value != null && isNotEmpty(props.options) && !props.disabled && !props.loading;
+});
+
+function getOptionLabel(option) {
+    return props.optionLabel ? resolveFieldData(option, props.optionLabel) : option;
+}
+
+function getOptionValue(option) {
+    return props.optionValue ? resolveFieldData(option, props.optionValue) : option;
+}
+
+function isOptionDisabled(option) {
+    return props.optionDisabled ? resolveFieldData(option, props.optionDisabled) : false;
+}
+
+function getOptionGroupLabel(optionGroup) {
+    return props.optionGroupLabel ? resolveFieldData(optionGroup, props.optionGroupLabel) : null;
+}
+
+function getOptionGroupChildren(optionGroup, level) {
+    return isString(props.optionGroupChildren) ? resolveFieldData(optionGroup, props.optionGroupChildren) : resolveFieldData(optionGroup, props.optionGroupChildren[level]);
+}
+
+function isOptionGroup(option, level) {
+    return Object.prototype.hasOwnProperty.call(option, props.optionGroupChildren[level]);
+}
+
+function getProccessedOptionLabel(processedOption = {}) {
+    const grouped = isProccessedOptionGroup(processedOption);
+
+    return grouped ? getOptionGroupLabel(processedOption.option, processedOption.level) : getOptionLabel(processedOption.option);
+}
+
+function isProccessedOptionGroup(processedOption) {
+    return isNotEmpty(processedOption?.children);
+}
+
+function show(isFocus) {
+    emit('before-show');
+    $state.overlayVisible = true;
+    $state.activeOptionPath = $filled.value ? findOptionPathByValue($state.d_value) : $state.activeOptionPath;
+
+    if ($filled.value && isNotEmpty($state.activeOptionPath)) {
+        const processedOption = $state.activeOptionPath[$state.activeOptionPath.length - 1];
+
+        $state.focusedOptionInfo = { index: processedOption.index, level: processedOption.level, parentKey: processedOption.parentKey };
+    } else {
+        $state.focusedOptionInfo = { index: props.autoOptionFocus ? findFirstFocusedOptionIndex() : findSelectedOptionIndex(), level: 0, parentKey: '' };
+    }
+
+    isFocus && focus($refs.focusInput);
+}
+
+function hide(isFocus) {
+    const _hide = () => {
+        emit('before-hide');
+        $state.overlayVisible = false;
+        $state.clicked = false;
+        $state.activeOptionPath = [];
+        $state.focusedOptionInfo = { index: -1, level: 0, parentKey: '' };
+
+        isFocus && focus($refs.focusInput);
+    };
+
+    setTimeout(() => {
+        _hide();
+    }, 0); // For ScreenReaders
+}
+
+function onFocus(event) {
+    if (props.disabled) {
+        // For ScreenReaders
+        return;
+    }
+
+    $state.focused = true;
+    emit('focus', event);
+}
+
+function onBlur(event) {
+    $state.focused = false;
+    $state.focusedOptionInfo = { index: -1, level: 0, parentKey: '' };
+    $fields.searchValue = '';
+    emit('blur', event);
+    formField.value.onBlur?.();
+}
+
+function onKeyDown(event) {
+    if (props.disabled || props.loading) {
+        event.preventDefault();
+
+        return;
+    }
+
+    const metaKey = event.metaKey || event.ctrlKey;
+
+    switch (event.code) {
+        case 'ArrowDown':
+            onArrowDownKey(event);
+            break;
+
+        case 'ArrowUp':
+            onArrowUpKey(event);
+            break;
+
+        case 'ArrowLeft':
+            onArrowLeftKey(event);
+            break;
+
+        case 'ArrowRight':
+            onArrowRightKey(event);
+            break;
+
+        case 'Home':
+            onHomeKey(event);
+            break;
+
+        case 'End':
+            onEndKey(event);
+            break;
+
+        case 'Space':
+            onSpaceKey(event);
+            break;
+
+        case 'Enter':
+        case 'NumpadEnter':
+            onEnterKey(event);
+            break;
+
+        case 'Escape':
+            onEscapeKey(event);
+            break;
+
+        case 'Tab':
+            onTabKey(event);
+            break;
+
+        case 'PageDown':
+        case 'PageUp':
+        case 'Backspace':
+        case 'ShiftLeft':
+        case 'ShiftRight':
+            //NOOP
+            break;
+
+        default:
+            if (!metaKey && isPrintableCharacter(event.key)) {
+                !$state.overlayVisible && show();
+                searchOptions(event, event.key);
             }
 
-            isFocus && focus(this.$refs.focusInput);
-        },
-        hide(isFocus) {
-            const _hide = () => {
-                this.$emit('before-hide');
-                this.overlayVisible = false;
-                this.clicked = false;
-                this.activeOptionPath = [];
-                this.focusedOptionInfo = { index: -1, level: 0, parentKey: '' };
+            break;
+    }
 
-                isFocus && focus(this.$refs.focusInput);
+    $state.clicked = false;
+}
+
+function onOptionChange(event) {
+    const { processedOption, type } = event;
+
+    if (isEmpty(processedOption)) return;
+
+    const { index, key, level, parentKey, children } = processedOption;
+    const grouped = isNotEmpty(children);
+    const activeOptionPath = $state.activeOptionPath ? $state.activeOptionPath.filter((p) => p.parentKey !== parentKey && p.parentKey !== key) : [];
+
+    $state.focusedOptionInfo = { index, level, parentKey };
+
+    if (type == 'hover' && $state.queryMatches) {
+        return;
+    }
+
+    if (grouped) {
+        activeOptionPath.push(processedOption);
+    }
+
+    $state.activeOptionPath = activeOptionPath;
+}
+
+function onOptionClick(event) {
+    const { originalEvent, processedOption, isFocus, isHide, preventSelection } = event;
+    const { index, key, level, parentKey } = processedOption;
+    const grouped = isProccessedOptionGroup(processedOption);
+    const selected = isSelected(processedOption);
+
+    if (selected) {
+        $state.activeOptionPath = $state.activeOptionPath.filter((p) => key !== p.key && key.startsWith(p.key));
+        $state.focusedOptionInfo = { index, level, parentKey };
+    } else {
+        if (grouped) {
+            onOptionChange(event);
+            onOptionGroupSelect(originalEvent, processedOption);
+        } else {
+            const activeOptionPath = $state.activeOptionPath.filter((p) => p.parentKey !== parentKey);
+
+            activeOptionPath.push(processedOption);
+
+            $state.focusedOptionInfo = { index, level, parentKey };
+
+            if (!preventSelection || processedOption?.children.length !== 0) {
+                $state.activeOptionPath = activeOptionPath;
+                onOptionSelect(originalEvent, processedOption, isHide);
+            }
+        }
+    }
+
+    isFocus && focus($refs.focusInput);
+}
+
+function onOptionMouseEnter(event) {
+    if (props.focusOnHover) {
+        if (event.processedOption.level === 0) {
+            $state.dirty = true;
+        }
+
+        if ($state.dirty || (!$state.dirty && isNotEmpty($state.d_value))) {
+            onOptionChange({ ...event, type: 'hover' });
+        } else if (!$state.dirty && event.processedOption.level === 0) {
+            onOptionClick({ ...event, type: 'hover' });
+        }
+    }
+}
+
+function onOptionMouseMove(event) {
+    if ($state.focused && props.focusOnHover) {
+        changeFocusedOptionIndex(event, event.processedOption.index);
+    }
+}
+
+function onOptionSelect(event, processedOption, isHide = true) {
+    const value = getOptionValue(processedOption?.option);
+
+    $state.activeOptionPath.forEach((p) => (p.selected = true));
+    updateModel(event, value);
+    isHide && hide(true);
+}
+
+function onOptionGroupSelect(event, processedOption) {
+    $state.dirty = true;
+    emit('group-change', { originalEvent: event, value: processedOption.option });
+}
+
+function onContainerClick(event) {
+    if (props.disabled || props.loading) {
+        return;
+    }
+
+    if (event.target.getAttribute('data-pc-section') === 'clearicon' || event.target.closest('[data-pc-section="clearicon"]')) {
+        return;
+    } else if (!$fields.overlay || !$fields.overlay.contains(event.target)) {
+        $state.overlayVisible ? hide() : show();
+        focus($refs.focusInput);
+    }
+
+    $state.clicked = true;
+    emit('click', event);
+}
+
+function onClearClick(event) {
+    updateModel(event, null);
+}
+
+function onOverlayClick(event) {
+    OverlayEventBus.emit('overlay-click', {
+        originalEvent: event,
+        target: $el.value
+    });
+}
+
+function onOverlayKeyDown(event) {
+    switch (event.code) {
+        case 'Escape':
+            onEscapeKey(event);
+            break;
+
+        default:
+            break;
+    }
+}
+
+function onArrowDownKey(event) {
+    if (!$state.overlayVisible) {
+        show();
+    } else {
+        const optionIndex = $state.focusedOptionInfo.index !== -1 ? findNextOptionIndex($state.focusedOptionInfo.index) : $state.clicked ? findFirstOptionIndex() : findFirstFocusedOptionIndex();
+
+        changeFocusedOptionIndex(event, optionIndex, true);
+    }
+
+    event.preventDefault();
+}
+
+function onArrowUpKey(event) {
+    if (event.altKey) {
+        if ($state.focusedOptionInfo.index !== -1) {
+            const processedOption = visibleOptions.value[$state.focusedOptionInfo.index];
+            const grouped = isProccessedOptionGroup(processedOption);
+
+            !grouped && onOptionChange({ originalEvent: event, processedOption });
+        }
+
+        $state.overlayVisible && hide();
+        event.preventDefault();
+    } else {
+        const optionIndex = $state.focusedOptionInfo.index !== -1 ? findPrevOptionIndex($state.focusedOptionInfo.index) : $state.clicked ? findLastOptionIndex() : findLastFocusedOptionIndex();
+
+        changeFocusedOptionIndex(event, optionIndex, true);
+
+        !$state.overlayVisible && show();
+        event.preventDefault();
+    }
+}
+
+function onArrowLeftKey(event) {
+    if ($state.overlayVisible) {
+        const processedOption = visibleOptions.value[$state.focusedOptionInfo.index];
+        const parentOption = $state.activeOptionPath.find((p) => p.key === processedOption?.parentKey);
+        const matched = $state.focusedOptionInfo.parentKey === '' || (parentOption && parentOption.key === $state.focusedOptionInfo.parentKey);
+        const root = isEmpty(processedOption?.parent);
+
+        if (matched) {
+            $state.activeOptionPath = $state.activeOptionPath.filter((p) => p.parentKey !== $state.focusedOptionInfo.parentKey);
+        }
+
+        if (!root) {
+            $state.focusedOptionInfo = { index: -1, parentKey: parentOption ? parentOption.parentKey : '' };
+            $fields.searchValue = '';
+            onArrowDownKey(event);
+        }
+
+        event.preventDefault();
+    }
+}
+
+function onArrowRightKey(event) {
+    if ($state.overlayVisible) {
+        const processedOption = visibleOptions.value[$state.focusedOptionInfo.index];
+        const grouped = isProccessedOptionGroup(processedOption);
+
+        if (grouped) {
+            const matched = $state.activeOptionPath.some((p) => processedOption?.key === p.key);
+
+            if (matched) {
+                $state.focusedOptionInfo = { index: -1, parentKey: processedOption?.key };
+                $fields.searchValue = '';
+                onArrowDownKey(event);
+            } else {
+                onOptionChange({ originalEvent: event, processedOption });
+            }
+        }
+
+        event.preventDefault();
+    }
+}
+
+function onHomeKey(event) {
+    changeFocusedOptionIndex(event, findFirstOptionIndex());
+
+    !$state.overlayVisible && show();
+    event.preventDefault();
+}
+
+function onEndKey(event) {
+    changeFocusedOptionIndex(event, findLastOptionIndex());
+
+    !$state.overlayVisible && show();
+    event.preventDefault();
+}
+
+function onEnterKey(event) {
+    if (!$state.overlayVisible) {
+        $state.focusedOptionInfo.index !== -1; // reset
+        onArrowDownKey(event);
+    } else {
+        if ($state.focusedOptionInfo.index !== -1) {
+            const processedOption = visibleOptions.value[$state.focusedOptionInfo.index];
+            const grouped = isProccessedOptionGroup(processedOption);
+
+            onOptionClick({ originalEvent: event, processedOption, preventSelection: false });
+            !grouped && hide();
+        }
+    }
+
+    event.preventDefault();
+}
+
+function onSpaceKey(event) {
+    onEnterKey(event);
+}
+
+function onEscapeKey(event) {
+    $state.overlayVisible && hide(true);
+    event.preventDefault();
+}
+
+function onTabKey(event) {
+    if ($state.focusedOptionInfo.index !== -1) {
+        const processedOption = visibleOptions.value[$state.focusedOptionInfo.index];
+        const grouped = isProccessedOptionGroup(processedOption);
+
+        !grouped && onOptionChange({ originalEvent: event, processedOption });
+    }
+
+    $state.overlayVisible && hide();
+}
+
+function onOverlayEnter(el) {
+    ZIndex.set('overlay', el, getPrimeVue().config.zIndex.overlay);
+
+    addStyle(el, { position: 'absolute', top: '0' });
+    alignOverlay();
+    scrollInView();
+
+    // Issue: #7508
+    $attrSelector && el.setAttribute($attrSelector, '');
+
+    OverlayRegistry.register(el, $el.value);
+}
+
+function onOverlayAfterEnter() {
+    bindOutsideClickListener();
+    bindScrollListener();
+    bindResizeListener();
+
+    emit('show');
+}
+
+function onOverlayLeave(el) {
+    el.style.pointerEvents = 'none';
+    OverlayRegistry.unregister(el);
+    unbindOutsideClickListener();
+    unbindScrollListener();
+    unbindResizeListener();
+
+    emit('hide');
+    $fields.overlay = null;
+    $state.dirty = false;
+}
+
+function onOverlayAfterLeave(el) {
+    ZIndex.clear(el);
+}
+
+function alignOverlay() {
+    if (props.appendTo === 'self') {
+        relativePosition($fields.overlay, $el.value);
+    } else {
+        $fields.overlay.style.minWidth = getOuterWidth($el.value) + 'px';
+        absolutePosition($fields.overlay, $el.value);
+    }
+}
+
+function bindOutsideClickListener() {
+    if (!$fields.outsideClickListener) {
+        $fields.outsideClickListener = (event) => {
+            if ($state.overlayVisible && $fields.overlay && !$el.value.contains(event.target) && !$fields.overlay.contains(event.target) && !OverlayRegistry.isInside(event, $fields.overlay) && !OverlayRegistry.hasNestedOverlay($fields.overlay)) {
+                hide();
+            }
+        };
+
+        document.addEventListener('click', $fields.outsideClickListener, true);
+    }
+}
+
+function unbindOutsideClickListener() {
+    if ($fields.outsideClickListener) {
+        document.removeEventListener('click', $fields.outsideClickListener, true);
+        $fields.outsideClickListener = null;
+    }
+}
+
+function bindScrollListener() {
+    if (!$fields.scrollHandler) {
+        $fields.scrollHandler = new ConnectedOverlayScrollHandler($refs.container, () => {
+            if ($state.overlayVisible) {
+                hide();
+            }
+        });
+    }
+
+    $fields.scrollHandler.bindScrollListener();
+}
+
+function unbindScrollListener() {
+    if ($fields.scrollHandler) {
+        $fields.scrollHandler.unbindScrollListener();
+    }
+}
+
+function bindResizeListener() {
+    if (!$fields.resizeListener) {
+        $fields.resizeListener = () => {
+            if ($state.overlayVisible && !isTouchDevice()) {
+                hide();
+            }
+        };
+
+        window.addEventListener('resize', $fields.resizeListener);
+    }
+}
+
+function unbindResizeListener() {
+    if ($fields.resizeListener) {
+        window.removeEventListener('resize', $fields.resizeListener);
+        $fields.resizeListener = null;
+    }
+}
+
+function bindMatchMediaListener() {
+    if (!$fields.matchMediaListener) {
+        const query = matchMedia(`(max-width: ${props.breakpoint})`);
+
+        $state.query = query;
+        $state.queryMatches = query.matches;
+
+        $fields.matchMediaListener = () => {
+            $state.queryMatches = query.matches;
+            $state.mobileActive = false;
+        };
+
+        $state.query.addEventListener('change', $fields.matchMediaListener);
+    }
+}
+
+function unbindMatchMediaListener() {
+    if ($fields.matchMediaListener) {
+        $state.query.removeEventListener('change', $fields.matchMediaListener);
+        $fields.matchMediaListener = null;
+    }
+}
+
+function isOptionMatched(processedOption) {
+    return isValidOption(processedOption) && getProccessedOptionLabel(processedOption)?.toLocaleLowerCase(props.searchLocale).startsWith($fields.searchValue.toLocaleLowerCase(props.searchLocale));
+}
+
+function isValidOption(processedOption) {
+    return isNotEmpty(processedOption) && !isOptionDisabled(processedOption.option);
+}
+
+function isValidSelectedOption(processedOption) {
+    return isValidOption(processedOption) && isSelected(processedOption);
+}
+
+function isSelected(processedOption) {
+    return $state.activeOptionPath && $state.activeOptionPath.some((p) => p.key === processedOption.key);
+}
+
+function findFirstOptionIndex() {
+    return visibleOptions.value.findIndex((processedOption) => isValidOption(processedOption));
+}
+
+function findLastOptionIndex() {
+    return findLastIndex(visibleOptions.value, (processedOption) => isValidOption(processedOption));
+}
+
+function findNextOptionIndex(index) {
+    const matchedOptionIndex = index < visibleOptions.value.length - 1 ? visibleOptions.value.slice(index + 1).findIndex((processedOption) => isValidOption(processedOption)) : -1;
+
+    return matchedOptionIndex > -1 ? matchedOptionIndex + index + 1 : index;
+}
+
+function findPrevOptionIndex(index) {
+    const matchedOptionIndex = index > 0 ? findLastIndex(visibleOptions.value.slice(0, index), (processedOption) => isValidOption(processedOption)) : -1;
+
+    return matchedOptionIndex > -1 ? matchedOptionIndex : index;
+}
+
+function findSelectedOptionIndex() {
+    return visibleOptions.value.findIndex((processedOption) => isValidSelectedOption(processedOption));
+}
+
+function findFirstFocusedOptionIndex() {
+    const selectedIndex = findSelectedOptionIndex();
+
+    return selectedIndex < 0 ? findFirstOptionIndex() : selectedIndex;
+}
+
+function findLastFocusedOptionIndex() {
+    const selectedIndex = findSelectedOptionIndex();
+
+    return selectedIndex < 0 ? findLastOptionIndex() : selectedIndex;
+}
+
+function findOptionPathByValue(value, localProcessedOptions, level = 0) {
+    localProcessedOptions = localProcessedOptions || (level === 0 && processedOptions.value);
+
+    if (!localProcessedOptions) return null;
+    if (isEmpty(value)) return [];
+
+    for (let i = 0; i < localProcessedOptions.length; i++) {
+        const processedOption = localProcessedOptions[i];
+
+        if (equals(value, getOptionValue(processedOption.option), equalityKey.value)) {
+            return [processedOption];
+        }
+
+        const matchedOptions = findOptionPathByValue(value, processedOption.children, level + 1);
+
+        if (matchedOptions) {
+            matchedOptions.unshift(processedOption);
+
+            return matchedOptions;
+        }
+    }
+}
+
+function searchOptions(event, char) {
+    $fields.searchValue = ($fields.searchValue || '') + char;
+
+    let optionIndex = -1;
+    let matched = false;
+
+    if (isNotEmpty($fields.searchValue)) {
+        if ($state.focusedOptionInfo.index !== -1) {
+            optionIndex = visibleOptions.value.slice($state.focusedOptionInfo.index).findIndex((processedOption) => isOptionMatched(processedOption));
+            optionIndex = optionIndex === -1 ? visibleOptions.value.slice(0, $state.focusedOptionInfo.index).findIndex((processedOption) => isOptionMatched(processedOption)) : optionIndex + $state.focusedOptionInfo.index;
+        } else {
+            optionIndex = visibleOptions.value.findIndex((processedOption) => isOptionMatched(processedOption));
+        }
+
+        if (optionIndex !== -1) {
+            matched = true;
+        }
+
+        if (optionIndex === -1 && $state.focusedOptionInfo.index === -1) {
+            optionIndex = findFirstFocusedOptionIndex();
+        }
+
+        if (optionIndex !== -1) {
+            changeFocusedOptionIndex(event, optionIndex);
+        }
+    }
+
+    if ($fields.searchTimeout) {
+        clearTimeout($fields.searchTimeout);
+    }
+
+    $fields.searchTimeout = setTimeout(() => {
+        $fields.searchValue = '';
+        $fields.searchTimeout = null;
+    }, 500);
+
+    return matched;
+}
+
+function changeFocusedOptionIndex(event, index, preventSelection) {
+    if ($state.focusedOptionInfo.index !== index) {
+        $state.focusedOptionInfo.index = index;
+        scrollInView();
+
+        if (props.focusOnHover) {
+            onOptionClick({ originalEvent: event, processedOption: visibleOptions.value[index], isHide: false, preventSelection });
+        }
+
+        if (props.selectOnFocus) {
+            onOptionChange({ originalEvent: event, processedOption: visibleOptions.value[index], isHide: false });
+        }
+    }
+}
+
+function scrollInView(index = -1) {
+    nextTick(() => {
+        const id = index !== -1 ? `${$id.value}_${index}` : focusedOptionId.value;
+        const element = findSingle($fields.overlay, `li[id="${id}"]`);
+
+        if (element) {
+            element.scrollIntoView && element.scrollIntoView({ block: 'nearest', inline: 'start' });
+        }
+    });
+}
+
+function autoUpdateModel() {
+    if (props.selectOnFocus && props.autoOptionFocus && !$filled.value) {
+        $state.focusedOptionInfo.index = findFirstFocusedOptionIndex();
+        onOptionChange({ processedOption: visibleOptions.value[$state.focusedOptionInfo.index], isHide: false });
+
+        !$state.overlayVisible && ($state.focusedOptionInfo = { index: -1, level: 0, parentKey: '' });
+    }
+}
+
+function updateModel(event, value) {
+    writeValue(value, event);
+    emit('change', { originalEvent: event, value });
+}
+
+function createProcessedOptions(options, level = 0, parent = {}, parentKey = '') {
+    const processedOptions = [];
+
+    options &&
+        options.forEach((option, index) => {
+            const key = (parentKey !== '' ? parentKey + '_' : '') + index;
+            const newOption = {
+                option,
+                index,
+                level,
+                key,
+                parent,
+                parentKey
             };
 
-            setTimeout(() => {
-                _hide();
-            }, 0); // For ScreenReaders
-        },
-        onFocus(event) {
-            if (this.disabled) {
-                // For ScreenReaders
-                return;
-            }
-
-            this.focused = true;
-            this.$emit('focus', event);
-        },
-        onBlur(event) {
-            this.focused = false;
-            this.focusedOptionInfo = { index: -1, level: 0, parentKey: '' };
-            this.searchValue = '';
-            this.$emit('blur', event);
-            this.formField.onBlur?.();
-        },
-        onKeyDown(event) {
-            if (this.disabled || this.loading) {
-                event.preventDefault();
-
-                return;
-            }
-
-            const metaKey = event.metaKey || event.ctrlKey;
-
-            switch (event.code) {
-                case 'ArrowDown':
-                    this.onArrowDownKey(event);
-                    break;
-
-                case 'ArrowUp':
-                    this.onArrowUpKey(event);
-                    break;
-
-                case 'ArrowLeft':
-                    this.onArrowLeftKey(event);
-                    break;
-
-                case 'ArrowRight':
-                    this.onArrowRightKey(event);
-                    break;
-
-                case 'Home':
-                    this.onHomeKey(event);
-                    break;
-
-                case 'End':
-                    this.onEndKey(event);
-                    break;
-
-                case 'Space':
-                    this.onSpaceKey(event);
-                    break;
-
-                case 'Enter':
-                case 'NumpadEnter':
-                    this.onEnterKey(event);
-                    break;
-
-                case 'Escape':
-                    this.onEscapeKey(event);
-                    break;
-
-                case 'Tab':
-                    this.onTabKey(event);
-                    break;
-
-                case 'PageDown':
-                case 'PageUp':
-                case 'Backspace':
-                case 'ShiftLeft':
-                case 'ShiftRight':
-                    //NOOP
-                    break;
-
-                default:
-                    if (!metaKey && isPrintableCharacter(event.key)) {
-                        !this.overlayVisible && this.show();
-                        this.searchOptions(event, event.key);
-                    }
-
-                    break;
-            }
-
-            this.clicked = false;
-        },
-        onOptionChange(event) {
-            const { processedOption, type } = event;
-
-            if (isEmpty(processedOption)) return;
-
-            const { index, key, level, parentKey, children } = processedOption;
-            const grouped = isNotEmpty(children);
-            const activeOptionPath = this.activeOptionPath ? this.activeOptionPath.filter((p) => p.parentKey !== parentKey && p.parentKey !== key) : [];
-
-            this.focusedOptionInfo = { index, level, parentKey };
-
-            if (type == 'hover' && this.queryMatches) {
-                return;
-            }
-
-            if (grouped) {
-                activeOptionPath.push(processedOption);
-            }
-
-            this.activeOptionPath = activeOptionPath;
-        },
-        onOptionClick(event) {
-            const { originalEvent, processedOption, isFocus, isHide, preventSelection } = event;
-            const { index, key, level, parentKey } = processedOption;
-            const grouped = this.isProccessedOptionGroup(processedOption);
-            const selected = this.isSelected(processedOption);
-
-            if (selected) {
-                this.activeOptionPath = this.activeOptionPath.filter((p) => key !== p.key && key.startsWith(p.key));
-                this.focusedOptionInfo = { index, level, parentKey };
-            } else {
-                if (grouped) {
-                    this.onOptionChange(event);
-                    this.onOptionGroupSelect(originalEvent, processedOption);
-                } else {
-                    const activeOptionPath = this.activeOptionPath.filter((p) => p.parentKey !== parentKey);
-
-                    activeOptionPath.push(processedOption);
-
-                    this.focusedOptionInfo = { index, level, parentKey };
-
-                    if (!preventSelection || processedOption?.children.length !== 0) {
-                        this.activeOptionPath = activeOptionPath;
-                        this.onOptionSelect(originalEvent, processedOption, isHide);
-                    }
-                }
-            }
-
-            isFocus && focus(this.$refs.focusInput);
-        },
-        onOptionMouseEnter(event) {
-            if (this.focusOnHover) {
-                if (event.processedOption.level === 0) {
-                    this.dirty = true;
-                }
-
-                if (this.dirty || (!this.dirty && isNotEmpty(this.d_value))) {
-                    this.onOptionChange({ ...event, type: 'hover' });
-                } else if (!this.dirty && event.processedOption.level === 0) {
-                    this.onOptionClick({ ...event, type: 'hover' });
-                }
-            }
-        },
-        onOptionMouseMove(event) {
-            if (this.focused && this.focusOnHover) {
-                this.changeFocusedOptionIndex(event, event.processedOption.index);
-            }
-        },
-        onOptionSelect(event, processedOption, isHide = true) {
-            const value = this.getOptionValue(processedOption?.option);
-
-            this.activeOptionPath.forEach((p) => (p.selected = true));
-            this.updateModel(event, value);
-            isHide && this.hide(true);
-        },
-        onOptionGroupSelect(event, processedOption) {
-            this.dirty = true;
-            this.$emit('group-change', { originalEvent: event, value: processedOption.option });
-        },
-        onContainerClick(event) {
-            if (this.disabled || this.loading) {
-                return;
-            }
-
-            if (event.target.getAttribute('data-pc-section') === 'clearicon' || event.target.closest('[data-pc-section="clearicon"]')) {
-                return;
-            } else if (!this.overlay || !this.overlay.contains(event.target)) {
-                this.overlayVisible ? this.hide() : this.show();
-                focus(this.$refs.focusInput);
-            }
-
-            this.clicked = true;
-            this.$emit('click', event);
-        },
-        onClearClick(event) {
-            this.updateModel(event, null);
-        },
-        onOverlayClick(event) {
-            OverlayEventBus.emit('overlay-click', {
-                originalEvent: event,
-                target: this.$el
-            });
-        },
-        onOverlayKeyDown(event) {
-            switch (event.code) {
-                case 'Escape':
-                    this.onEscapeKey(event);
-                    break;
-
-                default:
-                    break;
-            }
-        },
-        onArrowDownKey(event) {
-            if (!this.overlayVisible) {
-                this.show();
-            } else {
-                const optionIndex = this.focusedOptionInfo.index !== -1 ? this.findNextOptionIndex(this.focusedOptionInfo.index) : this.clicked ? this.findFirstOptionIndex() : this.findFirstFocusedOptionIndex();
-
-                this.changeFocusedOptionIndex(event, optionIndex, true);
-            }
-
-            event.preventDefault();
-        },
-        onArrowUpKey(event) {
-            if (event.altKey) {
-                if (this.focusedOptionInfo.index !== -1) {
-                    const processedOption = this.visibleOptions[this.focusedOptionInfo.index];
-                    const grouped = this.isProccessedOptionGroup(processedOption);
-
-                    !grouped && this.onOptionChange({ originalEvent: event, processedOption });
-                }
-
-                this.overlayVisible && this.hide();
-                event.preventDefault();
-            } else {
-                const optionIndex = this.focusedOptionInfo.index !== -1 ? this.findPrevOptionIndex(this.focusedOptionInfo.index) : this.clicked ? this.findLastOptionIndex() : this.findLastFocusedOptionIndex();
-
-                this.changeFocusedOptionIndex(event, optionIndex, true);
-
-                !this.overlayVisible && this.show();
-                event.preventDefault();
-            }
-        },
-        onArrowLeftKey(event) {
-            if (this.overlayVisible) {
-                const processedOption = this.visibleOptions[this.focusedOptionInfo.index];
-                const parentOption = this.activeOptionPath.find((p) => p.key === processedOption?.parentKey);
-                const matched = this.focusedOptionInfo.parentKey === '' || (parentOption && parentOption.key === this.focusedOptionInfo.parentKey);
-                const root = isEmpty(processedOption?.parent);
-
-                if (matched) {
-                    this.activeOptionPath = this.activeOptionPath.filter((p) => p.parentKey !== this.focusedOptionInfo.parentKey);
-                }
-
-                if (!root) {
-                    this.focusedOptionInfo = { index: -1, parentKey: parentOption ? parentOption.parentKey : '' };
-                    this.searchValue = '';
-                    this.onArrowDownKey(event);
-                }
-
-                event.preventDefault();
-            }
-        },
-        onArrowRightKey(event) {
-            if (this.overlayVisible) {
-                const processedOption = this.visibleOptions[this.focusedOptionInfo.index];
-                const grouped = this.isProccessedOptionGroup(processedOption);
-
-                if (grouped) {
-                    const matched = this.activeOptionPath.some((p) => processedOption?.key === p.key);
-
-                    if (matched) {
-                        this.focusedOptionInfo = { index: -1, parentKey: processedOption?.key };
-                        this.searchValue = '';
-                        this.onArrowDownKey(event);
-                    } else {
-                        this.onOptionChange({ originalEvent: event, processedOption });
-                    }
-                }
-
-                event.preventDefault();
-            }
-        },
-        onHomeKey(event) {
-            this.changeFocusedOptionIndex(event, this.findFirstOptionIndex());
-
-            !this.overlayVisible && this.show();
-            event.preventDefault();
-        },
-        onEndKey(event) {
-            this.changeFocusedOptionIndex(event, this.findLastOptionIndex());
-
-            !this.overlayVisible && this.show();
-            event.preventDefault();
-        },
-        onEnterKey(event) {
-            if (!this.overlayVisible) {
-                this.focusedOptionInfo.index !== -1; // reset
-                this.onArrowDownKey(event);
-            } else {
-                if (this.focusedOptionInfo.index !== -1) {
-                    const processedOption = this.visibleOptions[this.focusedOptionInfo.index];
-                    const grouped = this.isProccessedOptionGroup(processedOption);
-
-                    this.onOptionClick({ originalEvent: event, processedOption, preventSelection: false });
-                    !grouped && this.hide();
-                }
-            }
-
-            event.preventDefault();
-        },
-        onSpaceKey(event) {
-            this.onEnterKey(event);
-        },
-        onEscapeKey(event) {
-            this.overlayVisible && this.hide(true);
-            event.preventDefault();
-        },
-        onTabKey(event) {
-            if (this.focusedOptionInfo.index !== -1) {
-                const processedOption = this.visibleOptions[this.focusedOptionInfo.index];
-                const grouped = this.isProccessedOptionGroup(processedOption);
-
-                !grouped && this.onOptionChange({ originalEvent: event, processedOption });
-            }
-
-            this.overlayVisible && this.hide();
-        },
-        onOverlayEnter(el) {
-            ZIndex.set('overlay', el, this.$primevue.config.zIndex.overlay);
-
-            addStyle(el, { position: 'absolute', top: '0' });
-            this.alignOverlay();
-            this.scrollInView();
-
-            // Issue: #7508
-            this.$attrSelector && el.setAttribute(this.$attrSelector, '');
-
-            OverlayRegistry.register(el, this.$el);
-        },
-        onOverlayAfterEnter() {
-            this.bindOutsideClickListener();
-            this.bindScrollListener();
-            this.bindResizeListener();
-
-            this.$emit('show');
-        },
-        onOverlayLeave(el) {
-            el.style.pointerEvents = 'none';
-            OverlayRegistry.unregister(el);
-            this.unbindOutsideClickListener();
-            this.unbindScrollListener();
-            this.unbindResizeListener();
-
-            this.$emit('hide');
-            this.overlay = null;
-            this.dirty = false;
-        },
-        onOverlayAfterLeave(el) {
-            ZIndex.clear(el);
-        },
-        alignOverlay() {
-            if (this.appendTo === 'self') {
-                relativePosition(this.overlay, this.$el);
-            } else {
-                this.overlay.style.minWidth = getOuterWidth(this.$el) + 'px';
-                absolutePosition(this.overlay, this.$el);
-            }
-        },
-        bindOutsideClickListener() {
-            if (!this.outsideClickListener) {
-                this.outsideClickListener = (event) => {
-                    if (this.overlayVisible && this.overlay && !this.$el.contains(event.target) && !this.overlay.contains(event.target) && !OverlayRegistry.isInside(event, this.overlay) && !OverlayRegistry.hasNestedOverlay(this.overlay)) {
-                        this.hide();
-                    }
-                };
-
-                document.addEventListener('click', this.outsideClickListener, true);
-            }
-        },
-        unbindOutsideClickListener() {
-            if (this.outsideClickListener) {
-                document.removeEventListener('click', this.outsideClickListener, true);
-                this.outsideClickListener = null;
-            }
-        },
-        bindScrollListener() {
-            if (!this.scrollHandler) {
-                this.scrollHandler = new ConnectedOverlayScrollHandler(this.$refs.container, () => {
-                    if (this.overlayVisible) {
-                        this.hide();
-                    }
-                });
-            }
-
-            this.scrollHandler.bindScrollListener();
-        },
-        unbindScrollListener() {
-            if (this.scrollHandler) {
-                this.scrollHandler.unbindScrollListener();
-            }
-        },
-        bindResizeListener() {
-            if (!this.resizeListener) {
-                this.resizeListener = () => {
-                    if (this.overlayVisible && !isTouchDevice()) {
-                        this.hide();
-                    }
-                };
-
-                window.addEventListener('resize', this.resizeListener);
-            }
-        },
-        unbindResizeListener() {
-            if (this.resizeListener) {
-                window.removeEventListener('resize', this.resizeListener);
-                this.resizeListener = null;
-            }
-        },
-        bindMatchMediaListener() {
-            if (!this.matchMediaListener) {
-                const query = matchMedia(`(max-width: ${this.breakpoint})`);
-
-                this.query = query;
-                this.queryMatches = query.matches;
-
-                this.matchMediaListener = () => {
-                    this.queryMatches = query.matches;
-                    this.mobileActive = false;
-                };
-
-                this.query.addEventListener('change', this.matchMediaListener);
-            }
-        },
-        unbindMatchMediaListener() {
-            if (this.matchMediaListener) {
-                this.query.removeEventListener('change', this.matchMediaListener);
-                this.matchMediaListener = null;
-            }
-        },
-        isOptionMatched(processedOption) {
-            return this.isValidOption(processedOption) && this.getProccessedOptionLabel(processedOption)?.toLocaleLowerCase(this.searchLocale).startsWith(this.searchValue.toLocaleLowerCase(this.searchLocale));
-        },
-        isValidOption(processedOption) {
-            return isNotEmpty(processedOption) && !this.isOptionDisabled(processedOption.option);
-        },
-        isValidSelectedOption(processedOption) {
-            return this.isValidOption(processedOption) && this.isSelected(processedOption);
-        },
-        isSelected(processedOption) {
-            return this.activeOptionPath && this.activeOptionPath.some((p) => p.key === processedOption.key);
-        },
-        findFirstOptionIndex() {
-            return this.visibleOptions.findIndex((processedOption) => this.isValidOption(processedOption));
-        },
-        findLastOptionIndex() {
-            return findLastIndex(this.visibleOptions, (processedOption) => this.isValidOption(processedOption));
-        },
-        findNextOptionIndex(index) {
-            const matchedOptionIndex = index < this.visibleOptions.length - 1 ? this.visibleOptions.slice(index + 1).findIndex((processedOption) => this.isValidOption(processedOption)) : -1;
-
-            return matchedOptionIndex > -1 ? matchedOptionIndex + index + 1 : index;
-        },
-        findPrevOptionIndex(index) {
-            const matchedOptionIndex = index > 0 ? findLastIndex(this.visibleOptions.slice(0, index), (processedOption) => this.isValidOption(processedOption)) : -1;
-
-            return matchedOptionIndex > -1 ? matchedOptionIndex : index;
-        },
-        findSelectedOptionIndex() {
-            return this.visibleOptions.findIndex((processedOption) => this.isValidSelectedOption(processedOption));
-        },
-        findFirstFocusedOptionIndex() {
-            const selectedIndex = this.findSelectedOptionIndex();
-
-            return selectedIndex < 0 ? this.findFirstOptionIndex() : selectedIndex;
-        },
-        findLastFocusedOptionIndex() {
-            const selectedIndex = this.findSelectedOptionIndex();
-
-            return selectedIndex < 0 ? this.findLastOptionIndex() : selectedIndex;
-        },
-        findOptionPathByValue(value, processedOptions, level = 0) {
-            processedOptions = processedOptions || (level === 0 && this.processedOptions);
-
-            if (!processedOptions) return null;
-            if (isEmpty(value)) return [];
-
-            for (let i = 0; i < processedOptions.length; i++) {
-                const processedOption = processedOptions[i];
-
-                if (equals(value, this.getOptionValue(processedOption.option), this.equalityKey)) {
-                    return [processedOption];
-                }
-
-                const matchedOptions = this.findOptionPathByValue(value, processedOption.children, level + 1);
-
-                if (matchedOptions) {
-                    matchedOptions.unshift(processedOption);
-
-                    return matchedOptions;
-                }
-            }
-        },
-        searchOptions(event, char) {
-            this.searchValue = (this.searchValue || '') + char;
-
-            let optionIndex = -1;
-            let matched = false;
-
-            if (isNotEmpty(this.searchValue)) {
-                if (this.focusedOptionInfo.index !== -1) {
-                    optionIndex = this.visibleOptions.slice(this.focusedOptionInfo.index).findIndex((processedOption) => this.isOptionMatched(processedOption));
-                    optionIndex = optionIndex === -1 ? this.visibleOptions.slice(0, this.focusedOptionInfo.index).findIndex((processedOption) => this.isOptionMatched(processedOption)) : optionIndex + this.focusedOptionInfo.index;
-                } else {
-                    optionIndex = this.visibleOptions.findIndex((processedOption) => this.isOptionMatched(processedOption));
-                }
-
-                if (optionIndex !== -1) {
-                    matched = true;
-                }
-
-                if (optionIndex === -1 && this.focusedOptionInfo.index === -1) {
-                    optionIndex = this.findFirstFocusedOptionIndex();
-                }
-
-                if (optionIndex !== -1) {
-                    this.changeFocusedOptionIndex(event, optionIndex);
-                }
-            }
-
-            if (this.searchTimeout) {
-                clearTimeout(this.searchTimeout);
-            }
-
-            this.searchTimeout = setTimeout(() => {
-                this.searchValue = '';
-                this.searchTimeout = null;
-            }, 500);
-
-            return matched;
-        },
-        changeFocusedOptionIndex(event, index, preventSelection) {
-            if (this.focusedOptionInfo.index !== index) {
-                this.focusedOptionInfo.index = index;
-                this.scrollInView();
-
-                if (this.focusOnHover) {
-                    this.onOptionClick({ originalEvent: event, processedOption: this.visibleOptions[index], isHide: false, preventSelection });
-                }
-
-                if (this.selectOnFocus) {
-                    this.onOptionChange({ originalEvent: event, processedOption: this.visibleOptions[index], isHide: false });
-                }
-            }
-        },
-        scrollInView(index = -1) {
-            this.$nextTick(() => {
-                const id = index !== -1 ? `${this.$id}_${index}` : this.focusedOptionId;
-                const element = findSingle(this.list, `li[id="${id}"]`);
-
-                if (element) {
-                    element.scrollIntoView && element.scrollIntoView({ block: 'nearest', inline: 'start' });
-                }
-            });
-        },
-        autoUpdateModel() {
-            if (this.selectOnFocus && this.autoOptionFocus && !this.$filled) {
-                this.focusedOptionInfo.index = this.findFirstFocusedOptionIndex();
-                this.onOptionChange({ processedOption: this.visibleOptions[this.focusedOptionInfo.index], isHide: false });
-
-                !this.overlayVisible && (this.focusedOptionInfo = { index: -1, level: 0, parentKey: '' });
-            }
-        },
-        updateModel(event, value) {
-            this.writeValue(value, event);
-            this.$emit('change', { originalEvent: event, value });
-        },
-        createProcessedOptions(options, level = 0, parent = {}, parentKey = '') {
-            const processedOptions = [];
-
-            options &&
-                options.forEach((option, index) => {
-                    const key = (parentKey !== '' ? parentKey + '_' : '') + index;
-                    const newOption = {
-                        option,
-                        index,
-                        level,
-                        key,
-                        parent,
-                        parentKey
-                    };
-
-                    newOption['children'] = this.createProcessedOptions(this.getOptionGroupChildren(option, level), level + 1, newOption, key);
-                    processedOptions.push(newOption);
-                });
-
-            return processedOptions;
-        },
-        overlayRef(el) {
-            this.overlay = el;
-        }
-    },
-    computed: {
-        // @deprecated use $filled instead.
-        hasSelectedOption() {
-            return this.$filled;
-        },
-        label() {
-            const label = this.placeholder || 'p-emptylabel';
-
-            if (this.$filled) {
-                const activeOptionPath = this.findOptionPathByValue(this.d_value);
-                const processedOption = isNotEmpty(activeOptionPath) ? activeOptionPath[activeOptionPath.length - 1] : null;
-
-                return processedOption ? this.getOptionLabel(processedOption.option) : label;
-            }
-
-            return label;
-        },
-        processedOptions() {
-            return this.createProcessedOptions(this.options || []);
-        },
-        visibleOptions() {
-            const processedOption = this.activeOptionPath && this.activeOptionPath.find((p) => p.key === this.focusedOptionInfo.parentKey);
-
-            return processedOption ? processedOption.children : this.processedOptions;
-        },
-        equalityKey() {
-            return this.optionValue ? null : this.dataKey;
-        },
-        searchResultMessageText() {
-            return isNotEmpty(this.visibleOptions) ? this.searchMessageText.replaceAll('{0}', this.visibleOptions.length) : this.emptySearchMessageText;
-        },
-        searchMessageText() {
-            return this.searchMessage || this.$primevue.config.locale.searchMessage || '';
-        },
-        emptySearchMessageText() {
-            return this.emptySearchMessage || this.$primevue.config.locale.emptySearchMessage || '';
-        },
-        emptyMessageText() {
-            return this.emptyMessage || this.$primevue.config.locale.emptyMessage || '';
-        },
-        selectionMessageText() {
-            return this.selectionMessage || this.$primevue.config.locale.selectionMessage || '';
-        },
-        emptySelectionMessageText() {
-            return this.emptySelectionMessage || this.$primevue.config.locale.emptySelectionMessage || '';
-        },
-        selectedMessageText() {
-            return this.$filled ? this.selectionMessageText.replaceAll('{0}', '1') : this.emptySelectionMessageText;
-        },
-        focusedOptionId() {
-            return this.focusedOptionInfo.index !== -1 ? `${this.$id}${isNotEmpty(this.focusedOptionInfo.parentKey) ? '_' + this.focusedOptionInfo.parentKey : ''}_${this.focusedOptionInfo.index}` : null;
-        },
-        isClearIconVisible() {
-            return this.showClear && this.d_value != null && isNotEmpty(this.options) && !this.disabled && !this.loading;
-        }
-    },
-    components: {
-        CascadeSelectSub,
-        Portal,
-        ChevronDownIcon,
-        SpinnerIcon,
-        AngleRightIcon,
-        TimesIcon
+            newOption['children'] = createProcessedOptions(getOptionGroupChildren(option, level), level + 1, newOption, key);
+            processedOptions.push(newOption);
+        });
+
+    return processedOptions;
+}
+
+function overlayRef(el) {
+    $fields.overlay = el;
+}
+
+register({
+    hasSelectedOption,
+    label,
+    processedOptions,
+    visibleOptions,
+    equalityKey,
+    searchResultMessageText,
+    searchMessageText,
+    emptySearchMessageText,
+    emptyMessageText,
+    selectionMessageText,
+    emptySelectionMessageText,
+    selectedMessageText,
+    focusedOptionId,
+    isClearIconVisible,
+    getOptionLabel,
+    getOptionValue,
+    isOptionDisabled,
+    getOptionGroupLabel,
+    getOptionGroupChildren,
+    isOptionGroup,
+    getProccessedOptionLabel,
+    isProccessedOptionGroup,
+    show,
+    hide,
+    onFocus,
+    onBlur,
+    onKeyDown,
+    onOptionChange,
+    onOptionClick,
+    onOptionMouseEnter,
+    onOptionMouseMove,
+    onOptionSelect,
+    onOptionGroupSelect,
+    onContainerClick,
+    onClearClick,
+    onOverlayClick,
+    onOverlayKeyDown,
+    onArrowDownKey,
+    onArrowUpKey,
+    onArrowLeftKey,
+    onArrowRightKey,
+    onHomeKey,
+    onEndKey,
+    onEnterKey,
+    onSpaceKey,
+    onEscapeKey,
+    onTabKey,
+    onOverlayEnter,
+    onOverlayAfterEnter,
+    onOverlayLeave,
+    onOverlayAfterLeave,
+    alignOverlay,
+    bindOutsideClickListener,
+    unbindOutsideClickListener,
+    bindScrollListener,
+    unbindScrollListener,
+    bindResizeListener,
+    unbindResizeListener,
+    bindMatchMediaListener,
+    unbindMatchMediaListener,
+    isOptionMatched,
+    isValidOption,
+    isValidSelectedOption,
+    isSelected,
+    findFirstOptionIndex,
+    findLastOptionIndex,
+    findNextOptionIndex,
+    findPrevOptionIndex,
+    findSelectedOptionIndex,
+    findFirstFocusedOptionIndex,
+    findLastFocusedOptionIndex,
+    findOptionPathByValue,
+    searchOptions,
+    changeFocusedOptionIndex,
+    scrollInView,
+    autoUpdateModel,
+    updateModel,
+    createProcessedOptions,
+    overlayRef,
+    $fields
+});
+
+watch(
+    () => props.options,
+    () => {
+        autoUpdateModel();
     }
-};
+);
+
+finishSetup();
+
+onMounted(() => {
+    autoUpdateModel();
+    bindMatchMediaListener();
+});
+onBeforeUnmount(() => {
+    unbindOutsideClickListener();
+    unbindResizeListener();
+    unbindMatchMediaListener();
+
+    if ($fields.scrollHandler) {
+        $fields.scrollHandler.destroy();
+        $fields.scrollHandler = null;
+    }
+
+    if ($fields.overlay) {
+        OverlayRegistry.unregister($fields.overlay);
+        ZIndex.clear($fields.overlay);
+        $fields.overlay = null;
+    }
+
+    if ($state.mobileActive) {
+        $state.mobileActive = false;
+    }
+});
+
+defineExpose({ show, hide });
 </script>

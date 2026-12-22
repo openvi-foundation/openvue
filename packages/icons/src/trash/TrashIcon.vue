@@ -9,11 +9,11 @@
     </svg>
 </template>
 
-<script>
-import BaseIcon from '@openvue/icons/baseicon';
+<script setup>
+import { baseIconProps, useIcon } from '@openvue/icons/useicon';
 
-export default {
-    name: 'TrashIcon',
-    extends: BaseIcon
-};
+defineOptions({ name: 'TrashIcon' });
+
+const props = defineProps(baseIconProps);
+const { pti } = useIcon({ name: 'TrashIcon', props });
 </script>

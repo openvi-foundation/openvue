@@ -6,19 +6,22 @@
     </div>
 </template>
 
-<script>
-import BaseProgressSpinner from './BaseProgressSpinner.vue';
+<script setup>
+import { useComponent } from '@openvue/core/usecomponent';
+import ProgressSpinnerStyle from 'openvue/progressspinner/style';
+import { computed } from 'vue';
+import { progressSpinnerProps } from './BaseProgressSpinner.js';
 
-export default {
-    name: 'ProgressSpinner',
-    extends: BaseProgressSpinner,
-    inheritAttrs: false,
-    computed: {
-        svgStyle() {
-            return {
-                'animation-duration': this.animationDuration
-            };
-        }
-    }
-};
+defineOptions({ name: 'ProgressSpinner', inheritAttrs: false });
+
+const props = defineProps(progressSpinnerProps);
+const { cx, ptm, ptmi, finishSetup } = useComponent({ name: 'ProgressSpinner', props, style: ProgressSpinnerStyle, provides: ['$pcProgressSpinner'] });
+
+const svgStyle = computed(() => {
+    return {
+        'animation-duration': props.animationDuration
+    };
+});
+
+finishSetup({ svgStyle });
 </script>

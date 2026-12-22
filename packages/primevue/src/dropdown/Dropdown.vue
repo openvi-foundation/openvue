@@ -1,11 +1,6 @@
 <script>
+import { defineComponentAlias } from '@openvue/core/usecomponent';
 import Select from 'openvue/select';
 
-export default {
-    name: 'Dropdown',
-    extends: Select,
-    mounted() {
-        console.warn('Deprecated since v4. Use Select component instead.');
-    }
-};
+export default defineComponentAlias(Select, 'Dropdown', 'Deprecated since v4. Use Select component instead.');
 </script>

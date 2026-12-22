@@ -2,40 +2,46 @@
     <input type="text" :class="cx('root')" :value="d_value" :name="name" :disabled="disabled" :aria-invalid="$invalid || undefined" :data-p="dataP" @input="onInput" v-bind="attrs" />
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
-import { mergeProps } from 'vue';
-import BaseInputText from './BaseInputText.vue';
+import { useComponent } from '@openvue/core/usecomponent';
+import { inputEmits, useInput } from '@openvue/core/useinput';
+import InputTextStyle from 'openvue/inputtext/style';
+import { computed, mergeProps, toRef } from 'vue';
+import { inputTextProps } from './BaseInputText.js';
 
-export default {
-    name: 'InputText',
-    extends: BaseInputText,
-    inheritAttrs: false,
-    methods: {
-        onInput(event) {
-            this.writeValue(event.target.value, event);
-        }
-    },
-    computed: {
-        attrs() {
-            return mergeProps(
-                this.ptmi('root', {
-                    context: {
-                        filled: this.$filled,
-                        disabled: this.disabled
-                    }
-                }),
-                this.formField
-            );
-        },
-        dataP() {
-            return cn({
-                invalid: this.$invalid,
-                fluid: this.$fluid,
-                filled: this.$variant === 'filled',
-                [this.size]: this.size
-            });
-        }
-    }
-};
+defineOptions({ name: 'InputText', inheritAttrs: false });
+
+const props = defineProps(inputTextProps);
+const emit = defineEmits(inputEmits);
+const $base = useComponent({ name: 'InputText', props, style: InputTextStyle, provides: ['$pcInputText'] });
+const { cx, ptmi, finishSetup, state: $state } = $base;
+const { formField, $filled, $invalid, writeValue, $variant, $fluid } = useInput($base, props, emit);
+const d_value = toRef($state, 'd_value');
+
+const attrs = computed(() => {
+    return mergeProps(
+        ptmi('root', {
+            context: {
+                filled: $filled.value,
+                disabled: props.disabled
+            }
+        }),
+        formField.value
+    );
+});
+const dataP = computed(() => {
+    return cn({
+        invalid: $invalid.value,
+        fluid: $fluid.value,
+        filled: $variant.value === 'filled',
+        [props.size]: props.size
+    });
+});
+
+function onInput(event) {
+    writeValue(event.target.value, event);
+}
+
+finishSetup({ attrs, dataP, onInput });
 </script>

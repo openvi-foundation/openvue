@@ -8,21 +8,24 @@
     </span>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
-import BaseTag from './BaseTag.vue';
+import { useComponent } from '@openvue/core/usecomponent';
+import TagStyle from 'openvue/tag/style';
+import { computed } from 'vue';
+import { tagProps } from './BaseTag.js';
 
-export default {
-    name: 'Tag',
-    extends: BaseTag,
-    inheritAttrs: false,
-    computed: {
-        dataP() {
-            return cn({
-                rounded: this.rounded,
-                [this.severity]: this.severity
-            });
-        }
-    }
-};
+defineOptions({ name: 'Tag', inheritAttrs: false });
+
+const props = defineProps(tagProps);
+const { cx, ptm, ptmi, finishSetup } = useComponent({ name: 'Tag', props, style: TagStyle, provides: ['$pcTag'] });
+
+const dataP = computed(() => {
+    return cn({
+        rounded: props.rounded,
+        [props.severity]: props.severity
+    });
+});
+
+finishSetup({ dataP });
 </script>

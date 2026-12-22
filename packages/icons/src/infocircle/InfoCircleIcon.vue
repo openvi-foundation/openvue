@@ -9,11 +9,11 @@
     </svg>
 </template>
 
-<script>
-import BaseIcon from '@openvue/icons/baseicon';
+<script setup>
+import { baseIconProps, useIcon } from '@openvue/icons/useicon';
 
-export default {
-    name: 'InfoCircleIcon',
-    extends: BaseIcon
-};
+defineOptions({ name: 'InfoCircleIcon' });
+
+const props = defineProps(baseIconProps);
+const { pti } = useIcon({ name: 'InfoCircleIcon', props });
 </script>

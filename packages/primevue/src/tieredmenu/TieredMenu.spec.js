@@ -72,7 +72,9 @@ describe('TieredMenu.vue safe triangle', () => {
                 plugins: [PrimeVue],
                 stubs: {
                     'router-link': true,
-                    teleport: true
+                    teleport: true,
+                    // real transitions: the submenu attributes are on its <ul>, not on a transition stub
+                    transition: false
                 }
             },
             props: {
@@ -162,13 +164,13 @@ describe('TieredMenu.vue safe triangle', () => {
         await itemContent(3).trigger('mouseenter', { clientX: 95, clientY: 45 });
         pointerMove(95, 45);
 
-        expect(wrapper.vm.safeTriangle.isPending()).toBe(true);
+        expect(wrapper.vm.$fields.safeTriangle.isPending()).toBe(true);
 
         // otherwise the timer replays the hover and can reopen a submenu the user just closed
         await itemContent(3).trigger('click');
 
         expect(isActive('Edit')).toBe(true);
-        expect(wrapper.vm.safeTriangle.isPending()).toBe(false);
+        expect(wrapper.vm.$fields.safeTriangle.isPending()).toBe(false);
     });
 
     it('should ignore positions that did not come from a mouse', async () => {

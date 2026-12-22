@@ -26,140 +26,153 @@
 </template>
 
 <script>
+var messageIdx = 0;
+</script>
+
+<script setup>
 import { cn } from '@openuxkit/utils';
 import { setAttribute } from '@openuxkit/utils/dom';
 import { isEmpty } from '@openuxkit/utils/object';
 import { ZIndex } from '@openuxkit/utils/zindex';
+import { useComponent, useTemplateRefs } from '@openvue/core/usecomponent';
 import Portal from 'openvue/portal';
+import ToastStyle from 'openvue/toast/style';
 import ToastEventBus from 'openvue/toasteventbus';
-import BaseToast from './BaseToast.vue';
+import { computed, onBeforeUnmount, onMounted, reactive, toRefs } from 'vue';
+import { toastProps, toastEmits } from './BaseToast.js';
 import ToastMessage from './ToastMessage.vue';
 
-var messageIdx = 0;
+defineOptions({ name: 'Toast', inheritAttrs: false, components: { ToastMessage, Portal } });
 
-export default {
-    name: 'Toast',
-    extends: BaseToast,
-    inheritAttrs: false,
-    emits: ['close', 'life-end'],
-    data() {
-        return {
-            messages: []
-        };
-    },
-    styleElement: null,
-    mounted() {
-        ToastEventBus.on('add', this.onAdd);
-        ToastEventBus.on('remove', this.onRemove);
-        ToastEventBus.on('remove-group', this.onRemoveGroup);
-        ToastEventBus.on('remove-all-groups', this.onRemoveAllGroups);
+const props = defineProps(toastProps);
+const $state = reactive({});
+const emit = defineEmits(toastEmits);
+const { cx, ptm, ptmi, sx, isUnstyled, $attrSelector, getPrimeVue, finishSetup } = useComponent({ name: 'Toast', props, state: $state, style: ToastStyle, provides: ['$pcToast'] });
+Object.assign($state, {
+    messages: []
+});
+const { messages } = toRefs($state);
+const $refs = useTemplateRefs(['container']);
+const $fields = {
+    styleElement: undefined
+};
 
-        if (this.breakpoints) {
-            this.createStyle();
-        }
-    },
-    beforeUnmount() {
-        this.destroyStyle();
+const dataP = computed(() => {
+    return cn({
+        [props.position]: props.position
+    });
+});
 
-        if (this.$refs.container && this.autoZIndex) {
-            ZIndex.clear(this.$refs.container);
-        }
+function add(message) {
+    if (message.id == null) {
+        message.id = messageIdx++;
+    }
 
-        ToastEventBus.off('add', this.onAdd);
-        ToastEventBus.off('remove', this.onRemove);
-        ToastEventBus.off('remove-group', this.onRemoveGroup);
-        ToastEventBus.off('remove-all-groups', this.onRemoveAllGroups);
-    },
-    methods: {
-        add(message) {
-            if (message.id == null) {
-                message.id = messageIdx++;
+    $state.messages = [...$state.messages, message];
+}
+
+function remove(params) {
+    const index = $state.messages.findIndex((m) => m.id === params.message.id);
+
+    if (index !== -1) {
+        $state.messages.splice(index, 1);
+        emit(params.type, { message: params.message });
+    }
+}
+
+function onAdd(message) {
+    if (props.group == message.group) {
+        add(message);
+    }
+}
+
+function onRemove(message) {
+    remove({ message, type: 'close' });
+}
+
+function onRemoveGroup(group) {
+    if (props.group === group) {
+        $state.messages = [];
+    }
+}
+
+function onRemoveAllGroups() {
+    $state.messages.forEach((message) => emit('close', { message }));
+    $state.messages = [];
+}
+
+function onEnter() {
+    if (props.autoZIndex) {
+        ZIndex.set('modal', $refs.container, props.baseZIndex || getPrimeVue().config.zIndex.modal);
+    }
+}
+
+function onLeave() {
+    if ($refs.container && props.autoZIndex && isEmpty($state.messages)) {
+        setTimeout(() => {
+            ZIndex.clear($refs.container);
+        }, 200);
+    }
+}
+
+function createStyle() {
+    if (!$fields.styleElement && !isUnstyled.value) {
+        $fields.styleElement = document.createElement('style');
+        $fields.styleElement.type = 'text/css';
+        setAttribute($fields.styleElement, 'nonce', getPrimeVue()?.config?.csp?.nonce);
+        document.head.appendChild($fields.styleElement);
+
+        let innerHTML = '';
+
+        for (let breakpoint in props.breakpoints) {
+            let breakpointStyle = '';
+
+            for (let styleProp in props.breakpoints[breakpoint]) {
+                breakpointStyle += styleProp + ':' + props.breakpoints[breakpoint][styleProp] + '!important;';
             }
 
-            this.messages = [...this.messages, message];
-        },
-        remove(params) {
-            const index = this.messages.findIndex((m) => m.id === params.message.id);
-
-            if (index !== -1) {
-                this.messages.splice(index, 1);
-                this.$emit(params.type, { message: params.message });
-            }
-        },
-        onAdd(message) {
-            if (this.group == message.group) {
-                this.add(message);
-            }
-        },
-        onRemove(message) {
-            this.remove({ message, type: 'close' });
-        },
-        onRemoveGroup(group) {
-            if (this.group === group) {
-                this.messages = [];
-            }
-        },
-        onRemoveAllGroups() {
-            this.messages.forEach((message) => this.$emit('close', { message }));
-            this.messages = [];
-        },
-        onEnter() {
-            if (this.autoZIndex) {
-                ZIndex.set('modal', this.$refs.container, this.baseZIndex || this.$primevue.config.zIndex.modal);
-            }
-        },
-        onLeave() {
-            if (this.$refs.container && this.autoZIndex && isEmpty(this.messages)) {
-                setTimeout(() => {
-                    ZIndex.clear(this.$refs.container);
-                }, 200);
-            }
-        },
-        createStyle() {
-            if (!this.styleElement && !this.isUnstyled) {
-                this.styleElement = document.createElement('style');
-                this.styleElement.type = 'text/css';
-                setAttribute(this.styleElement, 'nonce', this.$primevue?.config?.csp?.nonce);
-                document.head.appendChild(this.styleElement);
-
-                let innerHTML = '';
-
-                for (let breakpoint in this.breakpoints) {
-                    let breakpointStyle = '';
-
-                    for (let styleProp in this.breakpoints[breakpoint]) {
-                        breakpointStyle += styleProp + ':' + this.breakpoints[breakpoint][styleProp] + '!important;';
-                    }
-
-                    innerHTML += `
+            innerHTML += `
                         @media screen and (max-width: ${breakpoint}) {
-                            .p-toast[${this.$attrSelector}] {
+                            .p-toast[${$attrSelector}] {
                                 ${breakpointStyle}
                             }
                         }
                     `;
-                }
+        }
 
-                this.styleElement.innerHTML = innerHTML;
-            }
-        },
-        destroyStyle() {
-            if (this.styleElement) {
-                document.head.removeChild(this.styleElement);
-                this.styleElement = null;
-            }
-        }
-    },
-    computed: {
-        dataP() {
-            return cn({
-                [this.position]: this.position
-            });
-        }
-    },
-    components: {
-        ToastMessage: ToastMessage,
-        Portal: Portal
+        $fields.styleElement.innerHTML = innerHTML;
     }
-};
+}
+
+function destroyStyle() {
+    if ($fields.styleElement) {
+        document.head.removeChild($fields.styleElement);
+        $fields.styleElement = null;
+    }
+}
+
+finishSetup({ dataP, add, remove, onAdd, onRemove, onRemoveGroup, onRemoveAllGroups, onEnter, onLeave, createStyle, destroyStyle, $fields });
+
+onMounted(() => {
+    ToastEventBus.on('add', onAdd);
+    ToastEventBus.on('remove', onRemove);
+    ToastEventBus.on('remove-group', onRemoveGroup);
+    ToastEventBus.on('remove-all-groups', onRemoveAllGroups);
+
+    if (props.breakpoints) {
+        createStyle();
+    }
+});
+onBeforeUnmount(() => {
+    destroyStyle();
+
+    if ($refs.container && props.autoZIndex) {
+        ZIndex.clear($refs.container);
+    }
+
+    ToastEventBus.off('add', onAdd);
+    ToastEventBus.off('remove', onRemove);
+    ToastEventBus.off('remove-group', onRemoveGroup);
+    ToastEventBus.off('remove-all-groups', onRemoveAllGroups);
+});
 </script>

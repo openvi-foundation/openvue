@@ -1,4 +1,5 @@
 import { mount } from '@vue/test-utils';
+import PrimeVue from 'openvue/config';
 import Slider from './Slider.vue';
 
 describe('Slider.vue', () => {
@@ -589,6 +590,8 @@ describe('Slider.vue value selection', () => {
 
         const mountTicks = async (props) => {
             const wrapper = mount(Slider, {
+                // the plugin, not the global $primevue mock: <script setup> reads the config during setup
+                global: { plugins: [PrimeVue] },
                 props: {
                     ticks: true,
                     ...props,

@@ -1,8 +1,11 @@
 import { OverlayRegistry } from '@openvue/core/utils';
 import { mount } from '@vue/test-utils';
 import PrimeVue from 'openvue/config';
-import { h } from 'vue';
+import { h, nextTick } from 'vue';
 import Select from './Select.vue';
+
+// <script setup> components keep their state in setup: assign it through the vm (setData only reaches Options-API data)
+const setState = (wrapper, data) => (Object.assign(wrapper.vm, data), nextTick());
 
 describe('Select.vue', () => {
     let wrapper;
@@ -355,14 +358,9 @@ describe('filter checks', () => {
         expect(filterIcon.classes()).toContain('pi-discord');
 
         const event = { target: { value: 'c' } };
-        const onFilterChange = vi.spyOn(wrapper.vm, 'onFilterChange');
 
         wrapper.vm.onFilterChange(event);
         await wrapper.vm.$nextTick();
-
-        expect(onFilterChange).toHaveBeenCalled();
-
-        await wrapper.setData({ filterValue: 'c' });
 
         expect(wrapper.findAll('.p-select-option').length).toBe(2);
     });
@@ -390,7 +388,7 @@ describe('nested overlays', () => {
 
         await wrapper.trigger('click');
 
-        overlay = wrapper.vm.overlay;
+        overlay = wrapper.vm.$fields.overlay;
         wrapper.vm.onOverlayEnter(overlay);
         wrapper.vm.onOverlayAfterEnter();
 

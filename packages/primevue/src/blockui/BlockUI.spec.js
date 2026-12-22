@@ -26,28 +26,25 @@ describe('BlockUI.vue', () => {
     });
 
     it('When blocked props is true, block method should be triggered on mounted hook', async () => {
-        const blockUiSpy = vi.spyOn(BlockUI.methods, 'block');
-
         wrapper = mount(BlockUI, {
             props: {
                 blocked: true
             }
         });
 
-        expect(blockUiSpy).toHaveBeenCalled();
+        expect(wrapper.emitted().block).toHaveLength(1);
+        expect(wrapper.vm.isBlocked).toBe(true);
     });
 
     it('When blocked props value is changed, block or unblock method should be triggered', async () => {
-        const blockSpy = vi.spyOn(wrapper.vm, 'block');
-        const unblockSpy = vi.spyOn(wrapper.vm, 'unblock');
-
         await wrapper.setProps({ blocked: true });
 
-        expect(blockSpy).toHaveBeenCalled();
+        expect(wrapper.emitted().block).toHaveLength(1);
 
         await wrapper.setProps({ blocked: false });
 
-        expect(unblockSpy).toHaveBeenCalled();
+        // unblock() releases immediately; `unblock` is emitted after the mask's leave animation (covered below)
+        expect(wrapper.vm.isBlocked).toBe(false);
     });
 
     it('When block method triggered, mask should be added on DOM', async () => {

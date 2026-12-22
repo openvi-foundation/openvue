@@ -54,226 +54,239 @@
     </div>
 </template>
 
-<script>
+<script setup>
 import { find, findSingle } from '@openuxkit/utils/dom';
 import { resolve } from '@openuxkit/utils/object';
-import BaseComponent from '@openvue/core/basecomponent';
+import { toPlatformDirective } from '@openvue/core/platform';
+import { useComponent, useTemplateRefs } from '@openvue/core/usecomponent';
 import Ripple from 'openvue/ripple';
 import Tooltip from 'openvue/tooltip';
-import { mergeProps } from 'vue';
+import { computed, mergeProps, reactive, toRefs } from 'vue';
+import { dockSubProps, dockSubEmits } from './BaseDockSub.js';
 
-export default {
-    name: 'DockSub',
-    hostName: 'Dock',
-    extends: BaseComponent,
-    emits: ['focus', 'blur'],
-    props: {
-        position: {
-            type: String,
-            default: 'bottom'
-        },
-        model: {
-            type: Array,
-            default: null
-        },
-        templates: {
-            type: null,
-            default: null
-        },
-        tooltipOptions: null,
-        menuId: {
-            type: String,
-            default: null
-        },
-        tabindex: {
-            type: Number,
-            default: 0
-        },
-        ariaLabel: {
-            type: String,
-            default: null
-        },
-        ariaLabelledby: {
-            type: String,
-            default: null
+defineOptions({ name: 'DockSub' });
+
+const props = defineProps(dockSubProps);
+const $state = reactive({});
+const emit = defineEmits(dockSubEmits);
+const { cx, ptm, $id, finishSetup } = useComponent({ name: 'DockSub', props, state: $state, hostName: 'Dock' });
+Object.assign($state, {
+    currentIndex: -3,
+    focused: false,
+    focusedOptionIndex: -1
+});
+const { currentIndex, focused, focusedOptionIndex } = toRefs($state);
+const $refs = useTemplateRefs(['list']);
+const vRipple = toPlatformDirective(Ripple);
+const vTooltip = toPlatformDirective(Tooltip);
+
+const focusedOptionId = computed(() => {
+    return $state.focusedOptionIndex !== -1 ? $state.focusedOptionIndex : null;
+});
+const idx = computed(() => {
+    return props.menuId || $id.value;
+});
+
+function getItemId(index) {
+    return `${idx.value}_${index}`;
+}
+
+function getItemProp(processedItem, name) {
+    return processedItem && processedItem.item ? resolve(processedItem.item[name]) : undefined;
+}
+
+function getPTOptions(key, item, index) {
+    return ptm(key, {
+        context: {
+            index,
+            item,
+            active: isItemActive(getItemId(index))
         }
-    },
-    data() {
-        return {
-            currentIndex: -3,
-            focused: false,
-            focusedOptionIndex: -1
-        };
-    },
-    methods: {
-        getItemId(index) {
-            return `${this.idx}_${index}`;
-        },
-        getItemProp(processedItem, name) {
-            return processedItem && processedItem.item ? resolve(processedItem.item[name]) : undefined;
-        },
-        getPTOptions(key, item, index) {
-            return this.ptm(key, {
-                context: {
-                    index,
-                    item,
-                    active: this.isItemActive(this.getItemId(index))
-                }
-            });
-        },
-        isSameMenuItem(event) {
-            return event.currentTarget && (event.currentTarget.isSameNode(event.target) || event.currentTarget.isSameNode(event.target.closest('[data-pc-section="item"]')));
-        },
-        isItemActive(id) {
-            return id === this.focusedOptionIndex;
-        },
-        onListMouseLeave() {
-            this.currentIndex = -3;
-        },
-        onItemMouseEnter(index) {
-            this.currentIndex = index;
-        },
-        onItemClick(event, processedItem) {
-            if (this.isSameMenuItem(event)) {
-                const command = this.getItemProp(processedItem, 'command');
+    });
+}
 
-                command && command({ originalEvent: event, item: processedItem.item });
-            }
-        },
-        onListFocus(event) {
-            this.focused = true;
-            this.changeFocusedOptionIndex(0);
-            this.$emit('focus', event);
-        },
-        onListBlur(event) {
-            this.focused = false;
-            this.focusedOptionIndex = -1;
-            this.$emit('blur', event);
-        },
-        onListKeyDown(event) {
-            switch (event.code) {
-                case 'ArrowDown': {
-                    if (this.position === 'left' || this.position === 'right') this.onArrowDownKey();
-                    event.preventDefault();
-                    break;
-                }
+function isSameMenuItem(event) {
+    return event.currentTarget && (event.currentTarget.isSameNode(event.target) || event.currentTarget.isSameNode(event.target.closest('[data-pc-section="item"]')));
+}
 
-                case 'ArrowUp': {
-                    if (this.position === 'left' || this.position === 'right') this.onArrowUpKey();
-                    event.preventDefault();
-                    break;
-                }
+function isItemActive(id) {
+    return id === $state.focusedOptionIndex;
+}
 
-                case 'ArrowRight': {
-                    if (this.position === 'top' || this.position === 'bottom') this.onArrowDownKey();
-                    event.preventDefault();
-                    break;
-                }
+function onListMouseLeave() {
+    $state.currentIndex = -3;
+}
 
-                case 'ArrowLeft': {
-                    if (this.position === 'top' || this.position === 'bottom') this.onArrowUpKey();
-                    event.preventDefault();
-                    break;
-                }
+function onItemMouseEnter(index) {
+    $state.currentIndex = index;
+}
 
-                case 'Home': {
-                    this.onHomeKey();
-                    event.preventDefault();
-                    break;
-                }
+function onItemClick(event, processedItem) {
+    if (isSameMenuItem(event)) {
+        const command = getItemProp(processedItem, 'command');
 
-                case 'End': {
-                    this.onEndKey();
-                    event.preventDefault();
-                    break;
-                }
-
-                case 'Enter':
-                case 'NumpadEnter':
-
-                case 'Space': {
-                    this.onSpaceKey(event);
-                    event.preventDefault();
-                    break;
-                }
-
-                default:
-                    break;
-            }
-        },
-        onArrowDownKey() {
-            const optionIndex = this.findNextOptionIndex(this.focusedOptionIndex);
-
-            this.changeFocusedOptionIndex(optionIndex);
-        },
-        onArrowUpKey() {
-            const optionIndex = this.findPrevOptionIndex(this.focusedOptionIndex);
-
-            this.changeFocusedOptionIndex(optionIndex);
-        },
-        onHomeKey() {
-            this.changeFocusedOptionIndex(0);
-        },
-        onEndKey() {
-            this.changeFocusedOptionIndex(find(this.$refs.list, 'li[data-pc-section="item"][data-p-disabled="false"]').length - 1);
-        },
-        onSpaceKey() {
-            const element = findSingle(this.$refs.list, `li[id="${`${this.focusedOptionIndex}`}"]`);
-            const anchorElement = element && findSingle(element, '[data-pc-section="itemlink"]');
-
-            anchorElement ? anchorElement.click() : element && element.click();
-        },
-        findNextOptionIndex(index) {
-            const menuitems = find(this.$refs.list, 'li[data-pc-section="item"][data-p-disabled="false"]');
-            const matchedOptionIndex = [...menuitems].findIndex((link) => link.id === index);
-
-            return matchedOptionIndex > -1 ? matchedOptionIndex + 1 : 0;
-        },
-        findPrevOptionIndex(index) {
-            const menuitems = find(this.$refs.list, 'li[data-pc-section="item"][data-p-disabled="false"]');
-            const matchedOptionIndex = [...menuitems].findIndex((link) => link.id === index);
-
-            return matchedOptionIndex > -1 ? matchedOptionIndex - 1 : 0;
-        },
-        changeFocusedOptionIndex(index) {
-            const menuitems = find(this.$refs.list, 'li[data-pc-section="item"][data-p-disabled="false"]');
-
-            let order = index >= menuitems.length ? menuitems.length - 1 : index < 0 ? 0 : index;
-
-            this.focusedOptionIndex = menuitems[order].getAttribute('id');
-        },
-        disabled(item) {
-            return typeof item.disabled === 'function' ? item.disabled() : item.disabled;
-        },
-        getMenuItemProps(item, index) {
-            return {
-                action: mergeProps(
-                    {
-                        tabindex: -1,
-                        class: this.cx('itemLink')
-                    },
-                    this.getPTOptions('itemLink', item, index)
-                ),
-                icon: mergeProps(
-                    {
-                        class: [this.cx('itemIcon'), item.icon]
-                    },
-                    this.getPTOptions('itemIcon', item, index)
-                )
-            };
-        }
-    },
-    computed: {
-        focusedOptionId() {
-            return this.focusedOptionIndex !== -1 ? this.focusedOptionIndex : null;
-        },
-        idx() {
-            return this.menuId || this.$id;
-        }
-    },
-    directives: {
-        ripple: Ripple,
-        tooltip: Tooltip
+        command && command({ originalEvent: event, item: processedItem.item });
     }
-};
+}
+
+function onListFocus(event) {
+    $state.focused = true;
+    changeFocusedOptionIndex(0);
+    emit('focus', event);
+}
+
+function onListBlur(event) {
+    $state.focused = false;
+    $state.focusedOptionIndex = -1;
+    emit('blur', event);
+}
+
+function onListKeyDown(event) {
+    switch (event.code) {
+        case 'ArrowDown': {
+            if (props.position === 'left' || props.position === 'right') onArrowDownKey();
+            event.preventDefault();
+            break;
+        }
+
+        case 'ArrowUp': {
+            if (props.position === 'left' || props.position === 'right') onArrowUpKey();
+            event.preventDefault();
+            break;
+        }
+
+        case 'ArrowRight': {
+            if (props.position === 'top' || props.position === 'bottom') onArrowDownKey();
+            event.preventDefault();
+            break;
+        }
+
+        case 'ArrowLeft': {
+            if (props.position === 'top' || props.position === 'bottom') onArrowUpKey();
+            event.preventDefault();
+            break;
+        }
+
+        case 'Home': {
+            onHomeKey();
+            event.preventDefault();
+            break;
+        }
+
+        case 'End': {
+            onEndKey();
+            event.preventDefault();
+            break;
+        }
+
+        case 'Enter':
+        case 'NumpadEnter':
+
+        case 'Space': {
+            onSpaceKey(event);
+            event.preventDefault();
+            break;
+        }
+
+        default:
+            break;
+    }
+}
+
+function onArrowDownKey() {
+    const optionIndex = findNextOptionIndex($state.focusedOptionIndex);
+
+    changeFocusedOptionIndex(optionIndex);
+}
+
+function onArrowUpKey() {
+    const optionIndex = findPrevOptionIndex($state.focusedOptionIndex);
+
+    changeFocusedOptionIndex(optionIndex);
+}
+
+function onHomeKey() {
+    changeFocusedOptionIndex(0);
+}
+
+function onEndKey() {
+    changeFocusedOptionIndex(find($refs.list, 'li[data-pc-section="item"][data-p-disabled="false"]').length - 1);
+}
+
+function onSpaceKey() {
+    const element = findSingle($refs.list, `li[id="${`${$state.focusedOptionIndex}`}"]`);
+    const anchorElement = element && findSingle(element, '[data-pc-section="itemlink"]');
+
+    anchorElement ? anchorElement.click() : element && element.click();
+}
+
+function findNextOptionIndex(index) {
+    const menuitems = find($refs.list, 'li[data-pc-section="item"][data-p-disabled="false"]');
+    const matchedOptionIndex = [...menuitems].findIndex((link) => link.id === index);
+
+    return matchedOptionIndex > -1 ? matchedOptionIndex + 1 : 0;
+}
+
+function findPrevOptionIndex(index) {
+    const menuitems = find($refs.list, 'li[data-pc-section="item"][data-p-disabled="false"]');
+    const matchedOptionIndex = [...menuitems].findIndex((link) => link.id === index);
+
+    return matchedOptionIndex > -1 ? matchedOptionIndex - 1 : 0;
+}
+
+function changeFocusedOptionIndex(index) {
+    const menuitems = find($refs.list, 'li[data-pc-section="item"][data-p-disabled="false"]');
+
+    let order = index >= menuitems.length ? menuitems.length - 1 : index < 0 ? 0 : index;
+
+    $state.focusedOptionIndex = menuitems[order].getAttribute('id');
+}
+
+function disabled(item) {
+    return typeof item.disabled === 'function' ? item.disabled() : item.disabled;
+}
+
+function getMenuItemProps(item, index) {
+    return {
+        action: mergeProps(
+            {
+                tabindex: -1,
+                class: cx('itemLink')
+            },
+            getPTOptions('itemLink', item, index)
+        ),
+        icon: mergeProps(
+            {
+                class: [cx('itemIcon'), item.icon]
+            },
+            getPTOptions('itemIcon', item, index)
+        )
+    };
+}
+
+finishSetup({
+    focusedOptionId,
+    idx,
+    getItemId,
+    getItemProp,
+    getPTOptions,
+    isSameMenuItem,
+    isItemActive,
+    onListMouseLeave,
+    onItemMouseEnter,
+    onItemClick,
+    onListFocus,
+    onListBlur,
+    onListKeyDown,
+    onArrowDownKey,
+    onArrowUpKey,
+    onHomeKey,
+    onEndKey,
+    onSpaceKey,
+    findNextOptionIndex,
+    findPrevOptionIndex,
+    changeFocusedOptionIndex,
+    disabled,
+    getMenuItemProps
+});
 </script>

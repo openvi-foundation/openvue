@@ -398,6 +398,12 @@ export interface MenubarEmitsOptions {}
 
 export declare type MenubarEmits = EmitFn<MenubarEmitsOptions>;
 
+export interface MenubarMethods {
+    toggle(event: Event): void;
+    show(): void;
+    hide(event?: Event, isFocus?: boolean): void;
+}
+
 /**
  * **PrimeVue - Menubar**
  *
@@ -410,11 +416,11 @@ export declare type MenubarEmits = EmitFn<MenubarEmitsOptions>;
  * @group Component
  *
  */
-declare const Menubar: DefineComponent<MenubarProps, MenubarSlots, MenubarEmits>;
+declare const Menubar: DefineComponent<MenubarProps, MenubarSlots, MenubarEmits, MenubarMethods>;
 
 declare module 'vue' {
     export interface GlobalComponents {
-        Menubar: DefineComponent<MenubarProps, MenubarSlots, MenubarEmits>;
+        Menubar: DefineComponent<MenubarProps, MenubarSlots, MenubarEmits, MenubarMethods>;
     }
 }
 

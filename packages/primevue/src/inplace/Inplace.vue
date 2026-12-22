@@ -9,45 +9,54 @@
     </div>
 </template>
 
-<script>
-import BaseInplace from './BaseInplace.vue';
+<script setup>
+import { useComponent, useTemplateRefs } from '@openvue/core/usecomponent';
+import InplaceStyle from 'openvue/inplace/style';
+import { reactive, toRefs, watch } from 'vue';
+import { inplaceProps, inplaceEmits } from './BaseInplace.js';
 
-export default {
-    name: 'Inplace',
-    extends: BaseInplace,
-    inheritAttrs: false,
-    emits: ['open', 'close', 'update:active'],
-    data() {
-        return {
-            d_active: this.active
-        };
-    },
-    watch: {
-        active(newValue) {
-            this.d_active = newValue;
-        }
-    },
-    methods: {
-        open(event) {
-            if (this.disabled) {
-                return;
-            }
+defineOptions({ name: 'Inplace', inheritAttrs: false });
 
-            this.d_active = true;
+const props = defineProps(inplaceProps);
+const $state = reactive({});
+const emit = defineEmits(inplaceEmits);
+const { cx, ptm, ptmi, register, finishSetup } = useComponent({ name: 'Inplace', props, state: $state, style: InplaceStyle, provides: ['$pcInplace'] });
+Object.assign($state, {
+    d_active: props.active
+});
+const { d_active } = toRefs($state);
+const $refs = useTemplateRefs(['display']);
 
-            this.$emit('open', event);
-            this.$emit('update:active', true);
-        },
-        close(event) {
-            this.d_active = false;
-
-            this.$emit('close', event);
-            this.$emit('update:active', false);
-
-            setTimeout(() => {
-                this.$refs.display.focus();
-            }, 0);
-        }
+function open(event) {
+    if (props.disabled) {
+        return;
     }
-};
+
+    $state.d_active = true;
+
+    emit('open', event);
+    emit('update:active', true);
+}
+
+function close(event) {
+    $state.d_active = false;
+
+    emit('close', event);
+    emit('update:active', false);
+
+    setTimeout(() => {
+        $refs.display.focus();
+    }, 0);
+}
+
+register({ open, close });
+
+watch(
+    () => props.active,
+    (newValue) => {
+        $state.d_active = newValue;
+    }
+);
+
+finishSetup();
 </script>

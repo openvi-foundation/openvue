@@ -23,117 +23,107 @@
     </tfoot>
 </template>
 
-<script>
-import BaseComponent from '@openvue/core/basecomponent';
+<script setup>
+import { useComponent } from '@openvue/core/usecomponent';
 import { HelperSet, getVNodeProp } from '@openvue/core/utils';
-import { mergeProps } from 'vue';
+import { computed, mergeProps, onBeforeUnmount, provide, reactive, toRefs } from 'vue';
+import { tableFooterProps } from './BaseTableFooter.js';
 import FooterCell from './FooterCell.vue';
 
-export default {
-    name: 'TableFooter',
-    hostName: 'DataTable',
-    extends: BaseComponent,
-    props: {
-        columnGroup: {
-            type: null,
-            default: null
-        },
-        columns: {
-            type: Object,
-            default: null
-        }
-    },
-    provide() {
-        return {
-            $rows: this.d_footerRows,
-            $columns: this.d_footerColumns
-        };
-    },
-    data() {
-        return {
-            d_footerRows: new HelperSet({ type: 'Row' }),
-            d_footerColumns: new HelperSet({ type: 'Column' })
-        };
-    },
-    beforeUnmount() {
-        this.d_footerRows.clear();
-        this.d_footerColumns.clear();
-    },
-    methods: {
-        columnProp(col, prop) {
-            return getVNodeProp(col, prop);
-        },
-        getColumnGroupPT(key) {
-            const columnGroupMetaData = {
-                props: this.getColumnGroupProps(),
-                parent: {
-                    instance: this,
-                    props: this.$props,
-                    state: this.$data
-                },
-                context: {
-                    type: 'footer',
-                    scrollable: this.ptmTFootOptions.context.scrollable
-                }
-            };
+defineOptions({ name: 'TableFooter', components: { DTFooterCell: FooterCell } });
 
-            return mergeProps(this.ptm(`columnGroup.${key}`, { columnGroup: columnGroupMetaData }), this.ptm(`columnGroup.${key}`, columnGroupMetaData), this.ptmo(this.getColumnGroupProps(), key, columnGroupMetaData));
-        },
-        getColumnGroupProps() {
-            return this.columnGroup && this.columnGroup.props && this.columnGroup.props.pt ? this.columnGroup.props.pt : undefined; //@todo
-        },
-        getRowPT(row, key, index) {
-            const rowMetaData = {
-                props: row.props,
-                parent: {
-                    instance: this,
-                    props: this.$props,
-                    state: this.$data
-                },
-                context: {
-                    index
-                }
-            };
+const props = defineProps(tableFooterProps);
+const $state = reactive({});
+const { cx, ptm, ptmo, sx, $parentInstance, instance, finishSetup } = useComponent({ name: 'TableFooter', props, state: $state, hostName: 'DataTable' });
+Object.assign($state, {
+    d_footerRows: new HelperSet({ type: 'Row' }),
+    d_footerColumns: new HelperSet({ type: 'Column' })
+});
+const { d_footerRows, d_footerColumns } = toRefs($state);
 
-            return mergeProps(this.ptm(`row.${key}`, { row: rowMetaData }), this.ptm(`row.${key}`, rowMetaData), this.ptmo(this.getRowProp(row), key, rowMetaData));
-        },
-        getRowProp(row) {
-            return row.props && row.props.pt ? row.props.pt : undefined; //@todo
-        },
-        getFooterRows() {
-            return this.d_footerRows?.get(this.columnGroup, this.columnGroup.children);
-        },
-        getFooterColumns(row) {
-            return this.d_footerColumns?.get(row, row.children);
-        }
-    },
-    computed: {
-        hasFooter() {
-            let hasFooter = false;
+const hasFooter = computed(() => {
+    let hasFooter = false;
 
-            if (this.columnGroup) {
+    if (props.columnGroup) {
+        hasFooter = true;
+    } else if (props.columns) {
+        for (let col of props.columns) {
+            if (columnProp(col, 'footer') || (col.children && col.children.footer)) {
                 hasFooter = true;
-            } else if (this.columns) {
-                for (let col of this.columns) {
-                    if (this.columnProp(col, 'footer') || (col.children && col.children.footer)) {
-                        hasFooter = true;
-                        break;
-                    }
-                }
+                break;
             }
-
-            return hasFooter;
-        },
-        ptmTFootOptions() {
-            return {
-                context: {
-                    scrollable: this.$parentInstance?.$parentInstance?.scrollable
-                }
-            };
         }
-    },
-    components: {
-        DTFooterCell: FooterCell
     }
-};
+
+    return hasFooter;
+});
+const ptmTFootOptions = computed(() => {
+    return {
+        context: {
+            scrollable: $parentInstance?.$parentInstance?.scrollable
+        }
+    };
+});
+
+function columnProp(col, prop) {
+    return getVNodeProp(col, prop);
+}
+
+function getColumnGroupPT(key) {
+    const columnGroupMetaData = {
+        props: getColumnGroupProps(),
+        parent: {
+            instance: instance,
+            props: props,
+            state: $state
+        },
+        context: {
+            type: 'footer',
+            scrollable: ptmTFootOptions.value.context.scrollable
+        }
+    };
+
+    return mergeProps(ptm(`columnGroup.${key}`, { columnGroup: columnGroupMetaData }), ptm(`columnGroup.${key}`, columnGroupMetaData), ptmo(getColumnGroupProps(), key, columnGroupMetaData));
+}
+
+function getColumnGroupProps() {
+    return props.columnGroup && props.columnGroup.props && props.columnGroup.props.pt ? props.columnGroup.props.pt : undefined; //@todo
+}
+
+function getRowPT(row, key, index) {
+    const rowMetaData = {
+        props: row.props,
+        parent: {
+            instance: instance,
+            props: props,
+            state: $state
+        },
+        context: {
+            index
+        }
+    };
+
+    return mergeProps(ptm(`row.${key}`, { row: rowMetaData }), ptm(`row.${key}`, rowMetaData), ptmo(getRowProp(row), key, rowMetaData));
+}
+
+function getRowProp(row) {
+    return row.props && row.props.pt ? row.props.pt : undefined; //@todo
+}
+
+function getFooterRows() {
+    return $state.d_footerRows?.get(props.columnGroup, props.columnGroup.children);
+}
+
+function getFooterColumns(row) {
+    return $state.d_footerColumns?.get(row, row.children);
+}
+
+finishSetup({ hasFooter, ptmTFootOptions, columnProp, getColumnGroupPT, getColumnGroupProps, getRowPT, getRowProp, getFooterRows, getFooterColumns });
+
+provide('$rows', $state.d_footerRows);
+provide('$columns', $state.d_footerColumns);
+onBeforeUnmount(() => {
+    $state.d_footerRows.clear();
+    $state.d_footerColumns.clear();
+});
 </script>

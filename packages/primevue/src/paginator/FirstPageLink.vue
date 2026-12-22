@@ -4,35 +4,26 @@
     </button>
 </template>
 
-<script>
-import BaseComponent from '@openvue/core/basecomponent';
+<script setup>
+import { toPlatformDirective } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
 import AngleDoubleLeftIcon from '@openvue/icons/angledoubleleft';
 import Ripple from 'openvue/ripple';
+import { firstPageLinkProps } from './BaseFirstPageLink.js';
 
-export default {
-    name: 'FirstPageLink',
-    hostName: 'Paginator',
-    extends: BaseComponent,
-    props: {
-        template: {
-            type: Function,
-            default: null
+defineOptions({ name: 'FirstPageLink', components: { AngleDoubleLeftIcon } });
+
+const props = defineProps(firstPageLinkProps);
+const { cx, ptm, $attrs, finishSetup } = useComponent({ name: 'FirstPageLink', props, hostName: 'Paginator' });
+const vRipple = toPlatformDirective(Ripple);
+
+function getPTOptions(key) {
+    return ptm(key, {
+        context: {
+            disabled: $attrs.disabled
         }
-    },
-    methods: {
-        getPTOptions(key) {
-            return this.ptm(key, {
-                context: {
-                    disabled: this.$attrs.disabled
-                }
-            });
-        }
-    },
-    components: {
-        AngleDoubleLeftIcon: AngleDoubleLeftIcon
-    },
-    directives: {
-        ripple: Ripple
-    }
-};
+    });
+}
+
+finishSetup({ getPTOptions });
 </script>

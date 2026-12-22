@@ -68,11 +68,11 @@ export declare type SidebarEmits = EmitFn<SidebarEmitsOptions> & Drawer.DrawerEm
  * @group Component
  *
  */
-declare const Sidebar: DefineComponent<SidebarProps, SidebarSlots, SidebarEmits>;
+declare const Sidebar: DefineComponent<SidebarProps, SidebarSlots, SidebarEmits, Drawer.DrawerMethods>;
 
 declare module 'vue' {
     export interface GlobalComponents {
-        Sidebar: DefineComponent<SidebarProps, SidebarSlots, SidebarEmits>;
+        Sidebar: DefineComponent<SidebarProps, SidebarSlots, SidebarEmits, Drawer.DrawerMethods>;
     }
 }
 

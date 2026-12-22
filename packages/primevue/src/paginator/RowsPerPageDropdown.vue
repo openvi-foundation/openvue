@@ -17,41 +17,33 @@
     </RPPSelect>
 </template>
 
-<script>
-import BaseComponent from '@openvue/core/basecomponent';
+<script setup>
+import { useComponent } from '@openvue/core/usecomponent';
 import Select from 'openvue/select';
+import { computed } from 'vue';
+import { rowsPerPageDropdownProps, rowsPerPageDropdownEmits } from './BaseRowsPerPageDropdown.js';
 
-export default {
-    name: 'RowsPerPageDropdown',
-    hostName: 'Paginator',
-    extends: BaseComponent,
-    emits: ['rows-change'],
-    props: {
-        options: Array,
-        rows: Number,
-        disabled: Boolean,
-        templates: null
-    },
-    methods: {
-        onChange(value) {
-            this.$emit('rows-change', value);
+defineOptions({ name: 'RowsPerPageDropdown', components: { RPPSelect: Select } });
+
+const props = defineProps(rowsPerPageDropdownProps);
+const emit = defineEmits(rowsPerPageDropdownEmits);
+const { cx, ptm, finishSetup } = useComponent({ name: 'RowsPerPageDropdown', props, hostName: 'Paginator' });
+
+const rowsOptions = computed(() => {
+    let opts = [];
+
+    if (props.options) {
+        for (let i = 0; i < props.options.length; i++) {
+            opts.push({ label: String(props.options[i]), value: props.options[i] });
         }
-    },
-    computed: {
-        rowsOptions() {
-            let opts = [];
-
-            if (this.options) {
-                for (let i = 0; i < this.options.length; i++) {
-                    opts.push({ label: String(this.options[i]), value: this.options[i] });
-                }
-            }
-
-            return opts;
-        }
-    },
-    components: {
-        RPPSelect: Select
     }
-};
+
+    return opts;
+});
+
+function onChange(value) {
+    emit('rows-change', value);
+}
+
+finishSetup({ rowsOptions, onChange });
 </script>

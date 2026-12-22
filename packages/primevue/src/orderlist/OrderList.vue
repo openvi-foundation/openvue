@@ -66,247 +66,276 @@
     </div>
 </template>
 
-<script>
+<script setup>
 import { find, findSingle, scrollInView, setAttribute } from '@openuxkit/utils/dom';
 import { findIndexInList, isNotEmpty } from '@openuxkit/utils/object';
+import { toPlatformDirective } from '@openvue/core/platform';
+import { useComponent, useTemplateRefs } from '@openvue/core/usecomponent';
 import AngleDoubleDownIcon from '@openvue/icons/angledoubledown';
 import AngleDoubleUpIcon from '@openvue/icons/angledoubleup';
 import AngleDownIcon from '@openvue/icons/angledown';
 import AngleUpIcon from '@openvue/icons/angleup';
 import Button from 'openvue/button';
 import Listbox from 'openvue/listbox';
+import OrderListStyle from 'openvue/orderlist/style';
 import Ripple from 'openvue/ripple';
-import BaseOrderList from './BaseOrderList.vue';
+import { computed, onBeforeUnmount, onMounted, onUpdated, reactive, toRefs } from 'vue';
+import { orderListProps, orderListEmits } from './BaseOrderList.js';
 
-export default {
-    name: 'OrderList',
-    extends: BaseOrderList,
-    inheritAttrs: false,
-    emits: ['update:modelValue', 'reorder', 'update:selection', 'selection-change', 'focus', 'blur'],
-    itemTouched: false,
-    reorderDirection: null,
-    styleElement: null,
-    list: null,
-    data() {
-        return {
-            d_selection: this.selection
-        };
-    },
-    beforeUnmount() {
-        this.destroyStyle();
-    },
-    updated() {
-        if (this.reorderDirection) {
-            this.updateListScroll();
-            this.reorderDirection = null;
+defineOptions({ name: 'OrderList', inheritAttrs: false, components: { Listbox, Button, AngleUpIcon, AngleDownIcon, AngleDoubleUpIcon, AngleDoubleDownIcon } });
+
+const props = defineProps(orderListProps);
+const $state = reactive({});
+const emit = defineEmits(orderListEmits);
+const { cx, ptm, ptmi, isUnstyled, $id, $attrSelector, getPrimeVue, finishSetup } = useComponent({ name: 'OrderList', props, state: $state, style: OrderListStyle, provides: ['$pcOrderList'] });
+Object.assign($state, {
+    d_selection: props.selection
+});
+const { d_selection } = toRefs($state);
+const $refs = useTemplateRefs(['listbox']);
+const $fields = {
+    itemTouched: undefined,
+    reorderDirection: undefined,
+    styleElement: undefined,
+    list: undefined
+};
+const vRipple = toPlatformDirective(Ripple);
+
+const moveUpAriaLabel = computed(() => {
+    return getPrimeVue().config.locale.aria ? getPrimeVue().config.locale.aria.moveUp : undefined;
+});
+const moveTopAriaLabel = computed(() => {
+    return getPrimeVue().config.locale.aria ? getPrimeVue().config.locale.aria.moveTop : undefined;
+});
+const moveDownAriaLabel = computed(() => {
+    return getPrimeVue().config.locale.aria ? getPrimeVue().config.locale.aria.moveDown : undefined;
+});
+const moveBottomAriaLabel = computed(() => {
+    return getPrimeVue().config.locale.aria ? getPrimeVue().config.locale.aria.moveBottom : undefined;
+});
+const hasSelectedOption = computed(() => {
+    return isNotEmpty($state.d_selection);
+});
+
+function updateSelection(event) {
+    emit('update:selection', $state.d_selection);
+    emit('selection-change', {
+        originalEvent: event,
+        value: $state.d_selection
+    });
+}
+
+function onChangeSelection(params) {
+    $state.d_selection = params.value;
+    updateSelection(params.event);
+}
+
+function onListFocus(event) {
+    emit('focus', event);
+}
+
+function onListBlur(event) {
+    emit('blur', event);
+}
+
+function onReorderUpdate(event, value) {
+    emit('update:modelValue', value);
+    emit('reorder', {
+        originalEvent: event,
+        value: value,
+        direction: $fields.reorderDirection
+    });
+}
+
+function moveUp(event) {
+    if ($state.d_selection) {
+        let value = [...props.modelValue];
+
+        for (let i = 0; i < $state.d_selection.length; i++) {
+            let selectedItem = $state.d_selection[i];
+            let selectedItemIndex = findIndexInList(selectedItem, value);
+
+            if (selectedItemIndex !== 0) {
+                let movedItem = value[selectedItemIndex];
+                let temp = value[selectedItemIndex - 1];
+
+                value[selectedItemIndex - 1] = movedItem;
+                value[selectedItemIndex] = temp;
+            } else {
+                break;
+            }
         }
-    },
-    mounted() {
-        if (this.responsive) {
-            this.createStyle();
+
+        $fields.reorderDirection = 'up';
+        onReorderUpdate(event, value);
+    }
+}
+
+function moveTop(event) {
+    if ($state.d_selection) {
+        let value = [...props.modelValue];
+
+        for (let i = 0; i < $state.d_selection.length; i++) {
+            let selectedItem = $state.d_selection[i];
+            let selectedItemIndex = findIndexInList(selectedItem, value);
+
+            if (selectedItemIndex !== 0) {
+                let movedItem = value.splice(selectedItemIndex, 1)[0];
+
+                value.unshift(movedItem);
+            } else {
+                break;
+            }
         }
-    },
-    methods: {
-        updateSelection(event) {
-            this.$emit('update:selection', this.d_selection);
-            this.$emit('selection-change', {
-                originalEvent: event,
-                value: this.d_selection
-            });
-        },
-        onChangeSelection(params) {
-            this.d_selection = params.value;
-            this.updateSelection(params.event);
-        },
-        onListFocus(event) {
-            this.$emit('focus', event);
-        },
-        onListBlur(event) {
-            this.$emit('blur', event);
-        },
-        onReorderUpdate(event, value) {
-            this.$emit('update:modelValue', value);
-            this.$emit('reorder', {
-                originalEvent: event,
-                value: value,
-                direction: this.reorderDirection
-            });
-        },
-        moveUp(event) {
-            if (this.d_selection) {
-                let value = [...this.modelValue];
 
-                for (let i = 0; i < this.d_selection.length; i++) {
-                    let selectedItem = this.d_selection[i];
-                    let selectedItemIndex = findIndexInList(selectedItem, value);
+        $fields.reorderDirection = 'top';
+        onReorderUpdate(event, value);
+    }
+}
 
-                    if (selectedItemIndex !== 0) {
-                        let movedItem = value[selectedItemIndex];
-                        let temp = value[selectedItemIndex - 1];
+function moveDown(event) {
+    if ($state.d_selection) {
+        let value = [...props.modelValue];
 
-                        value[selectedItemIndex - 1] = movedItem;
-                        value[selectedItemIndex] = temp;
-                    } else {
-                        break;
-                    }
-                }
+        for (let i = $state.d_selection.length - 1; i >= 0; i--) {
+            let selectedItem = $state.d_selection[i];
+            let selectedItemIndex = findIndexInList(selectedItem, value);
 
-                this.reorderDirection = 'up';
-                this.onReorderUpdate(event, value);
+            if (selectedItemIndex !== value.length - 1) {
+                let movedItem = value[selectedItemIndex];
+                let temp = value[selectedItemIndex + 1];
+
+                value[selectedItemIndex + 1] = movedItem;
+                value[selectedItemIndex] = temp;
+            } else {
+                break;
             }
-        },
-        moveTop(event) {
-            if (this.d_selection) {
-                let value = [...this.modelValue];
+        }
 
-                for (let i = 0; i < this.d_selection.length; i++) {
-                    let selectedItem = this.d_selection[i];
-                    let selectedItemIndex = findIndexInList(selectedItem, value);
+        $fields.reorderDirection = 'down';
+        onReorderUpdate(event, value);
+    }
+}
 
-                    if (selectedItemIndex !== 0) {
-                        let movedItem = value.splice(selectedItemIndex, 1)[0];
+function moveBottom(event) {
+    if ($state.d_selection) {
+        let value = [...props.modelValue];
 
-                        value.unshift(movedItem);
-                    } else {
-                        break;
-                    }
-                }
+        for (let i = $state.d_selection.length - 1; i >= 0; i--) {
+            let selectedItem = $state.d_selection[i];
+            let selectedItemIndex = findIndexInList(selectedItem, value);
 
-                this.reorderDirection = 'top';
-                this.onReorderUpdate(event, value);
+            if (selectedItemIndex !== value.length - 1) {
+                let movedItem = value.splice(selectedItemIndex, 1)[0];
+
+                value.push(movedItem);
+            } else {
+                break;
             }
-        },
-        moveDown(event) {
-            if (this.d_selection) {
-                let value = [...this.modelValue];
+        }
 
-                for (let i = this.d_selection.length - 1; i >= 0; i--) {
-                    let selectedItem = this.d_selection[i];
-                    let selectedItemIndex = findIndexInList(selectedItem, value);
+        $fields.reorderDirection = 'bottom';
+        onReorderUpdate(event, value);
+    }
+}
 
-                    if (selectedItemIndex !== value.length - 1) {
-                        let movedItem = value[selectedItemIndex];
-                        let temp = value[selectedItemIndex + 1];
+function updateListScroll() {
+    $fields.list = findSingle($refs.listbox.$el, '[data-pc-section="list"]');
 
-                        value[selectedItemIndex + 1] = movedItem;
-                        value[selectedItemIndex] = temp;
-                    } else {
-                        break;
-                    }
-                }
+    const listItems = find($fields.list, '[data-pc-section="item"][data-p-selected="true"]');
 
-                this.reorderDirection = 'down';
-                this.onReorderUpdate(event, value);
-            }
-        },
-        moveBottom(event) {
-            if (this.d_selection) {
-                let value = [...this.modelValue];
+    if (listItems && listItems.length) {
+        switch ($fields.reorderDirection) {
+            case 'up':
+                scrollInView($fields.list, listItems[0]);
+                break;
 
-                for (let i = this.d_selection.length - 1; i >= 0; i--) {
-                    let selectedItem = this.d_selection[i];
-                    let selectedItemIndex = findIndexInList(selectedItem, value);
+            case 'top':
+                $fields.list.scrollTop = 0;
+                break;
 
-                    if (selectedItemIndex !== value.length - 1) {
-                        let movedItem = value.splice(selectedItemIndex, 1)[0];
+            case 'down':
+                scrollInView($fields.list, listItems[listItems.length - 1]);
+                break;
 
-                        value.push(movedItem);
-                    } else {
-                        break;
-                    }
-                }
+            case 'bottom':
+                $fields.list.scrollTop = $fields.list.scrollHeight;
+                break;
 
-                this.reorderDirection = 'bottom';
-                this.onReorderUpdate(event, value);
-            }
-        },
-        updateListScroll() {
-            this.list = findSingle(this.$refs.listbox.$el, '[data-pc-section="list"]');
+            default:
+                break;
+        }
+    }
+}
 
-            const listItems = find(this.list, '[data-pc-section="item"][data-p-selected="true"]');
+function createStyle() {
+    if (!$fields.styleElement && !isUnstyled.value) {
+        $fields.styleElement = document.createElement('style');
+        $fields.styleElement.type = 'text/css';
+        setAttribute($fields.styleElement, 'nonce', getPrimeVue()?.config?.csp?.nonce);
+        document.head.appendChild($fields.styleElement);
 
-            if (listItems && listItems.length) {
-                switch (this.reorderDirection) {
-                    case 'up':
-                        scrollInView(this.list, listItems[0]);
-                        break;
-
-                    case 'top':
-                        this.list.scrollTop = 0;
-                        break;
-
-                    case 'down':
-                        scrollInView(this.list, listItems[listItems.length - 1]);
-                        break;
-
-                    case 'bottom':
-                        this.list.scrollTop = this.list.scrollHeight;
-                        break;
-
-                    default:
-                        break;
-                }
-            }
-        },
-        createStyle() {
-            if (!this.styleElement && !this.isUnstyled) {
-                this.styleElement = document.createElement('style');
-                this.styleElement.type = 'text/css';
-                setAttribute(this.styleElement, 'nonce', this.$primevue?.config?.csp?.nonce);
-                document.head.appendChild(this.styleElement);
-
-                let innerHTML = `
-@media screen and (max-width: ${this.breakpoint}) {
-    .p-orderlist[${this.$attrSelector}] {
+        let innerHTML = `
+@media screen and (max-width: ${props.breakpoint}) {
+    .p-orderlist[${$attrSelector}] {
         flex-direction: column;
     }
 
-    .p-orderlist[${this.$attrSelector}] .p-orderlist-controls {
+    .p-orderlist[${$attrSelector}] .p-orderlist-controls {
         flex-direction: row;
     }
 }
 `;
 
-                this.styleElement.innerHTML = innerHTML;
-            }
-        },
-        destroyStyle() {
-            if (this.styleElement) {
-                document.head.removeChild(this.styleElement);
-                this.styleElement = null;
-            }
-        },
-        moveDisabled() {
-            return this.disabled ? true : !this.d_selection || !this.d_selection.length ? true : false;
-        }
-    },
-    computed: {
-        moveUpAriaLabel() {
-            return this.$primevue.config.locale.aria ? this.$primevue.config.locale.aria.moveUp : undefined;
-        },
-        moveTopAriaLabel() {
-            return this.$primevue.config.locale.aria ? this.$primevue.config.locale.aria.moveTop : undefined;
-        },
-        moveDownAriaLabel() {
-            return this.$primevue.config.locale.aria ? this.$primevue.config.locale.aria.moveDown : undefined;
-        },
-        moveBottomAriaLabel() {
-            return this.$primevue.config.locale.aria ? this.$primevue.config.locale.aria.moveBottom : undefined;
-        },
-        hasSelectedOption() {
-            return isNotEmpty(this.d_selection);
-        }
-    },
-    components: {
-        Listbox,
-        Button,
-        AngleUpIcon,
-        AngleDownIcon,
-        AngleDoubleUpIcon,
-        AngleDoubleDownIcon
-    },
-    directives: {
-        ripple: Ripple
+        $fields.styleElement.innerHTML = innerHTML;
     }
-};
+}
+
+function destroyStyle() {
+    if ($fields.styleElement) {
+        document.head.removeChild($fields.styleElement);
+        $fields.styleElement = null;
+    }
+}
+
+function moveDisabled() {
+    return props.disabled ? true : !$state.d_selection || !$state.d_selection.length ? true : false;
+}
+
+finishSetup({
+    moveUpAriaLabel,
+    moveTopAriaLabel,
+    moveDownAriaLabel,
+    moveBottomAriaLabel,
+    hasSelectedOption,
+    updateSelection,
+    onChangeSelection,
+    onListFocus,
+    onListBlur,
+    onReorderUpdate,
+    moveUp,
+    moveTop,
+    moveDown,
+    moveBottom,
+    updateListScroll,
+    createStyle,
+    destroyStyle,
+    moveDisabled,
+    $fields
+});
+
+onMounted(() => {
+    if (props.responsive) {
+        createStyle();
+    }
+});
+onUpdated(() => {
+    if ($fields.reorderDirection) {
+        updateListScroll();
+        $fields.reorderDirection = null;
+    }
+});
+onBeforeUnmount(() => {
+    destroyStyle();
+});
 </script>

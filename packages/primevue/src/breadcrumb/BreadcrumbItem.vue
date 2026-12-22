@@ -11,77 +11,76 @@
     </li>
 </template>
 
-<script>
-import BaseComponent from '@openvue/core/basecomponent';
-import { mergeProps } from 'vue';
+<script setup>
+import { useComponent } from '@openvue/core/usecomponent';
+import { computed, mergeProps } from 'vue';
+import { breadcrumbItemProps } from './BaseBreadcrumbItem.js';
 
-export default {
-    name: 'BreadcrumbItem',
-    hostName: 'Breadcrumb',
-    extends: BaseComponent,
-    props: {
-        item: null,
-        templates: null,
-        index: null
-    },
-    methods: {
-        onClick(event) {
-            if (this.item.command) {
-                this.item.command({
-                    originalEvent: event,
-                    item: this.item
-                });
-            }
-        },
-        visible() {
-            return typeof this.item.visible === 'function' ? this.item.visible() : this.item.visible !== false;
-        },
-        disabled() {
-            return typeof this.item.disabled === 'function' ? this.item.disabled() : this.item.disabled;
-        },
-        label() {
-            return typeof this.item.label === 'function' ? this.item.label() : this.item.label;
-        },
-        isCurrentUrl() {
-            const { to, url } = this.item;
-            const lastPath = typeof window !== 'undefined' ? window.location.pathname : '';
+defineOptions({ name: 'BreadcrumbItem' });
 
-            return to === lastPath || url === lastPath ? 'page' : undefined;
+const props = defineProps(breadcrumbItemProps);
+const { cx, ptm, finishSetup } = useComponent({ name: 'BreadcrumbItem', props, hostName: 'Breadcrumb' });
+
+const ptmOptions = computed(() => {
+    return {
+        context: {
+            item: props.item,
+            index: props.index
         }
-    },
-    computed: {
-        ptmOptions() {
-            return {
-                context: {
-                    item: this.item,
-                    index: this.index
-                }
-            };
-        },
-        getMenuItemProps() {
-            return {
-                action: mergeProps(
-                    {
-                        class: this.cx('itemLink'),
-                        'aria-current': this.isCurrentUrl(),
-                        onClick: ($event) => this.onClick($event)
-                    },
-                    this.ptm('itemLink', this.ptmOptions)
-                ),
-                icon: mergeProps(
-                    {
-                        class: [this.cx('icon'), this.item.icon]
-                    },
-                    this.ptm('icon', this.ptmOptions)
-                ),
-                label: mergeProps(
-                    {
-                        class: this.cx('label')
-                    },
-                    this.ptm('label', this.ptmOptions)
-                )
-            };
-        }
+    };
+});
+const getMenuItemProps = computed(() => {
+    return {
+        action: mergeProps(
+            {
+                class: cx('itemLink'),
+                'aria-current': isCurrentUrl(),
+                onClick: ($event) => onClick($event)
+            },
+            ptm('itemLink', ptmOptions.value)
+        ),
+        icon: mergeProps(
+            {
+                class: [cx('icon'), props.item.icon]
+            },
+            ptm('icon', ptmOptions.value)
+        ),
+        label: mergeProps(
+            {
+                class: cx('label')
+            },
+            ptm('label', ptmOptions.value)
+        )
+    };
+});
+
+function onClick(event) {
+    if (props.item.command) {
+        props.item.command({
+            originalEvent: event,
+            item: props.item
+        });
     }
-};
+}
+
+function visible() {
+    return typeof props.item.visible === 'function' ? props.item.visible() : props.item.visible !== false;
+}
+
+function disabled() {
+    return typeof props.item.disabled === 'function' ? props.item.disabled() : props.item.disabled;
+}
+
+function label() {
+    return typeof props.item.label === 'function' ? props.item.label() : props.item.label;
+}
+
+function isCurrentUrl() {
+    const { to, url } = props.item;
+    const lastPath = typeof window !== 'undefined' ? window.location.pathname : '';
+
+    return to === lastPath || url === lastPath ? 'page' : undefined;
+}
+
+finishSetup({ ptmOptions, getMenuItemProps, onClick, visible, disabled, label, isCurrentUrl });
 </script>

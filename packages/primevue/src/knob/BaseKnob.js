@@ -1,0 +1,70 @@
+import { editableHolderProps, editableHolderEmits } from '@openvue/core/useeditableholder';
+import { $dt } from '@openuxkit/styled';
+
+export const knobProps = {
+    ...editableHolderProps,
+    size: {
+        type: Number,
+        default: 100
+    },
+    readonly: {
+        type: Boolean,
+        default: false
+    },
+    step: {
+        type: Number,
+        default: 1
+    },
+    min: {
+        type: Number,
+        default: 0
+    },
+    max: {
+        type: Number,
+        default: 100
+    },
+    valueColor: {
+        type: String,
+        default: () => {
+            return $dt('knob.value.background').variable;
+        }
+    },
+    rangeColor: {
+        type: String,
+        default: () => {
+            return $dt('knob.range.background').variable;
+        }
+    },
+    textColor: {
+        type: String,
+        default: () => {
+            return $dt('knob.text.color').variable;
+        }
+    },
+    strokeWidth: {
+        type: Number,
+        default: 14
+    },
+    showValue: {
+        type: Boolean,
+        default: true
+    },
+    valueTemplate: {
+        type: [String, Function],
+        default: '{value}'
+    },
+    tabindex: {
+        type: Number,
+        default: 0
+    },
+    ariaLabelledby: {
+        type: String,
+        default: null
+    },
+    ariaLabel: {
+        type: String,
+        default: null
+    }
+};
+
+export const knobEmits = [...editableHolderEmits, 'change'];

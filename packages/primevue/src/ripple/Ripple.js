@@ -1,20 +1,20 @@
 import { addClass, createElement, getAttribute, getHeight, getOffset, getOuterHeight, getOuterWidth, getWidth, removeClass } from '@openuxkit/utils/dom';
+import { deferRipple } from './DeferredRipple';
 import BaseRipple from './BaseRipple';
 
 const Ripple = BaseRipple.extend('ripple', {
-    watch: {
-        'config.ripple'(newValue) {
-            if (newValue) {
-                this.createRipple(this.$host);
-                this.bindEvents(this.$host);
+    setEnabled(enabled) {
+        const el = this.$host;
 
-                this.$host.setAttribute('data-pd-ripple', true);
-                this.$host.style['overflow'] = 'hidden';
-                this.$host.style['position'] = 'relative';
-            } else {
-                this.remove(this.$host);
-                this.$host.removeAttribute('data-pd-ripple');
-            }
+        if (enabled) {
+            this.createRipple(el);
+            this.bindEvents(el);
+            el.setAttribute('data-pd-ripple', true);
+            this.previousStyle ??= { overflow: el.style.overflow, position: el.style.position };
+            el.style.overflow = 'hidden';
+            el.style.position = 'relative';
+        } else {
+            this.remove(el);
         }
     },
     unmounted(el) {
@@ -23,10 +23,13 @@ const Ripple = BaseRipple.extend('ripple', {
     timeout: undefined,
     methods: {
         bindEvents(el) {
-            el.addEventListener('mousedown', this.onMouseDown.bind(this));
+            this.mouseDownListener ??= this.onMouseDown.bind(this);
+            el.addEventListener('mousedown', this.mouseDownListener);
         },
         unbindEvents(el) {
-            el.removeEventListener('mousedown', this.onMouseDown.bind(this));
+            if (!this.mouseDownListener) return;
+            el.removeEventListener('mousedown', this.mouseDownListener);
+            this.mouseDownListener = undefined;
         },
         createRipple(el) {
             let ink = this.getInk(el);
@@ -38,7 +41,7 @@ const Ripple = BaseRipple.extend('ripple', {
                     'data-p-ink': true,
                     'data-p-ink-active': false,
                     class: !this.isUnstyled() && this.cx('root'),
-                    onAnimationEnd: this.onAnimationEnd.bind(this),
+                    onAnimationEnd: (this.animationEndListener ??= this.onAnimationEnd.bind(this)),
                     [this.$attrSelector]: '',
                     'p-bind': this.ptm('root')
                 });
@@ -51,14 +54,21 @@ const Ripple = BaseRipple.extend('ripple', {
         remove(el) {
             let ink = this.getInk(el);
 
-            if (ink) {
-                this.$host.style['overflow'] = '';
-                this.$host.style['position'] = '';
+            clearTimeout(this.timeout);
+            this.unbindEvents(el);
 
-                this.unbindEvents(el);
-                ink.removeEventListener('animationend', this.onAnimationEnd);
-                ink.remove();
+            if (this.previousStyle) {
+                if (el.style.overflow === 'hidden') el.style.overflow = this.previousStyle.overflow;
+                if (el.style.position === 'relative') el.style.position = this.previousStyle.position;
+                this.previousStyle = undefined;
             }
+
+            el.removeAttribute('data-pd-ripple');
+            const ownedInk = this.$el === el ? ink : this.$el;
+
+            ownedInk?.removeEventListener('animationend', this.animationEndListener);
+            ownedInk?.remove();
+            this.$el = el;
         },
         onMouseDown(event) {
             let target = event.currentTarget;
@@ -88,6 +98,7 @@ const Ripple = BaseRipple.extend('ripple', {
             !this.isUnstyled() && addClass(ink, 'p-ink-active');
             ink.setAttribute('data-p-ink-active', 'true');
 
+            clearTimeout(this.timeout);
             this.timeout = setTimeout(() => {
                 if (ink) {
                     !this.isUnstyled() && removeClass(ink, 'p-ink-active');
@@ -109,4 +120,4 @@ const Ripple = BaseRipple.extend('ripple', {
     }
 });
 
-export default Ripple;
+export default deferRipple(Ripple);

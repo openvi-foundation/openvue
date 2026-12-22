@@ -22,12 +22,15 @@
     </div>
 </template>
 
-<script>
-import BaseCard from './BaseCard.vue';
+<script setup>
+import { useComponent } from '@openvue/core/usecomponent';
+import CardStyle from 'openvue/card/style';
+import { cardProps } from './BaseCard.js';
 
-export default {
-    name: 'Card',
-    extends: BaseCard,
-    inheritAttrs: false
-};
+defineOptions({ name: 'Card', inheritAttrs: false });
+
+const props = defineProps(cardProps);
+const { cx, ptm, ptmi, finishSetup } = useComponent({ name: 'Card', props, style: CardStyle, provides: ['$pcCard'] });
+
+finishSetup();
 </script>

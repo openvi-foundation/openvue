@@ -395,6 +395,12 @@ export interface MegaMenuEmitsOptions {
 
 export declare type MegaMenuEmits = EmitFn<MegaMenuEmitsOptions>;
 
+export interface MegaMenuMethods {
+    toggle(event: Event): void;
+    show(): void;
+    hide(event?: Event, isFocus?: boolean): void;
+}
+
 /**
  * **PrimeVue - MegaMenu**
  *
@@ -407,11 +413,11 @@ export declare type MegaMenuEmits = EmitFn<MegaMenuEmitsOptions>;
  * @group Component
  *
  */
-declare const MegaMenu: DefineComponent<MegaMenuProps, MegaMenuSlots, MegaMenuEmits>;
+declare const MegaMenu: DefineComponent<MegaMenuProps, MegaMenuSlots, MegaMenuEmits, MegaMenuMethods>;
 
 declare module 'vue' {
     export interface GlobalComponents {
-        MegaMenu: DefineComponent<MegaMenuProps, MegaMenuSlots, MegaMenuEmits>;
+        MegaMenu: DefineComponent<MegaMenuProps, MegaMenuSlots, MegaMenuEmits, MegaMenuMethods>;
     }
 }
 

@@ -21,157 +21,195 @@
     <slot v-else :class="cx('root')" :active="$pcAccordionPanel.active" :a11yAttrs="a11yAttrs" :onClick="onClick"></slot>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
 import { findSingle, focus, getAttribute } from '@openuxkit/utils/dom';
+import { toPlatformDirective } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
 import ChevronDownIcon from '@openvue/icons/chevrondown';
 import ChevronUpIcon from '@openvue/icons/chevronup';
+import AccordionHeaderStyle from 'openvue/accordionheader/style';
 import Ripple from 'openvue/ripple';
-import { mergeProps } from 'vue';
-import BaseAccordionHeader from './BaseAccordionHeader.vue';
+import { computed, inject, mergeProps } from 'vue';
+import { accordionHeaderProps } from './BaseAccordionHeader.js';
 
-export default {
-    name: 'AccordionHeader',
-    extends: BaseAccordionHeader,
-    inheritAttrs: false,
-    inject: ['$pcAccordion', '$pcAccordionPanel'],
-    methods: {
-        onFocus() {
-            this.$pcAccordion.selectOnFocus && this.changeActiveValue();
-        },
-        onClick() {
-            !this.$pcAccordion.selectOnFocus && this.changeActiveValue();
-        },
-        onKeydown(event) {
-            switch (event.code) {
-                case 'ArrowDown':
-                    this.onArrowDownKey(event);
-                    break;
+defineOptions({ name: 'AccordionHeader', inheritAttrs: false, components: { ChevronUpIcon, ChevronDownIcon } });
 
-                case 'ArrowUp':
-                    this.onArrowUpKey(event);
-                    break;
+const props = defineProps(accordionHeaderProps);
+const { cx, ptm, ptmi, finishSetup } = useComponent({ name: 'AccordionHeader', props, style: AccordionHeaderStyle, provides: ['$pcAccordionHeader'] });
+const $pcAccordion = inject('$pcAccordion', undefined);
+const $pcAccordionPanel = inject('$pcAccordionPanel', undefined);
+const vRipple = toPlatformDirective(Ripple);
 
-                case 'Home':
-                    this.onHomeKey(event);
-                    break;
-
-                case 'End':
-                    this.onEndKey(event);
-                    break;
-
-                case 'Enter':
-                case 'NumpadEnter':
-                case 'Space':
-                    this.onEnterKey(event);
-                    break;
-
-                default:
-                    break;
-            }
-        },
-        onArrowDownKey(event) {
-            const nextPanel = this.findNextPanel(this.findPanel(event.currentTarget));
-
-            nextPanel ? this.changeFocusedPanel(event, nextPanel) : this.onHomeKey(event);
-            event.preventDefault();
-        },
-        onArrowUpKey(event) {
-            const prevPanel = this.findPrevPanel(this.findPanel(event.currentTarget));
-
-            prevPanel ? this.changeFocusedPanel(event, prevPanel) : this.onEndKey(event);
-            event.preventDefault();
-        },
-        onHomeKey(event) {
-            const firstPanel = this.findFirstPanel();
-
-            this.changeFocusedPanel(event, firstPanel);
-            event.preventDefault();
-        },
-        onEndKey(event) {
-            const lastPanel = this.findLastPanel();
-
-            this.changeFocusedPanel(event, lastPanel);
-            event.preventDefault();
-        },
-        onEnterKey(event) {
-            this.changeActiveValue();
-            event.preventDefault();
-        },
-        findPanel(headerElement) {
-            return headerElement?.closest('[data-pc-name="accordionpanel"]');
-        },
-        findHeader(panelElement) {
-            return findSingle(panelElement, '[data-pc-name="accordionheader"]');
-        },
-        findNextPanel(panelElement, selfCheck = false) {
-            const element = selfCheck ? panelElement : panelElement.nextElementSibling;
-
-            return element ? (getAttribute(element, 'data-p-disabled') ? this.findNextPanel(element) : this.findHeader(element)) : null;
-        },
-        findPrevPanel(panelElement, selfCheck = false) {
-            const element = selfCheck ? panelElement : panelElement.previousElementSibling;
-
-            return element ? (getAttribute(element, 'data-p-disabled') ? this.findPrevPanel(element) : this.findHeader(element)) : null;
-        },
-        findFirstPanel() {
-            return this.findNextPanel(this.$pcAccordion.$el.firstElementChild, true);
-        },
-        findLastPanel() {
-            return this.findPrevPanel(this.$pcAccordion.$el.lastElementChild, true);
-        },
-        changeActiveValue() {
-            this.$pcAccordion.updateValue(this.$pcAccordionPanel.value);
-        },
-        changeFocusedPanel(event, element) {
-            focus(this.findHeader(element));
+const id = computed(() => {
+    return `${$pcAccordion.$id}_accordionheader_${$pcAccordionPanel.value}`;
+});
+const ariaControls = computed(() => {
+    return `${$pcAccordion.$id}_accordioncontent_${$pcAccordionPanel.value}`;
+});
+const attrs = computed(() => {
+    return mergeProps(asAttrs.value, a11yAttrs.value, ptmi('root', ptParams.value));
+});
+const asAttrs = computed(() => {
+    return props.as === 'BUTTON' ? { type: 'button', disabled: $pcAccordionPanel.disabled } : undefined;
+});
+const a11yAttrs = computed(() => {
+    return {
+        id: id.value,
+        tabindex: $pcAccordion.tabindex,
+        'aria-expanded': $pcAccordionPanel.active,
+        'aria-controls': ariaControls.value,
+        'data-pc-name': 'accordionheader',
+        'data-p-disabled': $pcAccordionPanel.disabled,
+        'data-p-active': $pcAccordionPanel.active,
+        onFocus: onFocus,
+        onKeydown: onKeydown
+    };
+});
+const ptParams = computed(() => {
+    return {
+        context: {
+            active: $pcAccordionPanel.active
         }
-    },
-    computed: {
-        id() {
-            return `${this.$pcAccordion.$id}_accordionheader_${this.$pcAccordionPanel.value}`;
-        },
-        ariaControls() {
-            return `${this.$pcAccordion.$id}_accordioncontent_${this.$pcAccordionPanel.value}`;
-        },
-        attrs() {
-            return mergeProps(this.asAttrs, this.a11yAttrs, this.ptmi('root', this.ptParams));
-        },
-        asAttrs() {
-            return this.as === 'BUTTON' ? { type: 'button', disabled: this.$pcAccordionPanel.disabled } : undefined;
-        },
-        a11yAttrs() {
-            return {
-                id: this.id,
-                tabindex: this.$pcAccordion.tabindex,
-                'aria-expanded': this.$pcAccordionPanel.active,
-                'aria-controls': this.ariaControls,
-                'data-pc-name': 'accordionheader',
-                'data-p-disabled': this.$pcAccordionPanel.disabled,
-                'data-p-active': this.$pcAccordionPanel.active,
-                onFocus: this.onFocus,
-                onKeydown: this.onKeydown
-            };
-        },
-        ptParams() {
-            return {
-                context: {
-                    active: this.$pcAccordionPanel.active
-                }
-            };
-        },
-        dataP() {
-            return cn({
-                active: this.$pcAccordionPanel.active
-            });
-        }
-    },
-    components: {
-        ChevronUpIcon,
-        ChevronDownIcon
-    },
-    directives: {
-        ripple: Ripple
+    };
+});
+const dataP = computed(() => {
+    return cn({
+        active: $pcAccordionPanel.active
+    });
+});
+
+function onFocus() {
+    $pcAccordion.selectOnFocus && changeActiveValue();
+}
+
+function onClick() {
+    !$pcAccordion.selectOnFocus && changeActiveValue();
+}
+
+function onKeydown(event) {
+    switch (event.code) {
+        case 'ArrowDown':
+            onArrowDownKey(event);
+            break;
+
+        case 'ArrowUp':
+            onArrowUpKey(event);
+            break;
+
+        case 'Home':
+            onHomeKey(event);
+            break;
+
+        case 'End':
+            onEndKey(event);
+            break;
+
+        case 'Enter':
+        case 'NumpadEnter':
+        case 'Space':
+            onEnterKey(event);
+            break;
+
+        default:
+            break;
     }
-};
+}
+
+function onArrowDownKey(event) {
+    const nextPanel = findNextPanel(findPanel(event.currentTarget));
+
+    nextPanel ? changeFocusedPanel(event, nextPanel) : onHomeKey(event);
+    event.preventDefault();
+}
+
+function onArrowUpKey(event) {
+    const prevPanel = findPrevPanel(findPanel(event.currentTarget));
+
+    prevPanel ? changeFocusedPanel(event, prevPanel) : onEndKey(event);
+    event.preventDefault();
+}
+
+function onHomeKey(event) {
+    const firstPanel = findFirstPanel();
+
+    changeFocusedPanel(event, firstPanel);
+    event.preventDefault();
+}
+
+function onEndKey(event) {
+    const lastPanel = findLastPanel();
+
+    changeFocusedPanel(event, lastPanel);
+    event.preventDefault();
+}
+
+function onEnterKey(event) {
+    changeActiveValue();
+    event.preventDefault();
+}
+
+function findPanel(headerElement) {
+    return headerElement?.closest('[data-pc-name="accordionpanel"]');
+}
+
+function findHeader(panelElement) {
+    return findSingle(panelElement, '[data-pc-name="accordionheader"]');
+}
+
+function findNextPanel(panelElement, selfCheck = false) {
+    const element = selfCheck ? panelElement : panelElement.nextElementSibling;
+
+    return element ? (getAttribute(element, 'data-p-disabled') ? findNextPanel(element) : findHeader(element)) : null;
+}
+
+function findPrevPanel(panelElement, selfCheck = false) {
+    const element = selfCheck ? panelElement : panelElement.previousElementSibling;
+
+    return element ? (getAttribute(element, 'data-p-disabled') ? findPrevPanel(element) : findHeader(element)) : null;
+}
+
+function findFirstPanel() {
+    return findNextPanel($pcAccordion.$el.firstElementChild, true);
+}
+
+function findLastPanel() {
+    return findPrevPanel($pcAccordion.$el.lastElementChild, true);
+}
+
+function changeActiveValue() {
+    $pcAccordion.updateValue($pcAccordionPanel.value);
+}
+
+function changeFocusedPanel(event, element) {
+    focus(findHeader(element));
+}
+
+finishSetup({
+    $pcAccordion,
+    $pcAccordionPanel,
+    id,
+    ariaControls,
+    attrs,
+    asAttrs,
+    a11yAttrs,
+    ptParams,
+    dataP,
+    onFocus,
+    onClick,
+    onKeydown,
+    onArrowDownKey,
+    onArrowUpKey,
+    onHomeKey,
+    onEndKey,
+    onEnterKey,
+    findPanel,
+    findHeader,
+    findNextPanel,
+    findPrevPanel,
+    findFirstPanel,
+    findLastPanel,
+    changeActiveValue,
+    changeFocusedPanel
+});
 </script>

@@ -404,6 +404,11 @@ export interface SpeedDialEmitsOptions {
 
 export declare type SpeedDialEmits = EmitFn<SpeedDialEmitsOptions>;
 
+export interface SpeedDialMethods {
+    show(): void;
+    hide(): void;
+}
+
 /**
  * **PrimeVue - SpeedDial**
  *
@@ -416,11 +421,11 @@ export declare type SpeedDialEmits = EmitFn<SpeedDialEmitsOptions>;
  * @group Component
  *
  */
-declare const SpeedDial: DefineComponent<SpeedDialProps, SpeedDialSlots, SpeedDialEmits>;
+declare const SpeedDial: DefineComponent<SpeedDialProps, SpeedDialSlots, SpeedDialEmits, SpeedDialMethods>;
 
 declare module 'vue' {
     export interface GlobalComponents {
-        SpeedDial: DefineComponent<SpeedDialProps, SpeedDialSlots, SpeedDialEmits>;
+        SpeedDial: DefineComponent<SpeedDialProps, SpeedDialSlots, SpeedDialEmits, SpeedDialMethods>;
     }
 }
 

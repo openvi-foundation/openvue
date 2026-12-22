@@ -19,35 +19,38 @@
     </ol>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
 import { resolveFieldData } from '@openuxkit/utils/object';
-import BaseTimeline from './BaseTimeline.vue';
+import { useComponent } from '@openvue/core/usecomponent';
+import TimelineStyle from 'openvue/timeline/style';
+import { computed } from 'vue';
+import { timelineProps } from './BaseTimeline.js';
 
-export default {
-    name: 'Timeline',
-    extends: BaseTimeline,
-    inheritAttrs: false,
-    methods: {
-        getKey(item, index) {
-            return this.dataKey ? resolveFieldData(item, this.dataKey) : index;
-        },
-        getPTOptions(key, index) {
-            return this.ptm(key, {
-                context: {
-                    index,
-                    count: this.value.length
-                }
-            });
+defineOptions({ name: 'Timeline', inheritAttrs: false });
+
+const props = defineProps(timelineProps);
+const { cx, ptm, ptmi, finishSetup } = useComponent({ name: 'Timeline', props, style: TimelineStyle, provides: ['$pcTimeline'] });
+
+const dataP = computed(() => {
+    return cn({
+        [props.layout]: props.layout,
+        [props.align]: props.align
+    });
+});
+
+function getKey(item, index) {
+    return props.dataKey ? resolveFieldData(item, props.dataKey) : index;
+}
+
+function getPTOptions(key, index) {
+    return ptm(key, {
+        context: {
+            index,
+            count: props.value.length
         }
-    },
-    computed: {
-        dataP() {
-            return cn({
-                [this.layout]: this.layout,
-                [this.align]: this.align
-            });
-        }
-    }
-};
+    });
+}
+
+finishSetup({ dataP, getKey, getPTOptions });
 </script>

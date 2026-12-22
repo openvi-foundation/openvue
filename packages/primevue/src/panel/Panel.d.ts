@@ -286,6 +286,10 @@ export interface PanelEmitsOptions {
 
 export declare type PanelEmits = EmitFn<PanelEmitsOptions>;
 
+export interface PanelMethods {
+    toggle(event: Event): void;
+}
+
 /**
  * **PrimeVue - Panel**
  *
@@ -298,11 +302,11 @@ export declare type PanelEmits = EmitFn<PanelEmitsOptions>;
  * @group Component
  *
  */
-declare const Panel: DefineComponent<PanelProps, PanelSlots, PanelEmits>;
+declare const Panel: DefineComponent<PanelProps, PanelSlots, PanelEmits, PanelMethods>;
 
 declare module 'vue' {
     export interface GlobalComponents {
-        Panel: DefineComponent<PanelProps, PanelSlots, PanelEmits>;
+        Panel: DefineComponent<PanelProps, PanelSlots, PanelEmits, PanelMethods>;
     }
 }
 

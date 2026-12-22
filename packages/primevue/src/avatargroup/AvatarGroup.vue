@@ -4,12 +4,15 @@
     </div>
 </template>
 
-<script>
-import BaseAvatarGroup from './BaseAvatarGroup.vue';
+<script setup>
+import { useComponent } from '@openvue/core/usecomponent';
+import AvatarGroupStyle from 'openvue/avatargroup/style';
+import { avatarGroupProps } from './BaseAvatarGroup.js';
 
-export default {
-    name: 'AvatarGroup',
-    extends: BaseAvatarGroup,
-    inheritAttrs: false
-};
+defineOptions({ name: 'AvatarGroup', inheritAttrs: false });
+
+const props = defineProps(avatarGroupProps);
+const { cx, ptmi, finishSetup } = useComponent({ name: 'AvatarGroup', props, style: AvatarGroupStyle, provides: ['$pcAvatarGroup'] });
+
+finishSetup();
 </script>

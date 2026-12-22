@@ -4,12 +4,15 @@
     </span>
 </template>
 
-<script>
-import BaseButtonGroup from './BaseButtonGroup.vue';
+<script setup>
+import { useComponent } from '@openvue/core/usecomponent';
+import ButtonGroupStyle from 'openvue/buttongroup/style';
+import { buttonGroupProps } from './BaseButtonGroup.js';
 
-export default {
-    name: 'ButtonGroup',
-    extends: BaseButtonGroup,
-    inheritAttrs: false
-};
+defineOptions({ name: 'ButtonGroup', inheritAttrs: false });
+
+const props = defineProps(buttonGroupProps);
+const { cx, ptmi, finishSetup } = useComponent({ name: 'ButtonGroup', props, style: ButtonGroupStyle, provides: ['$pcButtonGroup'] });
+
+finishSetup();
 </script>

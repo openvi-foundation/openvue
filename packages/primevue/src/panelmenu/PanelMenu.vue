@@ -54,218 +54,273 @@
     </div>
 </template>
 
-<script>
+<script setup>
 import { findSingle, focus, getAttribute } from '@openuxkit/utils/dom';
 import { equals, isNotEmpty, resolve } from '@openuxkit/utils/object';
+import { useRootElement } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
 import ChevronDownIcon from '@openvue/icons/chevrondown';
 import ChevronRightIcon from '@openvue/icons/chevronright';
-import { mergeProps } from 'vue';
-import BasePanelMenu from './BasePanelMenu.vue';
+import PanelMenuStyle from 'openvue/panelmenu/style';
+import { mergeProps, reactive, toRefs } from 'vue';
+import { panelMenuProps, panelMenuEmits } from './BasePanelMenu.js';
 import PanelMenuList from './PanelMenuList.vue';
 
-export default {
-    name: 'PanelMenu',
-    extends: BasePanelMenu,
-    inheritAttrs: false,
-    emits: ['update:expandedKeys', 'panel-open', 'panel-close'],
-    data() {
-        return {
-            activeItem: null,
-            activeItems: []
-        };
-    },
-    methods: {
-        getItemProp(item, name) {
-            return item ? resolve(item[name]) : undefined;
-        },
-        getItemLabel(item) {
-            return this.getItemProp(item, 'label');
-        },
-        getPTOptions(key, item, index) {
-            return this.ptm(key, {
-                context: {
-                    index,
-                    active: this.isItemActive(item),
-                    focused: this.isItemFocused(item),
-                    disabled: this.isItemDisabled(item)
-                }
-            });
-        },
-        isItemActive(item) {
-            return this.expandedKeys ? this.expandedKeys[this.getItemProp(item, 'key')] : this.multiple ? this.activeItems.some((subItem) => equals(item, subItem)) : equals(item, this.activeItem);
-        },
-        isItemVisible(item) {
-            return this.getItemProp(item, 'visible') !== false;
-        },
-        isItemDisabled(item) {
-            return this.getItemProp(item, 'disabled');
-        },
-        isItemFocused(item) {
-            return equals(item, this.activeItem);
-        },
-        isItemGroup(item) {
-            return isNotEmpty(item.items);
-        },
-        getPanelId(index) {
-            return `${this.$id}_${index}`;
-        },
-        getPanelKey(index) {
-            return this.getPanelId(index);
-        },
-        getHeaderId(index) {
-            return `${this.getPanelId(index)}_header`;
-        },
-        getContentId(index) {
-            return `${this.getPanelId(index)}_content`;
-        },
-        onHeaderClick(event, item) {
-            if (this.isItemDisabled(item)) {
-                event.preventDefault();
+defineOptions({ name: 'PanelMenu', inheritAttrs: false, components: { PanelMenuList, ChevronRightIcon, ChevronDownIcon } });
 
-                return;
-            }
+const props = defineProps(panelMenuProps);
+const $state = reactive({});
+const emit = defineEmits(panelMenuEmits);
+const { cx, ptm, ptmi, $id, finishSetup } = useComponent({ name: 'PanelMenu', props, state: $state, style: PanelMenuStyle, provides: ['$pcPanelMenu'] });
+Object.assign($state, {
+    activeItem: null,
+    activeItems: []
+});
+const { activeItem, activeItems } = toRefs($state);
+const $el = useRootElement();
 
-            if (item.command) {
-                item.command({ originalEvent: event, item });
-            }
+function getItemProp(item, name) {
+    return item ? resolve(item[name]) : undefined;
+}
 
-            this.changeActiveItem(event, item);
-            focus(event.currentTarget);
-        },
-        onHeaderKeyDown(event, item) {
-            switch (event.code) {
-                case 'ArrowDown':
-                    this.onHeaderArrowDownKey(event);
-                    break;
+function getItemLabel(item) {
+    return getItemProp(item, 'label');
+}
 
-                case 'ArrowUp':
-                    this.onHeaderArrowUpKey(event);
-                    break;
-
-                case 'Home':
-                    this.onHeaderHomeKey(event);
-                    break;
-
-                case 'End':
-                    this.onHeaderEndKey(event);
-                    break;
-
-                case 'Enter':
-                case 'NumpadEnter':
-                case 'Space':
-                    this.onHeaderEnterKey(event, item);
-                    break;
-
-                default:
-                    break;
-            }
-        },
-        onHeaderArrowDownKey(event) {
-            const rootList = getAttribute(event.currentTarget, 'data-p-active') === true ? findSingle(event.currentTarget.nextElementSibling, '[data-pc-section="rootlist"]') : null;
-
-            rootList ? focus(rootList) : this.updateFocusedHeader({ originalEvent: event, focusOnNext: true });
-            event.preventDefault();
-        },
-        onHeaderArrowUpKey(event) {
-            const prevHeader = this.findPrevHeader(event.currentTarget.parentElement) || this.findLastHeader();
-            const rootList = getAttribute(prevHeader, 'data-p-active') === true ? findSingle(prevHeader.nextElementSibling, '[data-pc-section="rootlist"]') : null;
-
-            rootList ? focus(rootList) : this.updateFocusedHeader({ originalEvent: event, focusOnNext: false });
-            event.preventDefault();
-        },
-        onHeaderHomeKey(event) {
-            this.changeFocusedHeader(event, this.findFirstHeader());
-            event.preventDefault();
-        },
-        onHeaderEndKey(event) {
-            this.changeFocusedHeader(event, this.findLastHeader());
-            event.preventDefault();
-        },
-        onHeaderEnterKey(event, item) {
-            const headerAction = findSingle(event.currentTarget, '[data-pc-section="headerlink"]');
-
-            headerAction ? headerAction.click() : this.onHeaderClick(event, item);
-            event.preventDefault();
-        },
-        findNextHeader(panelElement, selfCheck = false) {
-            const nextPanelElement = selfCheck ? panelElement : panelElement.nextElementSibling;
-            const headerElement = findSingle(nextPanelElement, '[data-pc-section="header"]');
-
-            return headerElement ? (getAttribute(headerElement, 'data-p-disabled') ? this.findNextHeader(headerElement.parentElement) : headerElement) : null;
-        },
-        findPrevHeader(panelElement, selfCheck = false) {
-            const prevPanelElement = selfCheck ? panelElement : panelElement.previousElementSibling;
-            const headerElement = findSingle(prevPanelElement, '[data-pc-section="header"]');
-
-            return headerElement ? (getAttribute(headerElement, 'data-p-disabled') ? this.findPrevHeader(headerElement.parentElement) : headerElement) : null;
-        },
-        findFirstHeader() {
-            return this.findNextHeader(this.$el.firstElementChild, true);
-        },
-        findLastHeader() {
-            return this.findPrevHeader(this.$el.lastElementChild, true);
-        },
-        updateFocusedHeader(event) {
-            const { originalEvent, focusOnNext, selfCheck } = event;
-            const panelElement = originalEvent.currentTarget.closest('[data-pc-section="panel"]');
-            const header = selfCheck ? findSingle(panelElement, '[data-pc-section="header"]') : focusOnNext ? this.findNextHeader(panelElement) : this.findPrevHeader(panelElement);
-
-            header ? this.changeFocusedHeader(originalEvent, header) : focusOnNext ? this.onHeaderHomeKey(originalEvent) : this.onHeaderEndKey(originalEvent);
-        },
-        changeActiveItem(event, item, selfActive = false) {
-            if (!this.isItemDisabled(item)) {
-                const active = this.isItemActive(item);
-                const eventName = !active ? 'panel-open' : 'panel-close';
-
-                this.activeItem = selfActive ? item : this.activeItem && equals(item, this.activeItem) ? null : item;
-
-                if (this.multiple) {
-                    // activeItem and activeItems should be separated because it should be only one focused root item
-                    if (this.activeItems.some((subItem) => equals(item, subItem))) {
-                        this.activeItems = this.activeItems.filter((subItem) => !equals(item, subItem));
-                    } else {
-                        this.activeItems.push(item);
-                    }
-                }
-
-                this.changeExpandedKeys({ item, expanded: !active });
-                this.$emit(eventName, { originalEvent: event, item });
-            }
-        },
-        changeExpandedKeys({ item, expanded = false }) {
-            if (this.expandedKeys) {
-                let _keys = { ...this.expandedKeys };
-
-                if (expanded) _keys[item.key] = true;
-                else delete _keys[item.key];
-
-                this.$emit('update:expandedKeys', _keys);
-            }
-        },
-        changeFocusedHeader(event, element) {
-            element && focus(element);
-        },
-        getMenuItemProps(item, index) {
-            return {
-                icon: mergeProps(
-                    {
-                        class: [this.cx('headerIcon'), this.getItemProp(item, 'icon')]
-                    },
-                    this.getPTOptions('headerIcon', item, index)
-                ),
-                label: mergeProps(
-                    {
-                        class: this.cx('headerLabel')
-                    },
-                    this.getPTOptions('headerLabel', item, index)
-                )
-            };
+function getPTOptions(key, item, index) {
+    return ptm(key, {
+        context: {
+            index,
+            active: isItemActive(item),
+            focused: isItemFocused(item),
+            disabled: isItemDisabled(item)
         }
-    },
-    components: {
-        PanelMenuList: PanelMenuList,
-        ChevronRightIcon: ChevronRightIcon,
-        ChevronDownIcon: ChevronDownIcon
+    });
+}
+
+function isItemActive(item) {
+    return props.expandedKeys ? props.expandedKeys[getItemProp(item, 'key')] : props.multiple ? $state.activeItems.some((subItem) => equals(item, subItem)) : equals(item, $state.activeItem);
+}
+
+function isItemVisible(item) {
+    return getItemProp(item, 'visible') !== false;
+}
+
+function isItemDisabled(item) {
+    return getItemProp(item, 'disabled');
+}
+
+function isItemFocused(item) {
+    return equals(item, $state.activeItem);
+}
+
+function isItemGroup(item) {
+    return isNotEmpty(item.items);
+}
+
+function getPanelId(index) {
+    return `${$id.value}_${index}`;
+}
+
+function getPanelKey(index) {
+    return getPanelId(index);
+}
+
+function getHeaderId(index) {
+    return `${getPanelId(index)}_header`;
+}
+
+function getContentId(index) {
+    return `${getPanelId(index)}_content`;
+}
+
+function onHeaderClick(event, item) {
+    if (isItemDisabled(item)) {
+        event.preventDefault();
+
+        return;
     }
-};
+
+    if (item.command) {
+        item.command({ originalEvent: event, item });
+    }
+
+    changeActiveItem(event, item);
+    focus(event.currentTarget);
+}
+
+function onHeaderKeyDown(event, item) {
+    switch (event.code) {
+        case 'ArrowDown':
+            onHeaderArrowDownKey(event);
+            break;
+
+        case 'ArrowUp':
+            onHeaderArrowUpKey(event);
+            break;
+
+        case 'Home':
+            onHeaderHomeKey(event);
+            break;
+
+        case 'End':
+            onHeaderEndKey(event);
+            break;
+
+        case 'Enter':
+        case 'NumpadEnter':
+        case 'Space':
+            onHeaderEnterKey(event, item);
+            break;
+
+        default:
+            break;
+    }
+}
+
+function onHeaderArrowDownKey(event) {
+    const rootList = getAttribute(event.currentTarget, 'data-p-active') === true ? findSingle(event.currentTarget.nextElementSibling, '[data-pc-section="rootlist"]') : null;
+
+    rootList ? focus(rootList) : updateFocusedHeader({ originalEvent: event, focusOnNext: true });
+    event.preventDefault();
+}
+
+function onHeaderArrowUpKey(event) {
+    const prevHeader = findPrevHeader(event.currentTarget.parentElement) || findLastHeader();
+    const rootList = getAttribute(prevHeader, 'data-p-active') === true ? findSingle(prevHeader.nextElementSibling, '[data-pc-section="rootlist"]') : null;
+
+    rootList ? focus(rootList) : updateFocusedHeader({ originalEvent: event, focusOnNext: false });
+    event.preventDefault();
+}
+
+function onHeaderHomeKey(event) {
+    changeFocusedHeader(event, findFirstHeader());
+    event.preventDefault();
+}
+
+function onHeaderEndKey(event) {
+    changeFocusedHeader(event, findLastHeader());
+    event.preventDefault();
+}
+
+function onHeaderEnterKey(event, item) {
+    const headerAction = findSingle(event.currentTarget, '[data-pc-section="headerlink"]');
+
+    headerAction ? headerAction.click() : onHeaderClick(event, item);
+    event.preventDefault();
+}
+
+function findNextHeader(panelElement, selfCheck = false) {
+    const nextPanelElement = selfCheck ? panelElement : panelElement.nextElementSibling;
+    const headerElement = findSingle(nextPanelElement, '[data-pc-section="header"]');
+
+    return headerElement ? (getAttribute(headerElement, 'data-p-disabled') ? findNextHeader(headerElement.parentElement) : headerElement) : null;
+}
+
+function findPrevHeader(panelElement, selfCheck = false) {
+    const prevPanelElement = selfCheck ? panelElement : panelElement.previousElementSibling;
+    const headerElement = findSingle(prevPanelElement, '[data-pc-section="header"]');
+
+    return headerElement ? (getAttribute(headerElement, 'data-p-disabled') ? findPrevHeader(headerElement.parentElement) : headerElement) : null;
+}
+
+function findFirstHeader() {
+    return findNextHeader($el.value.firstElementChild, true);
+}
+
+function findLastHeader() {
+    return findPrevHeader($el.value.lastElementChild, true);
+}
+
+function updateFocusedHeader(event) {
+    const { originalEvent, focusOnNext, selfCheck } = event;
+    const panelElement = originalEvent.currentTarget.closest('[data-pc-section="panel"]');
+    const header = selfCheck ? findSingle(panelElement, '[data-pc-section="header"]') : focusOnNext ? findNextHeader(panelElement) : findPrevHeader(panelElement);
+
+    header ? changeFocusedHeader(originalEvent, header) : focusOnNext ? onHeaderHomeKey(originalEvent) : onHeaderEndKey(originalEvent);
+}
+
+function changeActiveItem(event, item, selfActive = false) {
+    if (!isItemDisabled(item)) {
+        const active = isItemActive(item);
+        const eventName = !active ? 'panel-open' : 'panel-close';
+
+        $state.activeItem = selfActive ? item : $state.activeItem && equals(item, $state.activeItem) ? null : item;
+
+        if (props.multiple) {
+            // activeItem and activeItems should be separated because it should be only one focused root item
+            if ($state.activeItems.some((subItem) => equals(item, subItem))) {
+                $state.activeItems = $state.activeItems.filter((subItem) => !equals(item, subItem));
+            } else {
+                $state.activeItems.push(item);
+            }
+        }
+
+        changeExpandedKeys({ item, expanded: !active });
+        emit(eventName, { originalEvent: event, item });
+    }
+}
+
+function changeExpandedKeys({ item, expanded = false }) {
+    if (props.expandedKeys) {
+        let _keys = { ...props.expandedKeys };
+
+        if (expanded) _keys[item.key] = true;
+        else delete _keys[item.key];
+
+        emit('update:expandedKeys', _keys);
+    }
+}
+
+function changeFocusedHeader(event, element) {
+    element && focus(element);
+}
+
+function getMenuItemProps(item, index) {
+    return {
+        icon: mergeProps(
+            {
+                class: [cx('headerIcon'), getItemProp(item, 'icon')]
+            },
+            getPTOptions('headerIcon', item, index)
+        ),
+        label: mergeProps(
+            {
+                class: cx('headerLabel')
+            },
+            getPTOptions('headerLabel', item, index)
+        )
+    };
+}
+
+finishSetup({
+    getItemProp,
+    getItemLabel,
+    getPTOptions,
+    isItemActive,
+    isItemVisible,
+    isItemDisabled,
+    isItemFocused,
+    isItemGroup,
+    getPanelId,
+    getPanelKey,
+    getHeaderId,
+    getContentId,
+    onHeaderClick,
+    onHeaderKeyDown,
+    onHeaderArrowDownKey,
+    onHeaderArrowUpKey,
+    onHeaderHomeKey,
+    onHeaderEndKey,
+    onHeaderEnterKey,
+    findNextHeader,
+    findPrevHeader,
+    findFirstHeader,
+    findLastHeader,
+    updateFocusedHeader,
+    changeActiveItem,
+    changeExpandedKeys,
+    changeFocusedHeader,
+    getMenuItemProps
+});
 </script>

@@ -11,46 +11,48 @@
     </template>
 </template>
 
-<script>
+<script setup>
 import { equals } from '@openuxkit/utils/object';
-import { mergeProps } from 'vue';
-import BaseTabPanel from './BaseTabPanel.vue';
+import { useComponent } from '@openvue/core/usecomponent';
+import TabPanelStyle from 'openvue/tabpanel/style';
+import { computed, inject, mergeProps } from 'vue';
+import { tabPanelProps } from './BaseTabPanel.js';
 
-export default {
-    name: 'TabPanel',
-    extends: BaseTabPanel,
-    inheritAttrs: false,
-    inject: ['$pcTabs'],
-    computed: {
-        active() {
-            return equals(this.$pcTabs?.d_value, this.value);
-        },
-        id() {
-            return `${this.$pcTabs?.$id}_tabpanel_${this.value}`;
-        },
-        ariaLabelledby() {
-            return `${this.$pcTabs?.$id}_tab_${this.value}`;
-        },
-        attrs() {
-            return mergeProps(this.a11yAttrs, this.ptmi('root', this.ptParams));
-        },
-        a11yAttrs() {
-            return {
-                id: this.id,
-                tabindex: this.$pcTabs?.tabindex,
-                role: 'tabpanel',
-                'aria-labelledby': this.ariaLabelledby,
-                'data-pc-name': 'tabpanel',
-                'data-p-active': this.active
-            };
-        },
-        ptParams() {
-            return {
-                context: {
-                    active: this.active
-                }
-            };
+defineOptions({ name: 'TabPanel', inheritAttrs: false });
+
+const props = defineProps(tabPanelProps);
+const { cx, ptmi, finishSetup } = useComponent({ name: 'TabPanel', props, style: TabPanelStyle, provides: ['$pcTabPanel'] });
+const $pcTabs = inject('$pcTabs', undefined);
+
+const active = computed(() => {
+    return equals($pcTabs?.d_value, props.value);
+});
+const id = computed(() => {
+    return `${$pcTabs?.$id}_tabpanel_${props.value}`;
+});
+const ariaLabelledby = computed(() => {
+    return `${$pcTabs?.$id}_tab_${props.value}`;
+});
+const attrs = computed(() => {
+    return mergeProps(a11yAttrs.value, ptmi('root', ptParams.value));
+});
+const a11yAttrs = computed(() => {
+    return {
+        id: id.value,
+        tabindex: $pcTabs?.tabindex,
+        role: 'tabpanel',
+        'aria-labelledby': ariaLabelledby.value,
+        'data-pc-name': 'tabpanel',
+        'data-p-active': active.value
+    };
+});
+const ptParams = computed(() => {
+    return {
+        context: {
+            active: active.value
         }
-    }
-};
+    };
+});
+
+finishSetup({ $pcTabs, active, id, ariaLabelledby, attrs, a11yAttrs, ptParams });
 </script>

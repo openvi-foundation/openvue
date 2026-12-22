@@ -1,0 +1,5 @@
+{
+    "main": "./UseInput.js",
+    "module": "./UseInput.js",
+    "types": "./UseInput.d.ts"
+}

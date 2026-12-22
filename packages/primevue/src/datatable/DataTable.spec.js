@@ -1,3 +1,4 @@
+import { equals as compareValues } from '@openuxkit/utils/object';
 import { FilterMatchMode } from '@openvue/core/api';
 import { mount } from '@vue/test-utils';
 import Button from 'openvue/button';
@@ -8,6 +9,12 @@ import Column from '../column/Column.vue';
 import ColumnGroup from '../columngroup/ColumnGroup.vue';
 import Row from '../row/Row.vue';
 import DataTable from './DataTable.vue';
+
+vi.mock('@openuxkit/utils/object', async () => {
+    const utils = await vi.importActual('@openuxkit/utils/object');
+
+    return { ...utils, equals: vi.fn(utils.equals) };
+});
 
 window.URL.createObjectURL = function () {};
 
@@ -974,7 +981,7 @@ describe('DataTable.vue', () => {
 
         await wrapper.vm.onColumnResizeStart({ target: resizer.element });
 
-        expect(wrapper.componentVM.columnResizing).toBe(true);
+        expect(wrapper.vm.$fields.columnResizing).toBe(true);
         expect(wrapper.find('.p-datatable-column-resize-indicator').attributes().style).toContain('display: none;');
     });
 
@@ -1059,7 +1066,7 @@ describe('DataTable.vue', () => {
 
         await wrapper.vm.onColumnResizeStart({ target: resizer.element });
 
-        expect(wrapper.componentVM.columnResizing).toBe(true);
+        expect(wrapper.vm.$fields.columnResizing).toBe(true);
         expect(wrapper.find('.p-datatable-column-resize-indicator').attributes().style).toContain('display: none;');
     });
 
@@ -1133,7 +1140,7 @@ describe('DataTable.vue', () => {
     };
 
     const appliedWidths = (table) => {
-        const css = table.styleElement ? table.styleElement.textContent : '';
+        const css = table.$fields.styleElement ? table.$fields.styleElement.textContent : '';
 
         return [...css.matchAll(/th:nth-child\((\d+)\)[\s\S]*?width:\s*([\d.]+)px/g)].map((match) => Number(match[2]));
     };
@@ -1157,7 +1164,7 @@ describe('DataTable.vue', () => {
     it('should preserve resized widths when a column is hidden and when it comes back', async () => {
         wrapper = mountToggleTable();
 
-        const table = wrapper.vm.$refs.table;
+        const table = wrapper.findComponent(DataTable).vm;
 
         seedResizedWidths(table, [80, 160, 240]);
 
@@ -1175,7 +1182,7 @@ describe('DataTable.vue', () => {
     it('should preserve resized widths when a filter row is displayed', async () => {
         wrapper = mountToggleTable(`filterDisplay="row" :filters="{ id: { value: null, matchMode: 'contains' } }"`);
 
-        const table = wrapper.vm.$refs.table;
+        const table = wrapper.findComponent(DataTable).vm;
 
         seedResizedWidths(table, [80, 160, 240]);
 
@@ -1200,11 +1207,11 @@ describe('DataTable.vue', () => {
 
         wrapper = mount(TestComponent, { global: { plugins: [PrimeVue] } });
 
-        const table = wrapper.vm.$refs.table;
+        const table = wrapper.findComponent(DataTable).vm;
 
         seedResizedWidths(table, [80, 160, 240]);
 
-        expect(table.columnWidthsByKey).toBeFalsy();
+        expect(table.$fields.columnWidthsByKey).toBeFalsy();
 
         await wrapper.setData({ hideCode: true });
         await nextTick();
@@ -1228,7 +1235,7 @@ describe('DataTable.vue', () => {
 
         wrapper = mount(TestComponent, { global: { plugins: [PrimeVue] } });
 
-        const table = wrapper.vm.$refs.table;
+        const table = wrapper.findComponent(DataTable).vm;
 
         seedResizedWidths(table, [80, 160, 240]);
 
@@ -1237,18 +1244,18 @@ describe('DataTable.vue', () => {
 
         // Reasoning: the selection column has no identity of its own and sizes itself, but name still keeps the width it was given.
         expect(appliedWidths(table)).toEqual([240]);
-        expect(table.styleElement.textContent).not.toContain('th:nth-child(1)');
+        expect(table.$fields.styleElement.textContent).not.toContain('th:nth-child(1)');
     });
 
     it('should not cache column widths measured while the table is hidden', async () => {
         wrapper = mountToggleTable();
 
-        const table = wrapper.vm.$refs.table;
+        const table = wrapper.findComponent(DataTable).vm;
 
         // Reasoning: a table inside a display:none container reports every column as zero wide.
         table.cacheColumnWidthsByKey([0, 0, 0]);
 
-        expect(table.columnWidthsByKey).toBeFalsy();
+        expect(table.$fields.columnWidthsByKey).toBeFalsy();
     });
 
     it('should survive every column being toggled off', async () => {
@@ -1266,7 +1273,7 @@ describe('DataTable.vue', () => {
 
         wrapper = mount(TestComponent, { global: { plugins: [PrimeVue] } });
 
-        const table = wrapper.vm.$refs.table;
+        const table = wrapper.findComponent(DataTable).vm;
 
         seedResizedWidths(table, [80, 160, 240]);
 
@@ -1296,7 +1303,7 @@ describe('DataTable.vue', () => {
         await nextTick();
 
         // Reasoning: the state was written for three columns, so pairing it against two would cache the code column width under name.
-        expect(wrapper.vm.$refs.table.columnWidthsByKey).toBeFalsy();
+        expect(wrapper.findComponent(DataTable).vm.$fields.columnWidthsByKey).toBeFalsy();
 
         window.localStorage.removeItem('dt-width-state');
     });
@@ -1304,12 +1311,12 @@ describe('DataTable.vue', () => {
     it('should keep a good width cache when a later measurement is unusable', async () => {
         wrapper = mountToggleTable();
 
-        const table = wrapper.vm.$refs.table;
+        const table = wrapper.findComponent(DataTable).vm;
 
         seedResizedWidths(table, [80, 160, 240]);
         table.cacheColumnWidthsByKey([0, 0, 0]);
 
-        expect([...table.columnWidthsByKey]).toEqual([
+        expect([...table.$fields.columnWidthsByKey]).toEqual([
             ['id', 80],
             ['code', 160],
             ['name', 240]
@@ -1331,7 +1338,7 @@ describe('DataTable.vue', () => {
 
         wrapper = mount(TestComponent, { global: { plugins: [PrimeVue] } });
 
-        const table = wrapper.vm.$refs.table;
+        const table = wrapper.findComponent(DataTable).vm;
 
         seedResizedWidths(table, [80, 240]);
 
@@ -1339,7 +1346,7 @@ describe('DataTable.vue', () => {
         await nextTick();
 
         // Reasoning: id and name keep their resized widths and code sizes itself, rather than code inheriting the width of name.
-        const css = table.styleElement.textContent;
+        const css = table.$fields.styleElement.textContent;
 
         expect(appliedWidths(table)).toEqual([80, 240]);
         expect(css).toContain('th:nth-child(1)');
@@ -1350,7 +1357,7 @@ describe('DataTable.vue', () => {
     it('should reuse a single style element while columns are toggled', async () => {
         wrapper = mountToggleTable();
 
-        const table = wrapper.vm.$refs.table;
+        const table = wrapper.findComponent(DataTable).vm;
 
         seedResizedWidths(table, [80, 160, 240]);
 
@@ -1367,7 +1374,7 @@ describe('DataTable.vue', () => {
     it('should follow the remaining columns with the table width in expand mode', async () => {
         wrapper = mountToggleTable('columnResizeMode="expand"');
 
-        const table = wrapper.vm.$refs.table;
+        const table = wrapper.findComponent(DataTable).vm;
 
         seedResizedWidths(table, [80, 160, 240]);
 
@@ -1396,8 +1403,8 @@ describe('DataTable.vue', () => {
 
     it('should persist resized widths against the column they belong to', async () => {
         wrapper = mountStatefulTable(true);
-        wrapper.vm.$refs.table.cacheColumnWidthsByKey([80, 160, 240]);
-        wrapper.vm.$refs.table.saveState();
+        wrapper.findComponent(DataTable).vm.cacheColumnWidthsByKey([80, 160, 240]);
+        wrapper.findComponent(DataTable).vm.saveState();
 
         const stored = JSON.parse(window.localStorage.getItem('dt-keyed-state'));
 
@@ -1414,7 +1421,7 @@ describe('DataTable.vue', () => {
         await nextTick();
 
         // Reasoning: name keeps its own 240 rather than inheriting the 160 that belonged to the hidden code column.
-        expect(appliedWidths(wrapper.vm.$refs.table)).toEqual([80, 240]);
+        expect(appliedWidths(wrapper.findComponent(DataTable).vm)).toEqual([80, 240]);
 
         window.localStorage.removeItem('dt-keyed-state');
     });
@@ -1424,7 +1431,7 @@ describe('DataTable.vue', () => {
 
         wrapper = mountStatefulTable(false);
         await nextTick();
-        wrapper.vm.$refs.table.saveState();
+        wrapper.findComponent(DataTable).vm.saveState();
 
         const stored = JSON.parse(window.localStorage.getItem('dt-keyed-state'));
 
@@ -1440,7 +1447,7 @@ describe('DataTable.vue', () => {
         wrapper = mountStatefulTable(true);
         await nextTick();
 
-        expect(appliedWidths(wrapper.vm.$refs.table)).toEqual([80, 160, 240]);
+        expect(appliedWidths(wrapper.findComponent(DataTable).vm)).toEqual([80, 160, 240]);
 
         window.localStorage.removeItem('dt-keyed-state');
     });
@@ -1459,8 +1466,8 @@ describe('DataTable.vue', () => {
         });
 
         wrapper = mount(TestComponent, { global: { plugins: [PrimeVue] } });
-        wrapper.vm.$refs.table.cacheColumnWidthsByKey([80, 160, 240]);
-        wrapper.vm.$refs.table.saveState();
+        wrapper.findComponent(DataTable).vm.cacheColumnWidthsByKey([80, 160, 240]);
+        wrapper.findComponent(DataTable).vm.saveState();
 
         const stored = JSON.parse(window.localStorage.getItem('dt-keyed-state'));
 
@@ -1993,8 +2000,8 @@ describe('DataTable multiple selection', () => {
         { id: 5, name: 'Bracelet', category: 'Accessories' }
     ];
 
-    const mountTable = (props = {}, component = DataTable) =>
-        mount(component, {
+    const mountTable = (props = {}) =>
+        mount(DataTable, {
             global: { plugins: [PrimeVue], components: { Column } },
             props: { selection: null, ...props },
             slots: {
@@ -2432,10 +2439,6 @@ describe('DataTable multiple selection', () => {
     describe('comparisons', () => {
         // Guards #729: the header checkbox compared every row against every selected row, and without dataKey each
         // rendered row searched the whole selection with deep equality.
-        const spyOnEquals = (wrapper) => [wrapper.vm, ...wrapper.findAllComponents({ name: 'BodyRow' }).map((row) => row.vm)].map((vm) => vi.spyOn(vm, 'equals'));
-
-        const callCount = (spies) => spies.reduce((count, spy) => count + spy.mock.calls.length, 0);
-
         it.each([
             ['with dataKey', { dataKey: 'id' }, (value) => value.map((row) => ({ id: row.id }))],
             ['without dataKey', {}, (value) => [...value]],
@@ -2443,7 +2446,8 @@ describe('DataTable multiple selection', () => {
         ])('should not compare rows against the selection when every row is selected %s', async (_, props, select) => {
             const value = Array.from({ length: 50 }, (_, i) => ({ id: i, name: `Product ${i}` }));
             const wrapper = mountTable({ value, paginator: true, rows: 10, selection: [], ...props });
-            const spies = spyOnEquals(wrapper);
+
+            compareValues.mockClear();
 
             await wrapper.setProps({ selection: select(value).reverse() });
 
@@ -2453,7 +2457,7 @@ describe('DataTable multiple selection', () => {
             await wrapper.setProps({ first: 40 });
 
             expect(checkedRowNames(wrapper)).toEqual(rowNames(wrapper));
-            expect(callCount(spies)).toBe(0);
+            expect(compareValues).not.toHaveBeenCalled();
         });
 
         it.each([
@@ -2462,44 +2466,50 @@ describe('DataTable multiple selection', () => {
         ])('should not compare unselected rows against the selection %s', async (_, props) => {
             const value = Array.from({ length: 50 }, (_, i) => ({ id: i, name: `Product ${i}` }));
             const wrapper = mountTable({ value, paginator: true, rows: 10, selection: [], ...props });
-            const spies = spyOnEquals(wrapper);
+
+            compareValues.mockClear();
 
             await wrapper.setProps({ selection: value.filter((row) => row.id % 2 === 0) });
 
             expect(checkedRowNames(wrapper)).toEqual(['Product 0', 'Product 2', 'Product 4', 'Product 6', 'Product 8']);
             expect(headerChecked(wrapper)).toBe(false);
-            expect(callCount(spies)).toBe(0);
+            expect(compareValues).not.toHaveBeenCalled();
         });
 
         it('should search the selection for equal copies only for rows that are not selected by reference', async () => {
             const value = Array.from({ length: 50 }, (_, i) => ({ id: i, name: `Product ${i}` }));
             const wrapper = mountTable({ value, paginator: true, rows: 10, selection: [] });
-            const spies = spyOnEquals(wrapper);
+
+            compareValues.mockClear();
             const selection = value.filter((row) => row.id !== 45);
 
             await wrapper.setProps({ selection });
 
             // The header stops at the first row that is not selected (row 45) and searches the selection once for a copy.
             expect(headerChecked(wrapper)).toBe(false);
-            expect(spies[0]).toHaveBeenCalledTimes(selection.length);
-            // The rendered rows are all selected by reference.
-            expect(callCount(spies.slice(1))).toBe(0);
+            expect(compareValues).toHaveBeenCalledTimes(selection.length);
+            expect(compareValues.mock.calls.every(([row]) => row.id === 45)).toBe(true);
         });
 
-        it('should use the overridden equals of a component that extends DataTable', () => {
-            // A component that extends DataTable with its own equality rule, here names compared case-insensitively.
-            const CaseInsensitiveDataTable = {
-                extends: DataTable,
-                render: DataTable.render,
-                methods: {
-                    equals(data1, data2) {
-                        return data1.name.toLowerCase() === data2.name.toLowerCase();
-                    }
-                }
-            };
+        it('uses selectionEquals ahead of dataKey for selection and deselection', async () => {
             const value = products();
-            const wrapper = mountTable({ value, selection: value.map((row) => ({ name: row.name.toUpperCase() })) }, CaseInsensitiveDataTable);
+            const selection = [{ id: value[0].id, name: value[1].name }];
+            const selectionEquals = (selected, candidate) => selected.name === candidate.name;
+            const wrapper = mountTable({ value, selection, dataKey: 'id', selectionEquals });
 
+            expect(checkedRowNames(wrapper)).toEqual([value[1].name]);
+            await wrapper.findAll('tbody input[type="checkbox"]')[1].trigger('change');
+            expect(lastSelection(wrapper)).toEqual([]);
+            await wrapper.setProps({ selectionEquals: undefined });
+            expect(checkedRowNames(wrapper)).toEqual([value[0].name]);
+        });
+
+        it('uses selectionEquals for the header and row checkboxes', () => {
+            const value = products();
+            const selectionEquals = (selected, candidate) => selected.name.toLowerCase() === candidate.name.toLowerCase();
+            const wrapper = mountTable({ value, selectionEquals, selection: value.map((row) => ({ name: row.name.toUpperCase() })) });
+
+            expect(checkedRowNames(wrapper)).toEqual(rowNames(wrapper));
             expect(wrapper.vm.allRowsSelected).toBe(true);
             expect(wrapper.vm.isSelected(value[2])).toBe(true);
         });

@@ -24,98 +24,100 @@
     </template>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
 import { find, findSingle } from '@openuxkit/utils/dom';
 import { findIndexInList } from '@openuxkit/utils/object';
+import { useRootElement } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
+import StepPanelStyle from 'openvue/steppanel/style';
+import { computed, inject, onMounted, onUpdated, reactive, toRefs } from 'vue';
 import StepperSeparator from '../stepper/StepperSeparator.vue';
-import BaseStepPanel from './BaseStepPanel.vue';
+import { stepPanelProps } from './BaseStepPanel.js';
 
-export default {
-    name: 'StepPanel',
-    extends: BaseStepPanel,
-    inheritAttrs: false,
-    inject: {
-        $pcStepper: { default: null },
-        $pcStepItem: { default: null },
-        $pcStepList: { default: null }
-    },
-    data() {
-        return {
-            isSeparatorVisible: false
-        };
-    },
-    mounted() {
-        this.updateSeparator();
-    },
-    updated() {
-        this.updateSeparator();
-    },
-    methods: {
-        updateSeparator() {
-            if (this.$el) {
-                let stepElements = find(this.$pcStepper.$el, '[data-pc-name="step"]');
-                let stepPanelEl = findSingle(this.isVertical ? this.$pcStepItem?.$el : this.$pcStepList?.$el, '[data-pc-name="step"]');
-                let stepPanelIndex = findIndexInList(stepPanelEl, stepElements);
+defineOptions({ name: 'StepPanel', inheritAttrs: false, components: { StepperSeparator } });
 
-                this.isSeparatorVisible = this.isVertical && stepPanelIndex !== stepElements.length - 1;
-            }
-        },
-        getPTOptions(key) {
-            const _ptm = key === 'root' ? this.ptmi : this.ptm;
+const props = defineProps(stepPanelProps);
+const $state = reactive({});
+const { cx, ptm, ptmi, finishSetup } = useComponent({ name: 'StepPanel', props, state: $state, style: StepPanelStyle, provides: ['$pcStepPanel'] });
+Object.assign($state, {
+    isSeparatorVisible: false
+});
+const { isSeparatorVisible } = toRefs($state);
+const $el = useRootElement();
+const $pcStepper = inject('$pcStepper', null);
+const $pcStepItem = inject('$pcStepItem', null);
+const $pcStepList = inject('$pcStepList', null);
 
-            return _ptm(key, {
-                context: {
-                    active: this.active
-                }
-            });
-        },
-        updateValue(val) {
-            this.$pcStepper.updateValue(val);
+const active = computed(() => {
+    let activeValue = !!$pcStepItem ? $pcStepItem?.value : props.value;
+
+    return activeValue === $pcStepper?.d_value;
+});
+const isVertical = computed(() => {
+    return !!$pcStepItem;
+});
+const activeValue = computed(() => {
+    return isVertical.value ? $pcStepItem?.value : props.value;
+});
+const id = computed(() => {
+    return `${$pcStepper?.$id}_steppanel_${activeValue.value}`;
+});
+const ariaControls = computed(() => {
+    return `${$pcStepper?.$id}_step_${activeValue.value}`;
+});
+const a11yAttrs = computed(() => {
+    return {
+        id: id.value,
+        role: 'tabpanel',
+        'aria-controls': ariaControls.value,
+        'data-pc-name': 'steppanel',
+        'data-p-active': active.value
+    };
+});
+const ptParams = computed(() => {
+    return {
+        context: {
+            active: active.value
         }
-    },
-    computed: {
-        active() {
-            let activeValue = !!this.$pcStepItem ? this.$pcStepItem?.value : this.value;
+    };
+});
+const dataP = computed(() => {
+    return cn({
+        vertical: $pcStepItem != null
+    });
+});
 
-            return activeValue === this.$pcStepper?.d_value;
-        },
-        isVertical() {
-            return !!this.$pcStepItem;
-        },
-        activeValue() {
-            return this.isVertical ? this.$pcStepItem?.value : this.value;
-        },
-        id() {
-            return `${this.$pcStepper?.$id}_steppanel_${this.activeValue}`;
-        },
-        ariaControls() {
-            return `${this.$pcStepper?.$id}_step_${this.activeValue}`;
-        },
-        a11yAttrs() {
-            return {
-                id: this.id,
-                role: 'tabpanel',
-                'aria-controls': this.ariaControls,
-                'data-pc-name': 'steppanel',
-                'data-p-active': this.active
-            };
-        },
-        ptParams() {
-            return {
-                context: {
-                    active: this.active
-                }
-            };
-        },
-        dataP() {
-            return cn({
-                vertical: this.$pcStepItem != null
-            });
-        }
-    },
-    components: {
-        StepperSeparator
+function updateSeparator() {
+    if ($el.value) {
+        let stepElements = find($pcStepper.$el, '[data-pc-name="step"]');
+        let stepPanelEl = findSingle(isVertical.value ? $pcStepItem?.$el : $pcStepList?.$el, '[data-pc-name="step"]');
+        let stepPanelIndex = findIndexInList(stepPanelEl, stepElements);
+
+        $state.isSeparatorVisible = isVertical.value && stepPanelIndex !== stepElements.length - 1;
     }
-};
+}
+
+function getPTOptions(key) {
+    const _ptm = key === 'root' ? ptmi : ptm;
+
+    return _ptm(key, {
+        context: {
+            active: active.value
+        }
+    });
+}
+
+function updateValue(val) {
+    $pcStepper.updateValue(val);
+}
+
+finishSetup({ $pcStepper, $pcStepItem, $pcStepList, active, isVertical, activeValue, id, ariaControls, a11yAttrs, ptParams, dataP, updateSeparator, getPTOptions, updateValue });
+
+onMounted(() => {
+    updateSeparator();
+});
+onUpdated(() => {
+    updateSeparator();
+});
 </script>

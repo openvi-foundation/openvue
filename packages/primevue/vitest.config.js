@@ -9,6 +9,7 @@ export default mergeConfig(
         test: {
             globals: true,
             environment: 'jsdom',
+            include: ['src/**/*.spec.js'],
             onConsoleLog: (log, type) => {
                 if (type === 'stderr' && log.includes('Could not parse CSS stylesheet')) return false;
             },

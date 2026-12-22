@@ -8,6 +8,20 @@ window.ResizeObserver = class {
     disconnect() {}
 };
 
+// jsdom reports '' for computed paddings (parseFloat('') -> NaN); report 0px like a browser does for unstyled content.
+const originalGetComputedStyle = window.getComputedStyle;
+
+window.getComputedStyle = (el, pseudo) =>
+    new Proxy(originalGetComputedStyle(el, pseudo), {
+        get(style, key) {
+            const value = Reflect.get(style, key, style);
+
+            if (typeof key === 'string' && /^(padding(Left|Right|Top|Bottom)|left|right|top|bottom)$/.test(key) && value === '') return '0px';
+
+            return typeof value === 'function' ? value.bind(style) : value;
+        }
+    });
+
 const buildItems = (count) => Array.from({ length: count }, (_, i) => ({ id: i }));
 
 const mountScroller = (props = {}) => {
@@ -22,8 +36,6 @@ const mountScroller = (props = {}) => {
     });
 
     // jsdom does not report element visibility, so viewInit() skips init().
-    // getContentPosition reads parseFloat('') -> NaN in jsdom; stub it to 0.
-    wrapper.vm.getContentPosition = () => ({ left: 0, right: 0, top: 0, bottom: 0, x: 0, y: 0 });
     wrapper.vm.init();
 
     return wrapper;

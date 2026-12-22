@@ -19,13 +19,11 @@ describe('InputChips.vue', () => {
     });
 
     it('should add item', async () => {
-        const addItem = vi.spyOn(wrapper.vm, 'addItem');
-
         await wrapper.vm.addItem({}, 'PrimeVue', false);
 
         await wrapper.setProps({ modelValue: ['PrimeVue'] });
 
-        expect(addItem).toHaveBeenCalled();
+        expect(wrapper.emitted('update:modelValue')[0]).toEqual([['PrimeVue']]);
         expect(wrapper.findAll('.p-chip').length).toBe(1);
         expect(wrapper.find('.p-chip-label').exists()).toBe(true);
         expect(wrapper.find('.p-chip-label').text()).toBe('PrimeVue');

@@ -2,6 +2,10 @@ import { OverlayRegistry } from '@openvue/core/utils';
 import { mount } from '@vue/test-utils';
 import PrimeVue from 'openvue/config';
 import DatePicker from './DatePicker.vue';
+import { nextTick } from 'vue';
+
+// <script setup> components keep their state in setup: assign it through the vm (setData only reaches Options-API data)
+const setState = (wrapper, data) => (Object.assign(wrapper.vm, data), nextTick());
 
 describe('DatePicker.vue', () => {
     let wrapper;
@@ -40,10 +44,11 @@ describe('DatePicker.vue', () => {
 
         const event = { day: 8, month: 2, year: 2022, today: false, selectable: true };
 
-        const onDateSelect = vi.spyOn(wrapper.vm, 'onDateSelect');
-
         await wrapper.vm.onDateSelect({ currentTarget: { focus: () => {} } }, event);
-        expect(onDateSelect).toHaveBeenCalled();
+
+        const [date] = wrapper.emitted('update:modelValue').at(-1);
+
+        expect([date.getFullYear(), date.getMonth(), date.getDate()]).toEqual([2022, 2, 8]);
     });
 
     it('should calculate the correct view date when in range mode', async () => {
@@ -165,7 +170,7 @@ describe('DatePicker.vue', () => {
 
         beforeEach(async () => {
             await wrapper.setProps({ inline: true });
-            await wrapper.setData({ currentMonth: 0, currentYear: 2026 });
+            await setState(wrapper, { currentMonth: 0, currentYear: 2026 });
         });
 
         it('should include the target month in date view', () => {
@@ -174,14 +179,14 @@ describe('DatePicker.vue', () => {
         });
 
         it('should include the target year in month view', async () => {
-            await wrapper.setData({ currentView: 'month' });
+            await setState(wrapper, { currentView: 'month' });
 
             expect(prevLabel()).toBe('Previous Year, 2025');
             expect(nextLabel()).toBe('Next Year, 2027');
         });
 
         it('should include the target decade in year view', async () => {
-            await wrapper.setData({ currentView: 'year' });
+            await setState(wrapper, { currentView: 'year' });
 
             expect(prevLabel()).toBe('Previous Decade, 2010 - 2019');
             expect(nextLabel()).toBe('Next Decade, 2030 - 2039');
@@ -207,7 +212,7 @@ describe('DatePicker.vue', () => {
 
         beforeEach(async () => {
             await wrapper.setProps({ inline: true, showTime: true });
-            await wrapper.setData({ currentHour: 9, currentMinute: 5 });
+            await setState(wrapper, { currentHour: 9, currentMinute: 5 });
         });
 
         it('should announce the current time', () => {
@@ -217,13 +222,13 @@ describe('DatePicker.vue', () => {
 
         it('should include seconds and am/pm when shown', async () => {
             await wrapper.setProps({ showSeconds: true, hourFormat: '12' });
-            await wrapper.setData({ currentSecond: 7, pm: true });
+            await setState(wrapper, { currentSecond: 7, pm: true });
 
             expect(liveTime().text()).toBe('09:05:07 pm');
         });
 
         it('should update when the time changes', async () => {
-            await wrapper.setData({ currentHour: 10 });
+            await setState(wrapper, { currentHour: 10 });
 
             expect(liveTime().text()).toBe('10:05');
         });
@@ -236,8 +241,8 @@ describe('DatePicker.vue', () => {
 
         beforeEach(async () => {
             vi.useFakeTimers();
-            await wrapper.setData({ overlayVisible: true });
-            overlay = wrapper.vm.overlay;
+            await setState(wrapper, { overlayVisible: true });
+            overlay = wrapper.vm.$fields.overlay;
             wrapper.vm.onOverlayEnter(overlay);
             wrapper.vm.onOverlayEnterComplete();
 

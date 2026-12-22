@@ -1,19 +1,24 @@
 <script>
-import BaseColumn from './BaseColumn.vue';
+import { useComponent } from '@openvue/core/usecomponent';
+import ColumnStyle from 'openvue/column/style';
+import { getCurrentInstance, inject, onMounted, onUnmounted } from 'vue';
+import { columnProps } from './BaseColumn.js';
 
+// Renders nothing: registers itself with the parent table, which reads its props and slots.
 export default {
     name: 'Column',
-    extends: BaseColumn,
     inheritAttrs: false,
-    inject: ['$columns'],
-    mounted() {
-        this.$columns?.add(this.$);
-    },
-    unmounted() {
-        this.$columns?.delete(this.$);
-    },
-    render() {
-        return null;
+    props: columnProps,
+    setup(props) {
+        useComponent({ name: 'Column', props, style: ColumnStyle, provides: ['$pcColumn'] }).finishSetup();
+
+        const registry = inject('$columns', undefined);
+        const instance = getCurrentInstance();
+
+        onMounted(() => registry?.add(instance));
+        onUnmounted(() => registry?.delete(instance));
+
+        return () => null;
     }
 };
 </script>

@@ -9,27 +9,29 @@
     </div>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
-import BaseAvatar from './BaseAvatar.vue';
+import { useComponent } from '@openvue/core/usecomponent';
+import AvatarStyle from 'openvue/avatar/style';
+import { computed } from 'vue';
+import { avatarProps, avatarEmits } from './BaseAvatar.js';
 
-export default {
-    name: 'Avatar',
-    extends: BaseAvatar,
-    inheritAttrs: false,
-    emits: ['error'],
-    methods: {
-        onError(event) {
-            this.$emit('error', event);
-        }
-    },
-    computed: {
-        dataP() {
-            return cn({
-                [this.shape]: this.shape,
-                [this.size]: this.size
-            });
-        }
-    }
-};
+defineOptions({ name: 'Avatar', inheritAttrs: false });
+
+const props = defineProps(avatarProps);
+const emit = defineEmits(avatarEmits);
+const { cx, ptm, ptmi, finishSetup } = useComponent({ name: 'Avatar', props, style: AvatarStyle, provides: ['$pcAvatar'] });
+
+const dataP = computed(() => {
+    return cn({
+        [props.shape]: props.shape,
+        [props.size]: props.size
+    });
+});
+
+function onError(event) {
+    emit('error', event);
+}
+
+finishSetup({ dataP, onError });
 </script>

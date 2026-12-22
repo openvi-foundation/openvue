@@ -12,41 +12,41 @@
     </div>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
+import { useComponent } from '@openvue/core/usecomponent';
 import TimesCircleIcon from '@openvue/icons/timescircle';
-import BaseChip from './BaseChip.vue';
+import ChipStyle from 'openvue/chip/style';
+import { computed, reactive, toRefs } from 'vue';
+import { chipProps, chipEmits } from './BaseChip.js';
 
-export default {
-    name: 'Chip',
-    extends: BaseChip,
-    inheritAttrs: false,
-    emits: ['remove'],
-    data() {
-        return {
-            visible: true
-        };
-    },
-    methods: {
-        onKeydown(event) {
-            if (event.key === 'Enter' || event.key === 'Backspace') {
-                this.close(event);
-            }
-        },
-        close(event) {
-            this.visible = false;
-            this.$emit('remove', event);
-        }
-    },
-    computed: {
-        dataP() {
-            return cn({
-                removable: this.removable
-            });
-        }
-    },
-    components: {
-        TimesCircleIcon
+defineOptions({ name: 'Chip', inheritAttrs: false, components: { TimesCircleIcon } });
+
+const props = defineProps(chipProps);
+const $state = reactive({});
+const emit = defineEmits(chipEmits);
+const { cx, ptm, ptmi, finishSetup } = useComponent({ name: 'Chip', props, state: $state, style: ChipStyle, provides: ['$pcChip'] });
+Object.assign($state, {
+    visible: true
+});
+const { visible } = toRefs($state);
+
+const dataP = computed(() => {
+    return cn({
+        removable: props.removable
+    });
+});
+
+function onKeydown(event) {
+    if (event.key === 'Enter' || event.key === 'Backspace') {
+        close(event);
     }
-};
+}
+
+function close(event) {
+    $state.visible = false;
+    emit('remove', event);
+}
+
+finishSetup({ dataP, onKeydown, close });
 </script>

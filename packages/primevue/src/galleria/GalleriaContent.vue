@@ -59,102 +59,117 @@
     </div>
 </template>
 
-<script>
-import BaseComponent from '@openvue/core/basecomponent';
+<script setup>
+import { toPlatformDirective } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
 import TimesIcon from '@openvue/icons/times';
 import Ripple from 'openvue/ripple';
+import { computed, onBeforeUnmount, onUpdated, reactive, toRefs, watch } from 'vue';
+import { galleriaContentProps, galleriaContentEmits } from './BaseGalleriaContent.js';
 import GalleriaItem from './GalleriaItem.vue';
 import GalleriaThumbnails from './GalleriaThumbnails.vue';
 
-export default {
-    name: 'GalleriaContent',
-    hostName: 'Galleria',
-    extends: BaseComponent,
-    inheritAttrs: false,
-    interval: null,
-    emits: ['activeitem-change', 'mask-hide'],
-    data() {
-        return {
-            activeIndex: this.$attrs.activeIndex,
-            numVisible: this.$attrs.numVisible,
-            slideShowActive: false
-        };
-    },
-    watch: {
-        '$attrs.value': function (newVal) {
-            if (newVal && newVal.length < this.numVisible) {
-                this.numVisible = newVal.length;
-            }
-        },
-        '$attrs.activeIndex': function (newVal) {
-            this.activeIndex = newVal;
-        },
-        '$attrs.numVisible': function (newVal) {
-            this.numVisible = newVal;
-        },
-        '$attrs.autoPlay': function (newVal) {
-            newVal ? this.startSlideShow() : this.stopSlideShow();
-        }
-    },
-    updated() {
-        this.$emit('activeitem-change', this.activeIndex);
-    },
-    beforeUnmount() {
-        if (this.slideShowActive) {
-            this.stopSlideShow();
-        }
-    },
-    methods: {
-        getPTOptions(key) {
-            return this.ptm(key, {
-                props: {
-                    ...this.$attrs,
-                    pt: this.pt,
-                    unstyled: this.unstyled
-                }
-            });
-        },
-        isAutoPlayActive() {
-            return this.slideShowActive;
-        },
-        startSlideShow() {
-            this.interval = setInterval(() => {
-                let activeIndex = this.$attrs.circular && this.$attrs.value.length - 1 === this.activeIndex ? 0 : this.activeIndex + 1;
+defineOptions({ name: 'GalleriaContent', inheritAttrs: false, components: { GalleriaItem, GalleriaThumbnails, TimesIcon } });
 
-                this.activeIndex = activeIndex;
-            }, this.$attrs.transitionInterval);
-
-            this.slideShowActive = true;
-        },
-        stopSlideShow() {
-            if (this.interval) {
-                clearInterval(this.interval);
-            }
-
-            this.slideShowActive = false;
-        },
-        getPositionClass(preClassName, position) {
-            const positions = ['top', 'left', 'bottom', 'right'];
-            const pos = positions.find((item) => item === position);
-
-            return pos ? `${preClassName}-${pos}` : '';
-        },
-        isVertical() {
-            return this.$attrs.thumbnailsPosition === 'left' || this.$attrs.thumbnailsPosition === 'right';
-        }
-    },
-    computed: {
-        closeAriaLabel() {
-            return this.$primevue.config.locale.aria ? this.$primevue.config.locale.aria.close : undefined;
-        }
-    },
-    components: {
-        GalleriaItem: GalleriaItem,
-        GalleriaThumbnails: GalleriaThumbnails,
-        TimesIcon: TimesIcon
-    },
-    directives: {
-        ripple: Ripple
-    }
+const props = defineProps(galleriaContentProps);
+const $state = reactive({});
+const emit = defineEmits(galleriaContentEmits);
+const { cx, ptm, $id, $attrs, getPrimeVue, register, finishSetup } = useComponent({ name: 'GalleriaContent', props, state: $state, hostName: 'Galleria' });
+Object.assign($state, {
+    activeIndex: $attrs.activeIndex,
+    numVisible: $attrs.numVisible,
+    slideShowActive: false
+});
+const { activeIndex, numVisible, slideShowActive } = toRefs($state);
+const $fields = {
+    interval: undefined
 };
+const vRipple = toPlatformDirective(Ripple);
+
+const closeAriaLabel = computed(() => {
+    return getPrimeVue().config.locale.aria ? getPrimeVue().config.locale.aria.close : undefined;
+});
+
+function getPTOptions(key) {
+    return ptm(key, {
+        props: {
+            ...$attrs,
+            pt: props.pt,
+            unstyled: props.unstyled
+        }
+    });
+}
+
+function isAutoPlayActive() {
+    return $state.slideShowActive;
+}
+
+function startSlideShow() {
+    $fields.interval = setInterval(() => {
+        let activeIndex = $attrs.circular && $attrs.value.length - 1 === $state.activeIndex ? 0 : $state.activeIndex + 1;
+
+        $state.activeIndex = activeIndex;
+    }, $attrs.transitionInterval);
+
+    $state.slideShowActive = true;
+}
+
+function stopSlideShow() {
+    if ($fields.interval) {
+        clearInterval($fields.interval);
+    }
+
+    $state.slideShowActive = false;
+}
+
+function getPositionClass(preClassName, position) {
+    const positions = ['top', 'left', 'bottom', 'right'];
+    const pos = positions.find((item) => item === position);
+
+    return pos ? `${preClassName}-${pos}` : '';
+}
+
+function isVertical() {
+    return $attrs.thumbnailsPosition === 'left' || $attrs.thumbnailsPosition === 'right';
+}
+
+register({ closeAriaLabel, getPTOptions, isAutoPlayActive, startSlideShow, stopSlideShow, getPositionClass, isVertical, $fields });
+
+watch(
+    () => $attrs?.value,
+    (newVal) => {
+        if (newVal && newVal.length < $state.numVisible) {
+            $state.numVisible = newVal.length;
+        }
+    }
+);
+watch(
+    () => $attrs?.activeIndex,
+    (newVal) => {
+        $state.activeIndex = newVal;
+    }
+);
+watch(
+    () => $attrs?.numVisible,
+    (newVal) => {
+        $state.numVisible = newVal;
+    }
+);
+watch(
+    () => $attrs?.autoPlay,
+    (newVal) => {
+        newVal ? startSlideShow() : stopSlideShow();
+    }
+);
+
+finishSetup();
+
+onUpdated(() => {
+    emit('activeitem-change', $state.activeIndex);
+});
+onBeforeUnmount(() => {
+    if ($state.slideShowActive) {
+        stopSlideShow();
+    }
+});
 </script>

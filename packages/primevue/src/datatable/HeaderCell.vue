@@ -83,296 +83,239 @@
     </th>
 </template>
 
-<script>
+<script setup>
 import { getAttribute, getIndex, getNextElementSibling, getOuterWidth, getPreviousElementSibling } from '@openuxkit/utils/dom';
-import BaseComponent from '@openvue/core/basecomponent';
+import { useRootElement } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
 import { getVNodeProp } from '@openvue/core/utils';
 import SortAltIcon from '@openvue/icons/sortalt';
 import SortAmountDownIcon from '@openvue/icons/sortamountdown';
 import SortAmountUpAltIcon from '@openvue/icons/sortamountupalt';
 import Badge from 'openvue/badge';
-import { mergeProps } from 'vue';
+import { computed, mergeProps, onMounted, onUpdated, reactive, toRefs } from 'vue';
+import { headerCellProps, headerCellEmits } from './BaseHeaderCell.js';
 import ColumnFilter from './ColumnFilter.vue';
 import HeaderCheckbox from './HeaderCheckbox.vue';
 
-export default {
-    name: 'HeaderCell',
-    hostName: 'DataTable',
-    extends: BaseComponent,
-    emits: [
-        'column-click',
-        'column-mousedown',
-        'column-dragstart',
-        'column-dragover',
-        'column-dragleave',
-        'column-drop',
-        'column-resizestart',
-        'checkbox-change',
-        'filter-change',
-        'filter-apply',
-        'operator-change',
-        'matchmode-change',
-        'constraint-add',
-        'constraint-remove',
-        'filter-clear',
-        'apply-click'
-    ],
-    props: {
-        column: {
-            type: Object,
-            default: null
-        },
-        index: {
-            type: Number,
-            default: null
-        },
-        resizableColumns: {
-            type: Boolean,
-            default: false
-        },
-        groupRowsBy: {
-            type: [Array, String, Function],
-            default: null
-        },
-        sortMode: {
-            type: String,
-            default: 'single'
-        },
-        groupRowSortField: {
-            type: [String, Function],
-            default: null
-        },
-        sortField: {
-            type: [String, Function],
-            default: null
-        },
-        sortOrder: {
-            type: Number,
-            default: null
-        },
-        multiSortMeta: {
-            type: Array,
-            default: null
-        },
-        allRowsSelected: {
-            type: Boolean,
-            default: false
-        },
-        empty: {
-            type: Boolean,
-            default: false
-        },
-        filterDisplay: {
-            type: String,
-            default: null
-        },
-        filters: {
-            type: Object,
-            default: null
-        },
-        filtersStore: {
-            type: Object,
-            default: null
-        },
-        filterColumn: {
-            type: Boolean,
-            default: false
-        },
-        reorderableColumns: {
-            type: Boolean,
-            default: false
-        },
-        filterInputProps: {
-            type: null,
-            default: null
-        },
-        filterButtonProps: {
-            type: null,
-            default: null
+defineOptions({ name: 'HeaderCell', components: { Badge, DTHeaderCheckbox: HeaderCheckbox, DTColumnFilter: ColumnFilter, SortAltIcon, SortAmountUpAltIcon, SortAmountDownIcon } });
+
+const props = defineProps(headerCellProps);
+const $state = reactive({});
+const emit = defineEmits(headerCellEmits);
+const { cx, ptm, ptmo, $parentInstance, instance, finishSetup } = useComponent({ name: 'HeaderCell', props, state: $state, hostName: 'DataTable' });
+Object.assign($state, {
+    styleObject: {}
+});
+const { styleObject } = toRefs($state);
+const $el = useRootElement();
+
+const containerClass = computed(() => {
+    return [cx('headerCell'), props.filterColumn ? columnProp('filterHeaderClass') : columnProp('headerClass'), columnProp('class')];
+});
+const containerStyle = computed(() => {
+    let headerStyle = props.filterColumn ? columnProp('filterHeaderStyle') : columnProp('headerStyle');
+    let columnStyle = columnProp('style');
+
+    return columnProp('frozen') ? [columnStyle, headerStyle, $state.styleObject] : [columnStyle, headerStyle];
+});
+const sortState = computed(() => {
+    let sorted = false;
+    let sortOrder = null;
+
+    if (props.sortMode === 'single') {
+        sorted = props.sortField && (props.sortField === columnProp('field') || props.sortField === columnProp('sortField'));
+        sortOrder = sorted ? props.sortOrder : 0;
+    } else if (props.sortMode === 'multiple') {
+        let metaIndex = getMultiSortMetaIndex();
+
+        if (metaIndex > -1) {
+            sorted = true;
+            sortOrder = props.multiSortMeta[metaIndex].order;
         }
-    },
-    data() {
-        return {
-            styleObject: {}
-        };
-    },
-    mounted() {
-        if (this.columnProp('frozen')) {
-            this.updateStickyPosition();
-        }
-    },
-    updated() {
-        if (this.columnProp('frozen')) {
-            this.updateStickyPosition();
-        }
-    },
-    methods: {
-        columnProp(prop) {
-            return getVNodeProp(this.column, prop);
-        },
-        getColumnPT(key) {
-            const columnMetaData = {
-                props: this.column.props,
-                parent: {
-                    instance: this,
-                    props: this.$props,
-                    state: this.$data
-                },
-                context: {
-                    index: this.index,
-                    sortable: this.columnProp('sortable') === '' || this.columnProp('sortable'),
-                    sorted: this.isColumnSorted(),
-                    resizable: this.resizableColumns,
-                    size: this.$parentInstance?.$parentInstance?.size,
-                    showGridlines: this.$parentInstance?.$parentInstance?.showGridlines || false
-                }
-            };
-
-            return mergeProps(this.ptm(`column.${key}`, { column: columnMetaData }), this.ptm(`column.${key}`, columnMetaData), this.ptmo(this.getColumnProp(), key, columnMetaData));
-        },
-        getColumnProp() {
-            return this.column.props && this.column.props.pt ? this.column.props.pt : undefined; //@todo:
-        },
-        onClick(event) {
-            this.$emit('column-click', { originalEvent: event, column: this.column });
-        },
-        onKeyDown(event) {
-            if ((event.code === 'Enter' || event.code === 'NumpadEnter' || event.code === 'Space') && event.currentTarget.nodeName === 'TH' && getAttribute(event.currentTarget, 'data-p-sortable-column')) {
-                this.$emit('column-click', { originalEvent: event, column: this.column });
-                event.preventDefault();
-            }
-        },
-        onMouseDown(event) {
-            this.$emit('column-mousedown', { originalEvent: event, column: this.column });
-        },
-        onDragStart(event) {
-            this.$emit('column-dragstart', { originalEvent: event, column: this.column });
-        },
-        onDragOver(event) {
-            this.$emit('column-dragover', { originalEvent: event, column: this.column });
-        },
-        onDragLeave(event) {
-            this.$emit('column-dragleave', { originalEvent: event, column: this.column });
-        },
-        onDrop(event) {
-            this.$emit('column-drop', { originalEvent: event, column: this.column });
-        },
-        onResizeStart(event) {
-            this.$emit('column-resizestart', event);
-        },
-        getMultiSortMetaIndex() {
-            return this.multiSortMeta.findIndex((meta) => meta.field === this.columnProp('field') || meta.field === this.columnProp('sortField'));
-        },
-        getBadgeValue() {
-            let index = this.getMultiSortMetaIndex();
-
-            return this.groupRowsBy && this.groupRowsBy === this.groupRowSortField && index > -1 ? index : index + 1;
-        },
-        isMultiSorted() {
-            return this.sortMode === 'multiple' && this.columnProp('sortable') && this.getMultiSortMetaIndex() > -1;
-        },
-        isColumnSorted() {
-            return this.sortMode === 'single' ? this.sortField && (this.sortField === this.columnProp('field') || this.sortField === this.columnProp('sortField')) : this.isMultiSorted();
-        },
-        updateStickyPosition() {
-            if (this.columnProp('frozen')) {
-                let align = this.columnProp('alignFrozen');
-
-                if (align === 'right') {
-                    let pos = 0;
-                    let next = getNextElementSibling(this.$el, '[data-p-frozen-column="true"]');
-
-                    if (next) {
-                        pos = getOuterWidth(next) + parseFloat(next.style['inset-inline-end'] || 0);
-                    }
-
-                    this.styleObject.insetInlineEnd = pos + 'px';
-                } else {
-                    let pos = 0;
-                    let prev = getPreviousElementSibling(this.$el, '[data-p-frozen-column="true"]');
-
-                    if (prev) {
-                        pos = getOuterWidth(prev) + parseFloat(prev.style['inset-inline-start'] || 0);
-                    }
-
-                    this.styleObject.insetInlineStart = pos + 'px';
-                }
-
-                let filterRow = this.$el.parentElement.nextElementSibling;
-
-                if (filterRow) {
-                    let index = getIndex(this.$el);
-
-                    if (filterRow.children[index]) {
-                        filterRow.children[index].style['inset-inline-start'] = this.styleObject['inset-inline-start'];
-                        filterRow.children[index].style['inset-inline-end'] = this.styleObject['inset-inline-end'];
-                    }
-                }
-            }
-        },
-        onHeaderCheckboxChange(event) {
-            this.$emit('checkbox-change', event);
-        }
-    },
-    computed: {
-        containerClass() {
-            return [this.cx('headerCell'), this.filterColumn ? this.columnProp('filterHeaderClass') : this.columnProp('headerClass'), this.columnProp('class')];
-        },
-        containerStyle() {
-            let headerStyle = this.filterColumn ? this.columnProp('filterHeaderStyle') : this.columnProp('headerStyle');
-            let columnStyle = this.columnProp('style');
-
-            return this.columnProp('frozen') ? [columnStyle, headerStyle, this.styleObject] : [columnStyle, headerStyle];
-        },
-        sortState() {
-            let sorted = false;
-            let sortOrder = null;
-
-            if (this.sortMode === 'single') {
-                sorted = this.sortField && (this.sortField === this.columnProp('field') || this.sortField === this.columnProp('sortField'));
-                sortOrder = sorted ? this.sortOrder : 0;
-            } else if (this.sortMode === 'multiple') {
-                let metaIndex = this.getMultiSortMetaIndex();
-
-                if (metaIndex > -1) {
-                    sorted = true;
-                    sortOrder = this.multiSortMeta[metaIndex].order;
-                }
-            }
-
-            return {
-                sorted,
-                sortOrder
-            };
-        },
-        sortableColumnIcon() {
-            const { sorted, sortOrder } = this.sortState;
-
-            if (!sorted) return SortAltIcon;
-            else if (sorted && sortOrder > 0) return SortAmountUpAltIcon;
-            else if (sorted && sortOrder < 0) return SortAmountDownIcon;
-
-            return null;
-        },
-        ariaSort() {
-            if (this.columnProp('sortable')) {
-                const { sorted, sortOrder } = this.sortState;
-
-                if (sorted && sortOrder < 0) return 'descending';
-                else if (sorted && sortOrder > 0) return 'ascending';
-                else return 'none';
-            } else {
-                return null;
-            }
-        }
-    },
-    components: {
-        Badge,
-        DTHeaderCheckbox: HeaderCheckbox,
-        DTColumnFilter: ColumnFilter,
-        SortAltIcon: SortAltIcon,
-        SortAmountUpAltIcon: SortAmountUpAltIcon,
-        SortAmountDownIcon: SortAmountDownIcon
     }
-};
+
+    return {
+        sorted,
+        sortOrder
+    };
+});
+const sortableColumnIcon = computed(() => {
+    const { sorted, sortOrder } = sortState.value;
+
+    if (!sorted) return SortAltIcon;
+    else if (sorted && sortOrder > 0) return SortAmountUpAltIcon;
+    else if (sorted && sortOrder < 0) return SortAmountDownIcon;
+
+    return null;
+});
+const ariaSort = computed(() => {
+    if (columnProp('sortable')) {
+        const { sorted, sortOrder } = sortState.value;
+
+        if (sorted && sortOrder < 0) return 'descending';
+        else if (sorted && sortOrder > 0) return 'ascending';
+        else return 'none';
+    } else {
+        return null;
+    }
+});
+
+function columnProp(prop) {
+    return getVNodeProp(props.column, prop);
+}
+
+function getColumnPT(key) {
+    const columnMetaData = {
+        props: props.column.props,
+        parent: {
+            instance: instance,
+            props: props,
+            state: $state
+        },
+        context: {
+            index: props.index,
+            sortable: columnProp('sortable') === '' || columnProp('sortable'),
+            sorted: isColumnSorted(),
+            resizable: props.resizableColumns,
+            size: $parentInstance?.$parentInstance?.size,
+            showGridlines: $parentInstance?.$parentInstance?.showGridlines || false
+        }
+    };
+
+    return mergeProps(ptm(`column.${key}`, { column: columnMetaData }), ptm(`column.${key}`, columnMetaData), ptmo(getColumnProp(), key, columnMetaData));
+}
+
+function getColumnProp() {
+    return props.column.props && props.column.props.pt ? props.column.props.pt : undefined; //@todo:
+}
+
+function onClick(event) {
+    emit('column-click', { originalEvent: event, column: props.column });
+}
+
+function onKeyDown(event) {
+    if ((event.code === 'Enter' || event.code === 'NumpadEnter' || event.code === 'Space') && event.currentTarget.nodeName === 'TH' && getAttribute(event.currentTarget, 'data-p-sortable-column')) {
+        emit('column-click', { originalEvent: event, column: props.column });
+        event.preventDefault();
+    }
+}
+
+function onMouseDown(event) {
+    emit('column-mousedown', { originalEvent: event, column: props.column });
+}
+
+function onDragStart(event) {
+    emit('column-dragstart', { originalEvent: event, column: props.column });
+}
+
+function onDragOver(event) {
+    emit('column-dragover', { originalEvent: event, column: props.column });
+}
+
+function onDragLeave(event) {
+    emit('column-dragleave', { originalEvent: event, column: props.column });
+}
+
+function onDrop(event) {
+    emit('column-drop', { originalEvent: event, column: props.column });
+}
+
+function onResizeStart(event) {
+    emit('column-resizestart', event);
+}
+
+function getMultiSortMetaIndex() {
+    return props.multiSortMeta.findIndex((meta) => meta.field === columnProp('field') || meta.field === columnProp('sortField'));
+}
+
+function getBadgeValue() {
+    let index = getMultiSortMetaIndex();
+
+    return props.groupRowsBy && props.groupRowsBy === props.groupRowSortField && index > -1 ? index : index + 1;
+}
+
+function isMultiSorted() {
+    return props.sortMode === 'multiple' && columnProp('sortable') && getMultiSortMetaIndex() > -1;
+}
+
+function isColumnSorted() {
+    return props.sortMode === 'single' ? props.sortField && (props.sortField === columnProp('field') || props.sortField === columnProp('sortField')) : isMultiSorted();
+}
+
+function updateStickyPosition() {
+    if (columnProp('frozen')) {
+        let align = columnProp('alignFrozen');
+
+        if (align === 'right') {
+            let pos = 0;
+            let next = getNextElementSibling($el.value, '[data-p-frozen-column="true"]');
+
+            if (next) {
+                pos = getOuterWidth(next) + parseFloat(next.style['inset-inline-end'] || 0);
+            }
+
+            $state.styleObject.insetInlineEnd = pos + 'px';
+        } else {
+            let pos = 0;
+            let prev = getPreviousElementSibling($el.value, '[data-p-frozen-column="true"]');
+
+            if (prev) {
+                pos = getOuterWidth(prev) + parseFloat(prev.style['inset-inline-start'] || 0);
+            }
+
+            $state.styleObject.insetInlineStart = pos + 'px';
+        }
+
+        let filterRow = $el.value.parentElement.nextElementSibling;
+
+        if (filterRow) {
+            let index = getIndex($el.value);
+
+            if (filterRow.children[index]) {
+                filterRow.children[index].style['inset-inline-start'] = $state.styleObject['inset-inline-start'];
+                filterRow.children[index].style['inset-inline-end'] = $state.styleObject['inset-inline-end'];
+            }
+        }
+    }
+}
+
+function onHeaderCheckboxChange(event) {
+    emit('checkbox-change', event);
+}
+
+finishSetup({
+    containerClass,
+    containerStyle,
+    sortState,
+    sortableColumnIcon,
+    ariaSort,
+    columnProp,
+    getColumnPT,
+    getColumnProp,
+    onClick,
+    onKeyDown,
+    onMouseDown,
+    onDragStart,
+    onDragOver,
+    onDragLeave,
+    onDrop,
+    onResizeStart,
+    getMultiSortMetaIndex,
+    getBadgeValue,
+    isMultiSorted,
+    isColumnSorted,
+    updateStickyPosition,
+    onHeaderCheckboxChange
+});
+
+onMounted(() => {
+    if (columnProp('frozen')) {
+        updateStickyPosition();
+    }
+});
+onUpdated(() => {
+    if (columnProp('frozen')) {
+        updateStickyPosition();
+    }
+});
 </script>

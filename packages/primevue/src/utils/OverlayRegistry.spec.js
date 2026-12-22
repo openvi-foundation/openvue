@@ -18,6 +18,9 @@ import Select from '../select/Select.vue';
 import TieredMenu from '../tieredmenu/TieredMenu.vue';
 import TreeSelect from '../treeselect/TreeSelect.vue';
 
+// <script setup> components keep their state in setup: assign it through the vm (setData only reaches Options-API data)
+const setState = (wrapper, data) => (Object.assign(wrapper.vm, data), nextTick());
+
 window.ResizeObserver = class {
     observe() {}
     unobserve() {}
@@ -65,47 +68,47 @@ describe('OverlayRegistry', () => {
 
     describe('registration', () => {
         const cases = [
-            { name: 'Select', mount: () => mount(Select, options({ props: { options: ['A'] } })), open: (w) => w.vm.show(), close: (w) => w.vm.hide(), panel: (w) => w.vm.overlay },
-            { name: 'MultiSelect', mount: () => mount(MultiSelect, options({ props: { options: ['A'] } })), open: (w) => w.vm.show(), close: (w) => w.vm.hide(), panel: (w) => w.vm.overlay },
-            { name: 'AutoComplete', mount: () => mount(AutoComplete, options({ props: { suggestions: [{ name: 'A' }], optionLabel: 'name' } })), open: (w) => w.vm.show(), close: (w) => w.vm.hide(), panel: (w) => w.vm.overlay },
+            { name: 'Select', mount: () => mount(Select, options({ props: { options: ['A'] } })), open: (w) => w.vm.show(), close: (w) => w.vm.hide(), panel: (w) => w.vm.$fields.overlay },
+            { name: 'MultiSelect', mount: () => mount(MultiSelect, options({ props: { options: ['A'] } })), open: (w) => w.vm.show(), close: (w) => w.vm.hide(), panel: (w) => w.vm.$fields.overlay },
+            { name: 'AutoComplete', mount: () => mount(AutoComplete, options({ props: { suggestions: [{ name: 'A' }], optionLabel: 'name' } })), open: (w) => w.vm.show(), close: (w) => w.vm.hide(), panel: (w) => w.vm.$fields.overlay },
             {
                 name: 'CascadeSelect',
                 mount: () => mount(CascadeSelect, options({ props: { options: [{ name: 'A', cities: [{ cname: 'B' }] }], optionLabel: 'cname', optionGroupLabel: 'name', optionGroupChildren: ['cities'] } })),
                 open: (w) => w.vm.show(),
                 close: (w) => w.vm.hide(),
-                panel: (w) => w.vm.overlay
+                panel: (w) => w.vm.$fields.overlay
             },
-            { name: 'TreeSelect', mount: () => mount(TreeSelect, options({ props: { options: [{ key: '0', label: 'A' }] } })), open: (w) => w.vm.show(), close: (w) => w.vm.hide(), panel: (w) => w.vm.overlay },
-            { name: 'DatePicker', mount: () => mount(DatePicker, options()), open: (w) => w.setData({ overlayVisible: true }), close: (w) => w.setData({ overlayVisible: false }), panel: (w) => w.vm.overlay },
-            { name: 'ColorPicker', mount: () => mount(ColorPicker, options()), open: (w) => w.find('input').trigger('click'), close: (w) => w.setData({ overlayVisible: false }), panel: (w) => w.vm.picker },
-            { name: 'Password', mount: () => mount(Password, options()), open: (w) => w.vm.onFocus(), close: (w) => w.setData({ overlayVisible: false }), panel: (w) => w.vm.overlay },
+            { name: 'TreeSelect', mount: () => mount(TreeSelect, options({ props: { options: [{ key: '0', label: 'A' }] } })), open: (w) => w.vm.show(), close: (w) => w.vm.hide(), panel: (w) => w.vm.$fields.overlay },
+            { name: 'DatePicker', mount: () => mount(DatePicker, options()), open: (w) => setState(w, { overlayVisible: true }), close: (w) => setState(w, { overlayVisible: false }), panel: (w) => w.vm.$fields.overlay },
+            { name: 'ColorPicker', mount: () => mount(ColorPicker, options()), open: (w) => w.find('input').trigger('click'), close: (w) => setState(w, { overlayVisible: false }), panel: (w) => w.vm.$fields.picker },
+            { name: 'Password', mount: () => mount(Password, options()), open: (w) => w.vm.onFocus(), close: (w) => setState(w, { overlayVisible: false }), panel: (w) => w.vm.$fields.overlay },
             {
                 name: 'Popover',
                 mount: () => mount(Popover, options({ slots: { default: 'Content' } })),
                 open: (w) => w.vm.show({ currentTarget: document.body }),
                 close: (w) => w.vm.hide(),
-                panel: (w) => w.vm.container
+                panel: (w) => w.vm.$fields.container
             },
             {
                 name: 'ConfirmPopup',
                 mount: () => mount(ConfirmPopup, options({ data: () => ({ confirmation: { message: 'Sure?' } }) })),
-                open: (w) => w.setData({ visible: true }),
-                close: (w) => w.setData({ visible: false }),
-                panel: (w) => w.vm.container
+                open: (w) => setState(w, { visible: true }),
+                close: (w) => setState(w, { visible: false }),
+                panel: (w) => w.vm.$fields.container
             },
             {
                 name: 'Menu',
                 mount: () => mount(Menu, options({ props: { popup: true, model: [{ label: 'A' }] } })),
                 open: (w) => w.vm.show({ currentTarget: document.body }),
                 close: (w) => w.vm.hide(),
-                panel: (w) => w.vm.container
+                panel: (w) => w.vm.$fields.container
             },
             {
                 name: 'TieredMenu',
                 mount: () => mount(TieredMenu, options({ props: { popup: true, model: [{ label: 'A' }] } })),
                 open: (w) => w.vm.show({ currentTarget: document.body }),
                 close: (w) => w.vm.hide(),
-                panel: (w) => w.vm.container
+                panel: (w) => w.vm.$fields.container
             },
             {
                 name: 'ColumnFilter',
@@ -123,8 +126,8 @@ describe('OverlayRegistry', () => {
                         options()
                     ),
                 open: (w) => w.find('[data-pc-section="filter"] button').trigger('click'),
-                close: (w) => w.findComponent({ name: 'ColumnFilter' }).setData({ overlayVisible: false }),
-                panel: (w) => w.findComponent({ name: 'ColumnFilter' }).vm.overlay
+                close: (w) => setState(w.findComponent({ name: 'ColumnFilter' }), { overlayVisible: false }),
+                panel: (w) => w.findComponent({ name: 'ColumnFilter' }).vm.$fields.overlay
             }
         ];
 
@@ -178,11 +181,11 @@ describe('OverlayRegistry', () => {
 
             const outer = wrapper.vm.$refs.outer;
 
-            outer.show ? outer.show() : (outer.overlayVisible = true);
+            outer.$.setupState.show ? outer.$.setupState.show() : (outer.$.setupState.overlayVisible = true);
             await flush();
 
             // the outside click listener is bound once the panel has transitioned in
-            await waitFor(() => outer.outsideClickListener);
+            await waitFor(() => outer.$.setupState.$fields.outsideClickListener);
 
             return { wrapper, outer };
         };
@@ -191,66 +194,66 @@ describe('OverlayRegistry', () => {
             const { wrapper, outer } = await mountNested(outerCase);
             const inner = wrapper.vm.$refs.inner;
 
-            inner.show();
+            inner.$.setupState.show();
             await flush();
-            await clickOn(inner.overlay.querySelector('[data-pc-section="option"]'));
+            await clickOn(inner.$.setupState.$fields.overlay.querySelector('[data-pc-section="option"]'));
 
             expect(wrapper.vm.color).toBe('Red');
-            expect(inner.overlayVisible).toBe(false);
-            expect(outer.overlayVisible).toBe(true);
+            expect(inner.$.setupState.overlayVisible).toBe(false);
+            expect(outer.$.setupState.overlayVisible).toBe(true);
 
             await clickOn();
 
-            expect(outer.overlayVisible).toBe(false);
+            expect(outer.$.setupState.overlayVisible).toBe(false);
         });
 
         it.each(outers)('$name closes only the open Select on an outside click', async (outerCase) => {
             const { wrapper, outer } = await mountNested(outerCase);
             const inner = wrapper.vm.$refs.inner;
 
-            inner.show();
+            inner.$.setupState.show();
             await flush();
             await clickOn();
 
-            expect(inner.overlayVisible).toBe(false);
-            expect(outer.overlayVisible).toBe(true);
+            expect(inner.$.setupState.overlayVisible).toBe(false);
+            expect(outer.$.setupState.overlayVisible).toBe(true);
 
             await clickOn();
 
-            expect(outer.overlayVisible).toBe(false);
+            expect(outer.$.setupState.overlayVisible).toBe(false);
         });
 
         it.each(outers)('$name closes on the first outside click after a click on the slot content', async (outerCase) => {
-            const { wrapper, outer } = await mountNested(outerCase);
+            const { outer } = await mountNested(outerCase);
 
             await clickOn(document.querySelector('.slot-text'));
 
-            expect(outer.overlayVisible).toBe(true);
+            expect(outer.$.setupState.overlayVisible).toBe(true);
 
             await clickOn();
 
-            expect(outer.overlayVisible).toBe(false);
+            expect(outer.$.setupState.overlayVisible).toBe(false);
         });
 
         it('TreeSelect stays open when a date is picked in a DatePicker in its footer and closes on the next outside click', async () => {
             const { wrapper, outer } = await mountNested(outers[4], '<DatePicker ref="inner" v-model="date" />');
             const inner = wrapper.vm.$refs.inner;
 
-            inner.overlayVisible = true;
+            inner.$.setupState.overlayVisible = true;
             await flush();
-            await waitFor(() => inner.outsideClickListener);
-            await clickOn(inner.overlay.querySelector('td:not(.p-datepicker-other-month) [data-pc-section="day"]'));
+            await waitFor(() => inner.$.setupState.$fields.outsideClickListener);
+            await clickOn(inner.$.setupState.$fields.overlay.querySelector('td:not(.p-datepicker-other-month) [data-pc-section="day"]'));
 
             // DatePicker closes 150ms after a date is picked
-            await waitFor(() => !inner.overlayVisible);
+            await waitFor(() => !inner.$.setupState.overlayVisible);
             await flush();
 
             expect(wrapper.vm.date).toBeInstanceOf(Date);
-            expect(outer.overlayVisible).toBe(true);
+            expect(outer.$.setupState.overlayVisible).toBe(true);
 
             await clickOn();
 
-            expect(outer.overlayVisible).toBe(false);
+            expect(outer.$.setupState.overlayVisible).toBe(false);
         });
     });
 });

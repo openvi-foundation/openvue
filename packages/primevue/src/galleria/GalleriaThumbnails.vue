@@ -70,485 +70,497 @@
     </div>
 </template>
 
-<script>
+<script setup>
 import { addClass, find, findSingle, getAttribute, removeClass, setAttribute } from '@openuxkit/utils/dom';
 import { localeComparator, sort } from '@openuxkit/utils/object';
-import BaseComponent from '@openvue/core/basecomponent';
+import { toPlatformDirective } from '@openvue/core/platform';
+import { useComponent, useTemplateRefs } from '@openvue/core/usecomponent';
 import ChevronDownIcon from '@openvue/icons/chevrondown';
 import ChevronLeftIcon from '@openvue/icons/chevronleft';
 import ChevronRightIcon from '@openvue/icons/chevronright';
 import ChevronUpIcon from '@openvue/icons/chevronup';
 import Ripple from 'openvue/ripple';
+import { computed, onBeforeUnmount, onMounted, onUpdated, reactive, toRefs, watch } from 'vue';
+import { galleriaThumbnailsProps, galleriaThumbnailsEmits } from './BaseGalleriaThumbnails.js';
 
-export default {
-    name: 'GalleriaThumbnails',
-    hostName: 'Galleria',
-    extends: BaseComponent,
-    emits: ['stop-slideshow', 'update:activeIndex'],
-    props: {
-        containerId: {
-            type: String,
-            default: null
-        },
-        value: {
-            type: Array,
-            default: null
-        },
-        numVisible: {
-            type: Number,
-            default: 3
-        },
-        activeIndex: {
-            type: Number,
-            default: 0
-        },
-        isVertical: {
-            type: Boolean,
-            default: false
-        },
-        slideShowActive: {
-            type: Boolean,
-            default: false
-        },
-        circular: {
-            type: Boolean,
-            default: false
-        },
-        responsiveOptions: {
-            type: Array,
-            default: null
-        },
-        contentHeight: {
-            type: String,
-            default: '300px'
-        },
-        showThumbnailNavigators: {
-            type: Boolean,
-            default: true
-        },
-        templates: {
-            type: null,
-            default: null
-        },
-        prevButtonProps: {
-            type: null,
-            default: null
-        },
-        nextButtonProps: {
-            type: null,
-            default: null
+defineOptions({ name: 'GalleriaThumbnails', components: { ChevronLeftIcon, ChevronRightIcon, ChevronUpIcon, ChevronDownIcon } });
+
+const props = defineProps(galleriaThumbnailsProps);
+const $state = reactive({});
+const emit = defineEmits(galleriaThumbnailsEmits);
+const { cx, ptm, isUnstyled, getPrimeVue, register, finishSetup } = useComponent({ name: 'GalleriaThumbnails', props, state: $state, hostName: 'Galleria' });
+Object.assign($state, {
+    d_numVisible: props.numVisible,
+    d_oldNumVisible: props.numVisible,
+    d_activeIndex: props.activeIndex,
+    d_oldActiveItemIndex: props.activeIndex,
+    totalShiftedItems: 0,
+    page: 0
+});
+const { d_numVisible, d_oldNumVisible, d_activeIndex, d_oldActiveItemIndex, totalShiftedItems, page } = toRefs($state);
+const $refs = useTemplateRefs(['itemsContainer']);
+const $fields = {
+    startPos: undefined,
+    thumbnailsStyle: undefined,
+    sortedResponsiveOptions: undefined,
+    documentResizeListener: undefined
+};
+const vRipple = toPlatformDirective(Ripple);
+
+const ariaPrevButtonLabel = computed(() => {
+    return getPrimeVue().config.locale.aria ? getPrimeVue().config.locale.aria.prevPageLabel : undefined;
+});
+const ariaNextButtonLabel = computed(() => {
+    return getPrimeVue().config.locale.aria ? getPrimeVue().config.locale.aria.nextPageLabel : undefined;
+});
+const isNavBackwardDisabled = computed(() => {
+    return (!props.circular && $state.d_activeIndex === 0) || props.value.length <= $state.d_numVisible;
+});
+const isNavForwardDisabled = computed(() => {
+    return (!props.circular && $state.d_activeIndex === props.value.length - 1) || props.value.length <= $state.d_numVisible;
+});
+
+function step(dir) {
+    let totalShiftedItems = $state.totalShiftedItems + dir;
+
+    if (dir < 0 && -1 * totalShiftedItems + $state.d_numVisible > props.value.length - 1) {
+        totalShiftedItems = $state.d_numVisible - props.value.length;
+    } else if (dir > 0 && totalShiftedItems > 0) {
+        totalShiftedItems = 0;
+    }
+
+    if (props.circular) {
+        if (dir < 0 && props.value.length - 1 === $state.d_activeIndex) {
+            totalShiftedItems = 0;
+        } else if (dir > 0 && $state.d_activeIndex === 0) {
+            totalShiftedItems = $state.d_numVisible - props.value.length;
         }
-    },
-    startPos: null,
-    thumbnailsStyle: null,
-    sortedResponsiveOptions: null,
-    data() {
-        return {
-            d_numVisible: this.numVisible,
-            d_oldNumVisible: this.numVisible,
-            d_activeIndex: this.activeIndex,
-            d_oldActiveItemIndex: this.activeIndex,
-            totalShiftedItems: 0,
-            page: 0
-        };
-    },
-    watch: {
-        numVisible(newValue, oldValue) {
-            this.d_numVisible = newValue;
-            this.d_oldNumVisible = oldValue;
-        },
-        activeIndex(newValue, oldValue) {
-            this.d_activeIndex = newValue;
-            this.d_oldActiveItemIndex = oldValue;
+    }
+
+    if ($refs.itemsContainer) {
+        document.body.setAttribute('data-p-items-hidden', 'false');
+        !isUnstyled.value && removeClass($refs.itemsContainer, 'p-items-hidden');
+        $refs.itemsContainer.style.transform = props.isVertical ? `translate3d(0, ${totalShiftedItems * (100 / $state.d_numVisible)}%, 0)` : `translate3d(${totalShiftedItems * (100 / $state.d_numVisible)}%, 0, 0)`;
+        $refs.itemsContainer.style.transition = 'transform 500ms ease 0s';
+    }
+
+    $state.totalShiftedItems = totalShiftedItems;
+}
+
+function stopSlideShow() {
+    if (props.slideShowActive && stopSlideShow) {
+        emit('stop-slideshow');
+    }
+}
+
+function getMedianItemIndex() {
+    let index = Math.floor($state.d_numVisible / 2);
+
+    return $state.d_numVisible % 2 ? index : index - 1;
+}
+
+function navBackward(e) {
+    stopSlideShow();
+
+    let prevItemIndex = $state.d_activeIndex !== 0 ? $state.d_activeIndex - 1 : 0;
+    let diff = prevItemIndex + $state.totalShiftedItems;
+
+    if ($state.d_numVisible - diff - 1 > getMedianItemIndex() && (-1 * $state.totalShiftedItems !== 0 || props.circular)) {
+        step(1);
+    }
+
+    let activeIndex = props.circular && $state.d_activeIndex === 0 ? props.value.length - 1 : prevItemIndex;
+
+    emit('update:activeIndex', activeIndex);
+
+    if (e.cancelable) {
+        e.preventDefault();
+    }
+}
+
+function navForward(e) {
+    stopSlideShow();
+
+    let nextItemIndex = $state.d_activeIndex === props.value.length - 1 ? props.value.length - 1 : $state.d_activeIndex + 1;
+
+    if (nextItemIndex + $state.totalShiftedItems > getMedianItemIndex() && (-1 * $state.totalShiftedItems < getTotalPageNumber() - 1 || props.circular)) {
+        step(-1);
+    }
+
+    let activeIndex = props.circular && props.value.length - 1 === $state.d_activeIndex ? 0 : nextItemIndex;
+
+    emit('update:activeIndex', activeIndex);
+
+    if (e.cancelable) {
+        e.preventDefault();
+    }
+}
+
+function onItemClick(index) {
+    stopSlideShow();
+
+    let selectedItemIndex = index;
+
+    if (selectedItemIndex !== $state.d_activeIndex) {
+        const diff = selectedItemIndex + $state.totalShiftedItems;
+        let dir = 0;
+
+        if (selectedItemIndex < $state.d_activeIndex) {
+            dir = $state.d_numVisible - diff - 1 - getMedianItemIndex();
+
+            if (dir > 0 && -1 * $state.totalShiftedItems !== 0) {
+                step(dir);
+            }
+        } else {
+            dir = getMedianItemIndex() - diff;
+
+            if (dir < 0 && -1 * $state.totalShiftedItems < getTotalPageNumber() - 1) {
+                step(dir);
+            }
         }
-    },
-    mounted() {
-        this.createStyle();
-        this.calculatePosition();
 
-        if (this.responsiveOptions) {
-            this.bindDocumentListeners();
-        }
-    },
-    updated() {
-        let totalShiftedItems = this.totalShiftedItems;
+        emit('update:activeIndex', selectedItemIndex);
+    }
+}
 
-        if (this.d_oldNumVisible !== this.d_numVisible || this.d_oldActiveItemIndex !== this.d_activeIndex) {
-            if (this.d_activeIndex <= this.getMedianItemIndex()) {
-                totalShiftedItems = 0;
-            } else if (this.value.length - this.d_numVisible + this.getMedianItemIndex() < this.d_activeIndex) {
-                totalShiftedItems = this.d_numVisible - this.value.length;
-            } else if (this.value.length - this.d_numVisible < this.d_activeIndex && this.d_numVisible % 2 === 0) {
-                totalShiftedItems = this.d_activeIndex * -1 + this.getMedianItemIndex() + 1;
-            } else {
-                totalShiftedItems = this.d_activeIndex * -1 + this.getMedianItemIndex();
-            }
+function onThumbnailKeydown(event, index) {
+    if (event.code === 'Enter' || event.code === 'NumpadEnter' || event.code === 'Space') {
+        onItemClick(index);
+        event.preventDefault();
+    }
 
-            if (totalShiftedItems !== this.totalShiftedItems) {
-                this.totalShiftedItems = totalShiftedItems;
-            }
+    switch (event.code) {
+        case 'ArrowRight':
+            onRightKey();
+            break;
 
-            this.$refs.itemsContainer.style.transform = this.isVertical ? `translate3d(0, ${totalShiftedItems * (100 / this.d_numVisible)}%, 0)` : `translate3d(${totalShiftedItems * (100 / this.d_numVisible)}%, 0, 0)`;
+        case 'ArrowLeft':
+            onLeftKey();
+            break;
 
-            if (this.d_oldActiveItemIndex !== this.d_activeIndex) {
-                document.body.setAttribute('data-p-items-hidden', 'false');
-                !this.isUnstyled && removeClass(this.$refs.itemsContainer, 'p-items-hidden');
-                this.$refs.itemsContainer.style.transition = 'transform 500ms ease 0s';
-            }
+        case 'Home':
+            onHomeKey();
+            event.preventDefault();
+            break;
 
-            this.d_oldActiveItemIndex = this.d_activeIndex;
-            this.d_oldNumVisible = this.d_numVisible;
-        }
-    },
-    beforeUnmount() {
-        if (this.responsiveOptions) {
-            this.unbindDocumentListeners();
-        }
+        case 'End':
+            onEndKey();
+            event.preventDefault();
+            break;
 
-        if (this.thumbnailsStyle) {
-            this.thumbnailsStyle.parentNode.removeChild(this.thumbnailsStyle);
-        }
-    },
-    methods: {
-        step(dir) {
-            let totalShiftedItems = this.totalShiftedItems + dir;
+        case 'ArrowUp':
+        case 'ArrowDown':
+            event.preventDefault();
+            break;
 
-            if (dir < 0 && -1 * totalShiftedItems + this.d_numVisible > this.value.length - 1) {
-                totalShiftedItems = this.d_numVisible - this.value.length;
-            } else if (dir > 0 && totalShiftedItems > 0) {
-                totalShiftedItems = 0;
-            }
+        case 'Tab':
+            onTabKey();
+            break;
 
-            if (this.circular) {
-                if (dir < 0 && this.value.length - 1 === this.d_activeIndex) {
-                    totalShiftedItems = 0;
-                } else if (dir > 0 && this.d_activeIndex === 0) {
-                    totalShiftedItems = this.d_numVisible - this.value.length;
-                }
-            }
+        default:
+            break;
+    }
+}
 
-            if (this.$refs.itemsContainer) {
-                document.body.setAttribute('data-p-items-hidden', 'false');
-                !this.isUnstyled && removeClass(this.$refs.itemsContainer, 'p-items-hidden');
-                this.$refs.itemsContainer.style.transform = this.isVertical ? `translate3d(0, ${totalShiftedItems * (100 / this.d_numVisible)}%, 0)` : `translate3d(${totalShiftedItems * (100 / this.d_numVisible)}%, 0, 0)`;
-                this.$refs.itemsContainer.style.transition = 'transform 500ms ease 0s';
-            }
+function onRightKey() {
+    const indicators = find($refs.itemsContainer, '[data-pc-section="thumbnailitem"]');
+    const activeIndex = findFocusedIndicatorIndex();
 
-            this.totalShiftedItems = totalShiftedItems;
-        },
-        stopSlideShow() {
-            if (this.slideShowActive && this.stopSlideShow) {
-                this.$emit('stop-slideshow');
-            }
-        },
-        getMedianItemIndex() {
-            let index = Math.floor(this.d_numVisible / 2);
+    changedFocusedIndicator(activeIndex, activeIndex + 1 === indicators.length ? indicators.length - 1 : activeIndex + 1);
+}
 
-            return this.d_numVisible % 2 ? index : index - 1;
-        },
-        navBackward(e) {
-            this.stopSlideShow();
+function onLeftKey() {
+    const activeIndex = findFocusedIndicatorIndex();
 
-            let prevItemIndex = this.d_activeIndex !== 0 ? this.d_activeIndex - 1 : 0;
-            let diff = prevItemIndex + this.totalShiftedItems;
+    changedFocusedIndicator(activeIndex, activeIndex - 1 <= 0 ? 0 : activeIndex - 1);
+}
 
-            if (this.d_numVisible - diff - 1 > this.getMedianItemIndex() && (-1 * this.totalShiftedItems !== 0 || this.circular)) {
-                this.step(1);
-            }
+function onHomeKey() {
+    const activeIndex = findFocusedIndicatorIndex();
 
-            let activeIndex = this.circular && this.d_activeIndex === 0 ? this.value.length - 1 : prevItemIndex;
+    changedFocusedIndicator(activeIndex, 0);
+}
 
-            this.$emit('update:activeIndex', activeIndex);
+function onEndKey() {
+    const indicators = find($refs.itemsContainer, '[data-pc-section="thumbnailitem"]');
+    const activeIndex = findFocusedIndicatorIndex();
 
-            if (e.cancelable) {
-                e.preventDefault();
-            }
-        },
-        navForward(e) {
-            this.stopSlideShow();
+    changedFocusedIndicator(activeIndex, indicators.length - 1);
+}
 
-            let nextItemIndex = this.d_activeIndex === this.value.length - 1 ? this.value.length - 1 : this.d_activeIndex + 1;
+function onTabKey() {
+    const indicators = [...find($refs.itemsContainer, '[data-pc-section="thumbnailitem"]')];
+    const highlightedIndex = indicators.findIndex((ind) => getAttribute(ind, 'data-p-active') === true);
 
-            if (nextItemIndex + this.totalShiftedItems > this.getMedianItemIndex() && (-1 * this.totalShiftedItems < this.getTotalPageNumber() - 1 || this.circular)) {
-                this.step(-1);
-            }
+    const activeIndicator = findSingle($refs.itemsContainer, '[tabindex="0"]');
 
-            let activeIndex = this.circular && this.value.length - 1 === this.d_activeIndex ? 0 : nextItemIndex;
+    const activeIndex = indicators.findIndex((ind) => ind === activeIndicator.parentElement);
 
-            this.$emit('update:activeIndex', activeIndex);
+    indicators[activeIndex].children[0].tabIndex = '-1';
+    indicators[highlightedIndex].children[0].tabIndex = '0';
+}
 
-            if (e.cancelable) {
-                e.preventDefault();
-            }
-        },
-        onItemClick(index) {
-            this.stopSlideShow();
+function findFocusedIndicatorIndex() {
+    const indicators = [...find($refs.itemsContainer, '[data-pc-section="thumbnailitem"]')];
+    const activeIndicator = findSingle($refs.itemsContainer, '[data-pc-section="thumbnailitem"] > [tabindex="0"]');
 
-            let selectedItemIndex = index;
+    return indicators.findIndex((ind) => ind === activeIndicator.parentElement);
+}
 
-            if (selectedItemIndex !== this.d_activeIndex) {
-                const diff = selectedItemIndex + this.totalShiftedItems;
-                let dir = 0;
+function changedFocusedIndicator(prevInd, nextInd) {
+    const indicators = find($refs.itemsContainer, '[data-pc-section="thumbnailitem"]');
 
-                if (selectedItemIndex < this.d_activeIndex) {
-                    dir = this.d_numVisible - diff - 1 - this.getMedianItemIndex();
+    indicators[prevInd].children[0].tabIndex = '-1';
+    indicators[nextInd].children[0].tabIndex = '0';
+    indicators[nextInd].children[0].focus();
+}
 
-                    if (dir > 0 && -1 * this.totalShiftedItems !== 0) {
-                        this.step(dir);
-                    }
-                } else {
-                    dir = this.getMedianItemIndex() - diff;
+function onTransitionEnd(e) {
+    if ($refs.itemsContainer && e.propertyName === 'transform') {
+        document.body.setAttribute('data-p-items-hidden', 'true');
+        !isUnstyled.value && addClass($refs.itemsContainer, 'p-items-hidden');
+        $refs.itemsContainer.style.transition = '';
+    }
+}
 
-                    if (dir < 0 && -1 * this.totalShiftedItems < this.getTotalPageNumber() - 1) {
-                        this.step(dir);
-                    }
-                }
+function onTouchStart(e) {
+    let touchobj = e.changedTouches[0];
 
-                this.$emit('update:activeIndex', selectedItemIndex);
-            }
-        },
-        onThumbnailKeydown(event, index) {
-            if (event.code === 'Enter' || event.code === 'NumpadEnter' || event.code === 'Space') {
-                this.onItemClick(index);
-                event.preventDefault();
-            }
+    $fields.startPos = {
+        x: touchobj.pageX,
+        y: touchobj.pageY
+    };
+}
 
-            switch (event.code) {
-                case 'ArrowRight':
-                    this.onRightKey();
-                    break;
+function onTouchMove(e) {
+    if (e.cancelable) {
+        e.preventDefault();
+    }
+}
 
-                case 'ArrowLeft':
-                    this.onLeftKey();
-                    break;
+function onTouchEnd(e) {
+    let touchobj = e.changedTouches[0];
 
-                case 'Home':
-                    this.onHomeKey();
-                    event.preventDefault();
-                    break;
+    if (props.isVertical) {
+        changePageOnTouch(e, touchobj.pageY - $fields.startPos.y);
+    } else {
+        changePageOnTouch(e, touchobj.pageX - $fields.startPos.x);
+    }
+}
 
-                case 'End':
-                    this.onEndKey();
-                    event.preventDefault();
-                    break;
+function changePageOnTouch(e, diff) {
+    const touchThreshold = 10;
 
-                case 'ArrowUp':
-                case 'ArrowDown':
-                    event.preventDefault();
-                    break;
+    if (Math.abs(diff) < touchThreshold) {
+        // only a click/tap
+        return;
+    }
+    if (diff < 0) {
+        // left
+        navForward(e);
+    } else {
+        // right
+        navBackward(e);
+    }
+}
 
-                case 'Tab':
-                    this.onTabKey();
-                    break;
+function getTotalPageNumber() {
+    return props.value.length > $state.d_numVisible ? props.value.length - $state.d_numVisible + 1 : 0;
+}
 
-                default:
-                    break;
-            }
-        },
-        onRightKey() {
-            const indicators = find(this.$refs.itemsContainer, '[data-pc-section="thumbnailitem"]');
-            const activeIndex = this.findFocusedIndicatorIndex();
+function createStyle() {
+    if (!$fields.thumbnailsStyle) {
+        $fields.thumbnailsStyle = document.createElement('style');
+        $fields.thumbnailsStyle.type = 'text/css';
+        setAttribute($fields.thumbnailsStyle, 'nonce', getPrimeVue()?.config?.csp?.nonce);
+        document.body.appendChild($fields.thumbnailsStyle);
+    }
 
-            this.changedFocusedIndicator(activeIndex, activeIndex + 1 === indicators.length ? indicators.length - 1 : activeIndex + 1);
-        },
-        onLeftKey() {
-            const activeIndex = this.findFocusedIndicatorIndex();
-
-            this.changedFocusedIndicator(activeIndex, activeIndex - 1 <= 0 ? 0 : activeIndex - 1);
-        },
-        onHomeKey() {
-            const activeIndex = this.findFocusedIndicatorIndex();
-
-            this.changedFocusedIndicator(activeIndex, 0);
-        },
-        onEndKey() {
-            const indicators = find(this.$refs.itemsContainer, '[data-pc-section="thumbnailitem"]');
-            const activeIndex = this.findFocusedIndicatorIndex();
-
-            this.changedFocusedIndicator(activeIndex, indicators.length - 1);
-        },
-        onTabKey() {
-            const indicators = [...find(this.$refs.itemsContainer, '[data-pc-section="thumbnailitem"]')];
-            const highlightedIndex = indicators.findIndex((ind) => getAttribute(ind, 'data-p-active') === true);
-
-            const activeIndicator = findSingle(this.$refs.itemsContainer, '[tabindex="0"]');
-
-            const activeIndex = indicators.findIndex((ind) => ind === activeIndicator.parentElement);
-
-            indicators[activeIndex].children[0].tabIndex = '-1';
-            indicators[highlightedIndex].children[0].tabIndex = '0';
-        },
-        findFocusedIndicatorIndex() {
-            const indicators = [...find(this.$refs.itemsContainer, '[data-pc-section="thumbnailitem"]')];
-            const activeIndicator = findSingle(this.$refs.itemsContainer, '[data-pc-section="thumbnailitem"] > [tabindex="0"]');
-
-            return indicators.findIndex((ind) => ind === activeIndicator.parentElement);
-        },
-        changedFocusedIndicator(prevInd, nextInd) {
-            const indicators = find(this.$refs.itemsContainer, '[data-pc-section="thumbnailitem"]');
-
-            indicators[prevInd].children[0].tabIndex = '-1';
-            indicators[nextInd].children[0].tabIndex = '0';
-            indicators[nextInd].children[0].focus();
-        },
-        onTransitionEnd(e) {
-            if (this.$refs.itemsContainer && e.propertyName === 'transform') {
-                document.body.setAttribute('data-p-items-hidden', 'true');
-                !this.isUnstyled && addClass(this.$refs.itemsContainer, 'p-items-hidden');
-                this.$refs.itemsContainer.style.transition = '';
-            }
-        },
-        onTouchStart(e) {
-            let touchobj = e.changedTouches[0];
-
-            this.startPos = {
-                x: touchobj.pageX,
-                y: touchobj.pageY
-            };
-        },
-        onTouchMove(e) {
-            if (e.cancelable) {
-                e.preventDefault();
-            }
-        },
-        onTouchEnd(e) {
-            let touchobj = e.changedTouches[0];
-
-            if (this.isVertical) {
-                this.changePageOnTouch(e, touchobj.pageY - this.startPos.y);
-            } else {
-                this.changePageOnTouch(e, touchobj.pageX - this.startPos.x);
-            }
-        },
-        changePageOnTouch(e, diff) {
-            const touchThreshold = 10
-
-            if(Math.abs(diff) < touchThreshold) {
-                // only a click/tap
-                return;
-            }
-            if (diff < 0) {
-                // left
-                this.navForward(e);
-            } else {
-                // right
-                this.navBackward(e);
-            }
-        },
-        getTotalPageNumber() {
-            return this.value.length > this.d_numVisible ? this.value.length - this.d_numVisible + 1 : 0;
-        },
-        createStyle() {
-            if (!this.thumbnailsStyle) {
-                this.thumbnailsStyle = document.createElement('style');
-                this.thumbnailsStyle.type = 'text/css';
-                setAttribute(this.thumbnailsStyle, 'nonce', this.$primevue?.config?.csp?.nonce);
-                document.body.appendChild(this.thumbnailsStyle);
-            }
-
-            let innerHTML = `
-                #${this.containerId} [data-pc-section="thumbnailitem"] {
-                    flex: 1 0 ${100 / this.d_numVisible}%
+    let innerHTML = `
+                #${props.containerId} [data-pc-section="thumbnailitem"] {
+                    flex: 1 0 ${100 / $state.d_numVisible}%
                 }
             `;
 
-            if (this.responsiveOptions && !this.isUnstyled) {
-                this.sortedResponsiveOptions = [...this.responsiveOptions];
-                const comparer = localeComparator();
+    if (props.responsiveOptions && !isUnstyled.value) {
+        $fields.sortedResponsiveOptions = [...props.responsiveOptions];
+        const comparer = localeComparator();
 
-                this.sortedResponsiveOptions.sort((data1, data2) => {
-                    const value1 = data1.breakpoint;
-                    const value2 = data2.breakpoint;
+        $fields.sortedResponsiveOptions.sort((data1, data2) => {
+            const value1 = data1.breakpoint;
+            const value2 = data2.breakpoint;
 
-                    return sort(value1, value2, -1, comparer);
-                });
+            return sort(value1, value2, -1, comparer);
+        });
 
-                for (let i = 0; i < this.sortedResponsiveOptions.length; i++) {
-                    let res = this.sortedResponsiveOptions[i];
+        for (let i = 0; i < $fields.sortedResponsiveOptions.length; i++) {
+            let res = $fields.sortedResponsiveOptions[i];
 
-                    innerHTML += `
+            innerHTML += `
                         @media screen and (max-width: ${res.breakpoint}) {
-                            #${this.containerId} .p-galleria-thumbnail-item {
+                            #${props.containerId} .p-galleria-thumbnail-item {
                                 flex: 1 0 ${100 / res.numVisible}%
                             }
                         }
                     `;
-                }
-            }
-
-            this.thumbnailsStyle.innerHTML = innerHTML;
-        },
-        calculatePosition() {
-            if (this.$refs.itemsContainer && this.sortedResponsiveOptions) {
-                let windowWidth = window.innerWidth;
-                let matchedResponsiveData = {
-                    numVisible: this.numVisible
-                };
-
-                for (let i = 0; i < this.sortedResponsiveOptions.length; i++) {
-                    let res = this.sortedResponsiveOptions[i];
-
-                    if (parseInt(res.breakpoint, 10) >= windowWidth) {
-                        matchedResponsiveData = res;
-                    }
-                }
-
-                if (this.d_numVisible !== matchedResponsiveData.numVisible) {
-                    this.d_numVisible = matchedResponsiveData.numVisible;
-                }
-            }
-        },
-        bindDocumentListeners() {
-            if (!this.documentResizeListener) {
-                this.documentResizeListener = () => {
-                    this.calculatePosition();
-                };
-
-                window.addEventListener('resize', this.documentResizeListener);
-            }
-        },
-        unbindDocumentListeners() {
-            if (this.documentResizeListener) {
-                window.removeEventListener('resize', this.documentResizeListener);
-                this.documentResizeListener = null;
-            }
-        },
-
-        firstItemAciveIndex() {
-            return this.totalShiftedItems * -1;
-        },
-        lastItemActiveIndex() {
-            return this.firstItemAciveIndex() + this.d_numVisible - 1;
-        },
-        isItemActive(index) {
-            return this.firstItemAciveIndex() <= index && this.lastItemActiveIndex() >= index;
-        },
-        ariaPageLabel(value) {
-            return this.$primevue.config.locale.aria ? this.$primevue.config.locale.aria.pageLabel.replace(/{page}/g, value) : undefined;
         }
-    },
-    computed: {
-        ariaPrevButtonLabel() {
-            return this.$primevue.config.locale.aria ? this.$primevue.config.locale.aria.prevPageLabel : undefined;
-        },
-        ariaNextButtonLabel() {
-            return this.$primevue.config.locale.aria ? this.$primevue.config.locale.aria.nextPageLabel : undefined;
-        },
-        isNavBackwardDisabled() {
-            return (!this.circular && this.d_activeIndex === 0) || this.value.length <= this.d_numVisible;
-        },
-        isNavForwardDisabled() {
-            return (!this.circular && this.d_activeIndex === this.value.length - 1) || this.value.length <= this.d_numVisible;
-        }
-    },
-    components: {
-        ChevronLeftIcon: ChevronLeftIcon,
-        ChevronRightIcon: ChevronRightIcon,
-        ChevronUpIcon: ChevronUpIcon,
-        ChevronDownIcon: ChevronDownIcon
-    },
-    directives: {
-        ripple: Ripple
     }
-};
+
+    $fields.thumbnailsStyle.innerHTML = innerHTML;
+}
+
+function calculatePosition() {
+    if ($refs.itemsContainer && $fields.sortedResponsiveOptions) {
+        let windowWidth = window.innerWidth;
+        let matchedResponsiveData = {
+            numVisible: props.numVisible
+        };
+
+        for (let i = 0; i < $fields.sortedResponsiveOptions.length; i++) {
+            let res = $fields.sortedResponsiveOptions[i];
+
+            if (parseInt(res.breakpoint, 10) >= windowWidth) {
+                matchedResponsiveData = res;
+            }
+        }
+
+        if ($state.d_numVisible !== matchedResponsiveData.numVisible) {
+            $state.d_numVisible = matchedResponsiveData.numVisible;
+        }
+    }
+}
+
+function bindDocumentListeners() {
+    if (!$fields.documentResizeListener) {
+        $fields.documentResizeListener = () => {
+            calculatePosition();
+        };
+
+        window.addEventListener('resize', $fields.documentResizeListener);
+    }
+}
+
+function unbindDocumentListeners() {
+    if ($fields.documentResizeListener) {
+        window.removeEventListener('resize', $fields.documentResizeListener);
+        $fields.documentResizeListener = null;
+    }
+}
+
+function firstItemAciveIndex() {
+    return $state.totalShiftedItems * -1;
+}
+
+function lastItemActiveIndex() {
+    return firstItemAciveIndex() + $state.d_numVisible - 1;
+}
+
+function isItemActive(index) {
+    return firstItemAciveIndex() <= index && lastItemActiveIndex() >= index;
+}
+
+function ariaPageLabel(value) {
+    return getPrimeVue().config.locale.aria ? getPrimeVue().config.locale.aria.pageLabel.replace(/{page}/g, value) : undefined;
+}
+
+register({
+    ariaPrevButtonLabel,
+    ariaNextButtonLabel,
+    isNavBackwardDisabled,
+    isNavForwardDisabled,
+    step,
+    stopSlideShow,
+    getMedianItemIndex,
+    navBackward,
+    navForward,
+    onItemClick,
+    onThumbnailKeydown,
+    onRightKey,
+    onLeftKey,
+    onHomeKey,
+    onEndKey,
+    onTabKey,
+    findFocusedIndicatorIndex,
+    changedFocusedIndicator,
+    onTransitionEnd,
+    onTouchStart,
+    onTouchMove,
+    onTouchEnd,
+    changePageOnTouch,
+    getTotalPageNumber,
+    createStyle,
+    calculatePosition,
+    bindDocumentListeners,
+    unbindDocumentListeners,
+    firstItemAciveIndex,
+    lastItemActiveIndex,
+    isItemActive,
+    ariaPageLabel,
+    $fields
+});
+
+watch(
+    () => props.numVisible,
+    (newValue, oldValue) => {
+        $state.d_numVisible = newValue;
+        $state.d_oldNumVisible = oldValue;
+    }
+);
+watch(
+    () => props.activeIndex,
+    (newValue, oldValue) => {
+        $state.d_activeIndex = newValue;
+        $state.d_oldActiveItemIndex = oldValue;
+    }
+);
+
+finishSetup();
+
+onMounted(() => {
+    createStyle();
+    calculatePosition();
+
+    if (props.responsiveOptions) {
+        bindDocumentListeners();
+    }
+});
+onUpdated(() => {
+    let totalShiftedItems = $state.totalShiftedItems;
+
+    if ($state.d_oldNumVisible !== $state.d_numVisible || $state.d_oldActiveItemIndex !== $state.d_activeIndex) {
+        if ($state.d_activeIndex <= getMedianItemIndex()) {
+            totalShiftedItems = 0;
+        } else if (props.value.length - $state.d_numVisible + getMedianItemIndex() < $state.d_activeIndex) {
+            totalShiftedItems = $state.d_numVisible - props.value.length;
+        } else if (props.value.length - $state.d_numVisible < $state.d_activeIndex && $state.d_numVisible % 2 === 0) {
+            totalShiftedItems = $state.d_activeIndex * -1 + getMedianItemIndex() + 1;
+        } else {
+            totalShiftedItems = $state.d_activeIndex * -1 + getMedianItemIndex();
+        }
+
+        if (totalShiftedItems !== $state.totalShiftedItems) {
+            $state.totalShiftedItems = totalShiftedItems;
+        }
+
+        $refs.itemsContainer.style.transform = props.isVertical ? `translate3d(0, ${totalShiftedItems * (100 / $state.d_numVisible)}%, 0)` : `translate3d(${totalShiftedItems * (100 / $state.d_numVisible)}%, 0, 0)`;
+
+        if ($state.d_oldActiveItemIndex !== $state.d_activeIndex) {
+            document.body.setAttribute('data-p-items-hidden', 'false');
+            !isUnstyled.value && removeClass($refs.itemsContainer, 'p-items-hidden');
+            $refs.itemsContainer.style.transition = 'transform 500ms ease 0s';
+        }
+
+        $state.d_oldActiveItemIndex = $state.d_activeIndex;
+        $state.d_oldNumVisible = $state.d_numVisible;
+    }
+});
+onBeforeUnmount(() => {
+    if (props.responsiveOptions) {
+        unbindDocumentListeners();
+    }
+
+    if ($fields.thumbnailsStyle) {
+        $fields.thumbnailsStyle.parentNode.removeChild($fields.thumbnailsStyle);
+    }
+});
 </script>

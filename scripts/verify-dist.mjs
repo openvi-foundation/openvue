@@ -3,8 +3,9 @@ import path, { dirname } from 'path';
 import { fileURLToPath } from 'url';
 
 // Fails the build when a packages/*/dist artifact still references the old
-// package names. Published npm content is immutable, so a residual that
-// slips into a release can only be fixed by a full version bump — catch it here.
+// package names, or a raw .vue file imports a file that is not shipped. Published
+// npm content is immutable, so a mistake that slips into a release can only be
+// fixed by a full version bump — catch it here.
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const PACKAGES_DIR = path.resolve(__dirname, '../packages');
@@ -40,7 +41,16 @@ for (const pkg of fs.readdirSync(PACKAGES_DIR, { withFileTypes: true })) {
     for (const file of walk(dist)) {
         if (file.endsWith('.map') || !CODE_EXTENSIONS.has(path.extname(file))) continue;
 
-        const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+        const text = fs.readFileSync(file, 'utf8');
+        const lines = text.split(/\r?\n/);
+
+        if (file.endsWith('.vue')) {
+            for (const [, id] of text.matchAll(/from '(\.[^']+)'/g)) {
+                const target = path.resolve(path.dirname(file), id);
+
+                if (!['', '.js', '.ts'].some((ext) => fs.existsSync(target + ext))) findings.push(`${path.relative(PACKAGES_DIR, file)} [missing file] ${id}`);
+            }
+        }
 
         lines.forEach((line, i) => {
             for (const { name, regex } of RESIDUAL_PATTERNS) {
@@ -54,7 +64,7 @@ for (const pkg of fs.readdirSync(PACKAGES_DIR, { withFileTypes: true })) {
 }
 
 if (findings.length) {
-    console.error(`verify-dist: found ${findings.length} residual primevue reference(s) in built packages:\n`);
+    console.error(`verify-dist: found ${findings.length} broken reference(s) in built packages:\n`);
     findings.forEach((f) => console.error(`  ${f}`));
     console.error('\nThese would ship broken imports to npm. Fix the source or generator that produced them and rebuild.');
     process.exit(1);

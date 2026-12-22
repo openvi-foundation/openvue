@@ -51,115 +51,92 @@
     </table>
 </template>
 
-<script>
+<script setup>
 import { isAttributeEquals } from '@openuxkit/utils/dom';
-import BaseComponent from '@openvue/core/basecomponent';
+import { useComponent } from '@openvue/core/usecomponent';
 import ChevronDownIcon from '@openvue/icons/chevrondown';
 import ChevronUpIcon from '@openvue/icons/chevronup';
+import { computed } from 'vue';
+import { organizationChartNodeProps, organizationChartNodeEmits } from './BaseOrganizationChartNode.js';
 
-export default {
-    name: 'OrganizationChartNode',
-    hostName: 'OrganizationChart',
-    extends: BaseComponent,
-    emits: ['node-click', 'node-toggle'],
-    props: {
-        node: {
-            type: null,
-            default: null
-        },
-        templates: {
-            type: null,
-            default: null
-        },
-        collapsible: {
-            type: Boolean,
-            default: false
-        },
-        collapsedKeys: {
-            type: null,
-            default: null
-        },
-        selectionKeys: {
-            type: null,
-            default: null
-        },
-        selectionMode: {
-            type: String,
-            default: null
-        }
-    },
-    methods: {
-        getPTOptions(key) {
-            return this.ptm(key, {
-                context: {
-                    expanded: this.expanded,
-                    selectable: this.selectable,
-                    selected: this.selected,
-                    toggleable: this.toggleable,
-                    active: this.selected
-                }
-            });
-        },
-        getNodeOptions(lineTop, key) {
-            return this.ptm(key, {
-                context: {
-                    lineTop
-                }
-            });
-        },
-        onNodeClick(event) {
-            if (isAttributeEquals(event.target, 'data-pc-section', 'nodetogglebutton') || isAttributeEquals(event.target, 'data-pc-section', 'nodetogglebuttonicon')) {
-                return;
-            }
+defineOptions({ name: 'OrganizationChartNode', components: { ChevronDownIcon, ChevronUpIcon } });
 
-            if (this.selectionMode) {
-                this.$emit('node-click', this.node);
-            }
-        },
-        onChildNodeClick(node) {
-            this.$emit('node-click', node);
-        },
-        toggleNode() {
-            this.$emit('node-toggle', this.node);
-        },
-        onChildNodeToggle(node) {
-            this.$emit('node-toggle', node);
-        },
-        onKeydown(event) {
-            if (event.code === 'Enter' || event.code === 'NumpadEnter' || event.code === 'Space') {
-                this.toggleNode();
-                event.preventDefault();
-            }
+const props = defineProps(organizationChartNodeProps);
+const emit = defineEmits(organizationChartNodeEmits);
+const { cx, ptm, finishSetup } = useComponent({ name: 'OrganizationChartNode', props, hostName: 'OrganizationChart' });
+
+const leaf = computed(() => {
+    return props.node.leaf === false ? false : !(props.node.children && props.node.children.length);
+});
+const colspan = computed(() => {
+    return props.node.children && props.node.children.length ? props.node.children.length * 2 : null;
+});
+const childStyle = computed(() => {
+    return {
+        visibility: !leaf.value && expanded.value ? 'inherit' : 'hidden'
+    };
+});
+const expanded = computed(() => {
+    return props.collapsedKeys[props.node.key] === undefined;
+});
+const selectable = computed(() => {
+    return props.selectionMode && props.node.selectable !== false;
+});
+const selected = computed(() => {
+    return selectable.value && props.selectionKeys && props.selectionKeys[props.node.key] === true;
+});
+const toggleable = computed(() => {
+    return props.collapsible && props.node.collapsible !== false && !leaf.value;
+});
+
+function getPTOptions(key) {
+    return ptm(key, {
+        context: {
+            expanded: expanded.value,
+            selectable: selectable.value,
+            selected: selected.value,
+            toggleable: toggleable.value,
+            active: selected.value
         }
-    },
-    computed: {
-        leaf() {
-            return this.node.leaf === false ? false : !(this.node.children && this.node.children.length);
-        },
-        colspan() {
-            return this.node.children && this.node.children.length ? this.node.children.length * 2 : null;
-        },
-        childStyle() {
-            return {
-                visibility: !this.leaf && this.expanded ? 'inherit' : 'hidden'
-            };
-        },
-        expanded() {
-            return this.collapsedKeys[this.node.key] === undefined;
-        },
-        selectable() {
-            return this.selectionMode && this.node.selectable !== false;
-        },
-        selected() {
-            return this.selectable && this.selectionKeys && this.selectionKeys[this.node.key] === true;
-        },
-        toggleable() {
-            return this.collapsible && this.node.collapsible !== false && !this.leaf;
+    });
+}
+
+function getNodeOptions(lineTop, key) {
+    return ptm(key, {
+        context: {
+            lineTop
         }
-    },
-    components: {
-        ChevronDownIcon: ChevronDownIcon,
-        ChevronUpIcon: ChevronUpIcon
+    });
+}
+
+function onNodeClick(event) {
+    if (isAttributeEquals(event.target, 'data-pc-section', 'nodetogglebutton') || isAttributeEquals(event.target, 'data-pc-section', 'nodetogglebuttonicon')) {
+        return;
     }
-};
+
+    if (props.selectionMode) {
+        emit('node-click', props.node);
+    }
+}
+
+function onChildNodeClick(node) {
+    emit('node-click', node);
+}
+
+function toggleNode() {
+    emit('node-toggle', props.node);
+}
+
+function onChildNodeToggle(node) {
+    emit('node-toggle', node);
+}
+
+function onKeydown(event) {
+    if (event.code === 'Enter' || event.code === 'NumpadEnter' || event.code === 'Space') {
+        toggleNode();
+        event.preventDefault();
+    }
+}
+
+finishSetup({ leaf, colspan, childStyle, expanded, selectable, selected, toggleable, getPTOptions, getNodeOptions, onNodeClick, onChildNodeClick, toggleNode, onChildNodeToggle, onKeydown });
 </script>

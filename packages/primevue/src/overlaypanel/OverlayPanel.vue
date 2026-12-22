@@ -1,11 +1,6 @@
 <script>
+import { defineComponentAlias } from '@openvue/core/usecomponent';
 import Popover from 'openvue/popover';
 
-export default {
-    name: 'OverlayPanel',
-    extends: Popover,
-    mounted() {
-        console.warn('Deprecated since v4. Use Popover component instead.');
-    }
-};
+export default defineComponentAlias(Popover, 'OverlayPanel', 'Deprecated since v4. Use Popover component instead.');
 </script>

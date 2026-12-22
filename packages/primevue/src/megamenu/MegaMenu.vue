@@ -14,7 +14,7 @@
                 :aria-haspopup="model.length && model.length > 0 ? true : false"
                 :aria-expanded="mobileActive"
                 :aria-controls="$id"
-                :aria-label="$primevue.config.locale.aria?.navigation"
+                :aria-label="getPrimeVue().config.locale.aria?.navigation"
                 @click="menuButtonClick($event)"
                 @keydown="menuButtonKeydown($event)"
                 v-bind="ptm('button')"
@@ -58,651 +58,775 @@
     </div>
 </template>
 
-<script>
+<script setup>
 import { findSingle, focus, isTouchDevice } from '@openuxkit/utils/dom';
 import { findLastIndex, isEmpty, isNotEmpty, isPrintableCharacter, resolve } from '@openuxkit/utils/object';
 import { ZIndex } from '@openuxkit/utils/zindex';
+import { useComponent, useTemplateRefs } from '@openvue/core/usecomponent';
 import { SafeTriangle } from '@openvue/core/utils';
 import BarsIcon from '@openvue/icons/bars';
-import BaseMegaMenu from './BaseMegaMenu.vue';
+import MegaMenuStyle from 'openvue/megamenu/style';
+import { computed, onBeforeUnmount, onMounted, reactive, toRefs, watch } from 'vue';
+import { megaMenuProps, megaMenuEmits } from './BaseMegaMenu.js';
 import MegaMenuSub from './MegaMenuSub.vue';
 
-export default {
-    name: 'MegaMenu',
-    extends: BaseMegaMenu,
-    inheritAttrs: false,
-    emits: ['focus', 'blur'],
-    outsideClickListener: null,
-    resizeListener: null,
-    matchMediaListener: null,
-    safeTriangle: null,
-    container: null,
-    menubar: null,
-    searchTimeout: null,
-    searchValue: null,
-    data() {
-        return {
-            mobileActive: false,
-            focused: false,
-            focusedItemInfo: { index: -1, key: '', parentKey: '' },
-            activeItem: null,
-            dirty: false,
-            query: null,
-            queryMatches: false
-        };
-    },
-    watch: {
-        activeItem(newItem) {
-            if (isNotEmpty(newItem)) {
-                this.bindOutsideClickListener();
-                this.bindResizeListener();
-                this.bindSafeTriangle();
-            } else {
-                this.unbindOutsideClickListener();
-                this.unbindResizeListener();
-                this.unbindSafeTriangle();
-            }
-        }
-    },
-    mounted() {
-        this.bindMatchMediaListener();
-    },
-    beforeUnmount() {
-        this.mobileActive = false;
-        this.unbindOutsideClickListener();
-        this.unbindResizeListener();
-        this.unbindMatchMediaListener();
-        this.unbindSafeTriangle();
-    },
-    methods: {
-        getItemProp(item, name) {
-            return item ? resolve(item[name]) : undefined;
-        },
-        getItemLabel(item) {
-            return this.getItemProp(item, 'label');
-        },
-        isItemDisabled(item) {
-            return this.getItemProp(item, 'disabled');
-        },
-        isItemVisible(item) {
-            return this.getItemProp(item, 'visible') !== false;
-        },
-        isItemGroup(item) {
-            return isNotEmpty(this.getItemProp(item, 'items'));
-        },
-        isItemSeparator(item) {
-            return this.getItemProp(item, 'separator');
-        },
-        getProccessedItemLabel(processedItem) {
-            return processedItem ? this.getItemLabel(processedItem.item) : undefined;
-        },
-        isProccessedItemGroup(processedItem) {
-            return processedItem && isNotEmpty(processedItem.items);
-        },
-        toggle(event) {
-            if (this.mobileActive) {
-                this.mobileActive = false;
-                ZIndex.clear(this.menubar);
-                this.hide();
-            } else {
-                this.mobileActive = true;
-                ZIndex.set('menu', this.menubar, this.$primevue.config.zIndex.menu);
-                setTimeout(() => {
-                    this.show();
-                }, 1);
-            }
-
-            this.bindOutsideClickListener();
-            event.preventDefault();
-        },
-        show() {
-            this.focusedItemInfo = { index: this.findFirstFocusedItemIndex(), level: 0, parentKey: '' };
-
-            focus(this.menubar);
-        },
-        hide(event, isFocus) {
-            if (this.mobileActive) {
-                this.mobileActive = false;
-                setTimeout(() => {
-                    focus(this.$refs.menubutton, { preventScroll: true });
-                }, 1);
-            }
-
-            this.activeItem = null;
-            this.focusedItemInfo = { index: -1, key: '', parentKey: '' };
-
-            isFocus && focus(this.menubar);
-            this.dirty = false;
-        },
-        onFocus(event) {
-            this.focused = true;
-
-            if (this.focusedItemInfo.index === -1) {
-                const index = this.findFirstFocusedItemIndex();
-                const processedItem = this.findVisibleItem(index);
-
-                this.focusedItemInfo = { index, key: processedItem.key, parentKey: processedItem.parentKey };
-            }
-
-            this.$emit('focus', event);
-        },
-        onBlur(event) {
-            this.focused = false;
-            this.focusedItemInfo = { index: -1, key: '', parentKey: '' };
-            this.searchValue = '';
-            this.dirty = false;
-            this.$emit('blur', event);
-        },
-        onKeyDown(event) {
-            if (this.disabled) {
-                event.preventDefault();
-
-                return;
-            }
-
-            const metaKey = event.metaKey || event.ctrlKey;
-
-            this.safeTriangle && this.safeTriangle.cancel();
-
-            switch (event.code) {
-                case 'ArrowDown':
-                    this.onArrowDownKey(event);
-                    break;
-
-                case 'ArrowUp':
-                    this.onArrowUpKey(event);
-                    break;
-
-                case 'ArrowLeft':
-                    this.onArrowLeftKey(event);
-                    break;
-
-                case 'ArrowRight':
-                    this.onArrowRightKey(event);
-                    break;
-
-                case 'Home':
-                    this.onHomeKey(event);
-                    break;
-
-                case 'End':
-                    this.onEndKey(event);
-                    break;
-
-                case 'Space':
-                    this.onSpaceKey(event);
-                    break;
-
-                case 'Enter':
-                case 'NumpadEnter':
-                    this.onEnterKey(event);
-                    break;
-
-                case 'Escape':
-                    this.onEscapeKey(event);
-                    break;
-
-                case 'Tab':
-                    this.onTabKey(event);
-                    break;
-
-                case 'PageDown':
-                case 'PageUp':
-                case 'Backspace':
-                case 'ShiftLeft':
-                case 'ShiftRight':
-                    //NOOP
-                    break;
-
-                default:
-                    if (!metaKey && isPrintableCharacter(event.key)) {
-                        this.searchItems(event, event.key);
-                    }
-
-                    break;
-            }
-        },
-        onItemChange(event) {
-            const { processedItem, isFocus } = event;
-
-            if (isEmpty(processedItem)) return;
-
-            const { index, key, parentKey, items } = processedItem;
-            const grouped = isNotEmpty(items);
-
-            grouped && (this.activeItem = processedItem);
-            this.focusedItemInfo = { index, key, parentKey };
-
-            grouped && (this.dirty = true);
-            isFocus && focus(this.menubar);
-        },
-        onItemClick(event) {
-            this.safeTriangle && this.safeTriangle.cancel();
-
-            const { originalEvent, processedItem } = event;
-            const grouped = this.isProccessedItemGroup(processedItem);
-            const root = isEmpty(processedItem.parent);
-            const selected = this.isSelected(processedItem);
-
-            if (selected) {
-                const { index, key, parentKey } = processedItem;
-
-                this.activeItem = null;
-                this.focusedItemInfo = { index, key, parentKey };
-
-                this.dirty = !root;
-
-                if (!this.mobileActive) {
-                    focus(this.menubar, { preventScroll: true });
-                }
-            } else {
-                if (grouped) {
-                    this.onItemChange(event);
-                } else {
-                    this.hide(originalEvent);
-                }
-            }
-        },
-        onItemMouseEnter(event) {
-            if (!this.mobileActive && this.dirty && !this.deferItemChange(event)) {
-                this.onItemChange(event);
-            }
-        },
-        deferItemChange(event) {
-            const { originalEvent, processedItem } = event;
-            const activeItem = this.activeItem;
-            const overlay = activeItem && activeItem.parentKey === processedItem.parentKey && activeItem.key !== processedItem.key ? findSingle(this.menubar, `[id="${this.$id}_${activeItem.key}"] > [data-pc-section="overlay"]`) : null;
-
-            return !!this.safeTriangle && this.safeTriangle.defer(originalEvent, overlay, () => this.onItemChange(event));
-        },
-        menuButtonClick(event) {
-            this.toggle(event);
-        },
-        menuButtonKeydown(event) {
-            (event.code === 'Enter' || event.code === 'NumpadEnter' || event.code === 'Space') && this.menuButtonClick(event);
-        },
-        onArrowDownKey(event) {
-            if (this.horizontal) {
-                if (isNotEmpty(this.activeItem) && this.activeItem.key === this.focusedItemInfo.key) {
-                    this.focusedItemInfo = { index: -1, key: '', parentKey: this.activeItem.key };
-                } else {
-                    const processedItem = this.findVisibleItem(this.focusedItemInfo.index);
-                    const grouped = this.isProccessedItemGroup(processedItem);
-
-                    if (grouped) {
-                        this.onItemChange({ originalEvent: event, processedItem });
-                        this.focusedItemInfo = { index: -1, key: processedItem.key, parentKey: processedItem.parentKey };
-                        this.searchValue = '';
-                    }
-                }
-            }
-
-            const itemIndex = this.focusedItemInfo.index !== -1 ? this.findNextItemIndex(this.focusedItemInfo.index) : this.findFirstFocusedItemIndex();
-
-            this.changeFocusedItemInfo(event, itemIndex);
-            event.preventDefault();
-        },
-        onArrowUpKey(event) {
-            if (event.altKey && this.horizontal) {
-                if (this.focusedItemInfo.index !== -1) {
-                    const processedItem = this.findVisibleItem(this.focusedItemInfo.index);
-                    const grouped = this.isProccessedItemGroup(processedItem);
-
-                    if (!grouped && isNotEmpty(this.activeItem)) {
-                        if (this.focusedItemInfo.index === 0) {
-                            this.focusedItemInfo = { index: this.activeItem.index, key: this.activeItem.key, parentKey: this.activeItem.parentKey };
-                            this.activeItem = null;
-                        } else {
-                            this.changeFocusedItemInfo(event, this.findFirstItemIndex());
-                        }
-                    }
-                }
-
-                event.preventDefault();
-            } else {
-                const itemIndex = this.focusedItemInfo.index !== -1 ? this.findPrevItemIndex(this.focusedItemInfo.index) : this.findLastFocusedItemIndex();
-
-                this.changeFocusedItemInfo(event, itemIndex);
-                event.preventDefault();
-            }
-        },
-        onArrowLeftKey(event) {
-            const processedItem = this.findVisibleItem(this.focusedItemInfo.index);
-            const grouped = this.isProccessedItemGroup(processedItem);
-
-            if (grouped) {
-                if (this.horizontal) {
-                    const itemIndex = this.focusedItemInfo.index !== -1 ? this.findPrevItemIndex(this.focusedItemInfo.index) : this.findLastFocusedItemIndex();
-
-                    this.changeFocusedItemInfo(event, itemIndex);
-                }
-            } else {
-                if (this.vertical && isNotEmpty(this.activeItem)) {
-                    if (processedItem.columnIndex === 0) {
-                        this.focusedItemInfo = { index: this.activeItem.index, key: this.activeItem.key, parentKey: this.activeItem.parentKey };
-                        this.activeItem = null;
-                    }
-                }
-
-                const columnIndex = processedItem.columnIndex - 1;
-                const itemIndex = this.visibleItems.findIndex((item) => item.columnIndex === columnIndex);
-
-                itemIndex !== -1 && this.changeFocusedItemInfo(event, itemIndex);
-            }
-
-            event.preventDefault();
-        },
-        onArrowRightKey(event) {
-            const processedItem = this.findVisibleItem(this.focusedItemInfo.index);
-            const grouped = this.isProccessedItemGroup(processedItem);
-
-            if (grouped) {
-                if (this.vertical) {
-                    if (isNotEmpty(this.activeItem) && this.activeItem.key === processedItem.key) {
-                        this.focusedItemInfo = { index: -1, key: '', parentKey: this.activeItem.key };
-                    } else {
-                        const processedItem = this.findVisibleItem(this.focusedItemInfo.index);
-                        const grouped = this.isProccessedItemGroup(processedItem);
-
-                        if (grouped) {
-                            this.onItemChange({ originalEvent: event, processedItem });
-                            this.focusedItemInfo = { index: -1, key: processedItem.key, parentKey: processedItem.parentKey };
-                            this.searchValue = '';
-                        }
-                    }
-                }
-
-                const itemIndex = this.focusedItemInfo.index !== -1 ? this.findNextItemIndex(this.focusedItemInfo.index) : this.findFirstFocusedItemIndex();
-
-                this.changeFocusedItemInfo(event, itemIndex);
-            } else {
-                const columnIndex = processedItem.columnIndex + 1;
-                const itemIndex = this.visibleItems.findIndex((item) => item.columnIndex === columnIndex);
-
-                itemIndex !== -1 && this.changeFocusedItemInfo(event, itemIndex);
-            }
-
-            event.preventDefault();
-        },
-        onHomeKey(event) {
-            this.changeFocusedItemInfo(event, this.findFirstItemIndex());
-            event.preventDefault();
-        },
-        onEndKey(event) {
-            this.changeFocusedItemInfo(event, this.findLastItemIndex());
-            event.preventDefault();
-        },
-        onEnterKey(event) {
-            if (this.focusedItemInfo.index !== -1) {
-                const element = findSingle(this.menubar, `li[id="${`${this.focusedItemId}`}"]`);
-                const anchorElement = element && findSingle(element, 'a[data-pc-section="itemlink"]');
-
-                anchorElement ? anchorElement.click() : element && element.click();
-
-                const processedItem = this.visibleItems[this.focusedItemInfo.index];
-                const grouped = this.isProccessedItemGroup(processedItem);
-
-                !grouped && this.changeFocusedItemInfo(event, this.findFirstFocusedItemIndex());
-            }
-
-            event.preventDefault();
-        },
-        onSpaceKey(event) {
-            this.onEnterKey(event);
-        },
-        onEscapeKey(event) {
-            if (isNotEmpty(this.activeItem)) {
-                this.focusedItemInfo = { index: this.activeItem.index, key: this.activeItem.key };
-                this.activeItem = null;
-            }
-
-            event.preventDefault();
-        },
-        onTabKey(event) {
-            if (this.focusedItemInfo.index !== -1) {
-                const processedItem = this.findVisibleItem(this.focusedItemInfo.index);
-                const grouped = this.isProccessedItemGroup(processedItem);
-
-                !grouped && this.onItemChange({ originalEvent: event, processedItem });
-            }
-
-            this.hide();
-        },
-        bindOutsideClickListener() {
-            if (!this.outsideClickListener) {
-                this.outsideClickListener = (event) => {
-                    const isOutsideContainer = this.container && !this.container.contains(event.target);
-                    const isOutsideTarget = !(this.target && (this.target === event.target || this.target.contains(event.target)));
-
-                    if (isOutsideContainer && isOutsideTarget) {
-                        this.hide();
-                    }
-                };
-
-                document.addEventListener('click', this.outsideClickListener, true);
-            }
-        },
-        unbindOutsideClickListener() {
-            if (this.outsideClickListener) {
-                document.removeEventListener('click', this.outsideClickListener, true);
-                this.outsideClickListener = null;
-            }
-        },
-        bindResizeListener() {
-            if (!this.resizeListener) {
-                this.resizeListener = (event) => {
-                    if (!isTouchDevice()) {
-                        this.hide(event, true);
-                    }
-
-                    this.mobileActive = false;
-                };
-
-                window.addEventListener('resize', this.resizeListener);
-            }
-        },
-        unbindResizeListener() {
-            if (this.resizeListener) {
-                window.removeEventListener('resize', this.resizeListener);
-                this.resizeListener = null;
-            }
-        },
-        bindSafeTriangle() {
-            if (!this.safeTriangle) {
-                this.safeTriangle = new SafeTriangle();
-            }
-
-            this.safeTriangle.bind();
-        },
-        unbindSafeTriangle() {
-            if (this.safeTriangle) {
-                this.safeTriangle.unbind();
-            }
-        },
-        bindMatchMediaListener() {
-            if (!this.matchMediaListener) {
-                const query = matchMedia(`(max-width: ${this.breakpoint})`);
-
-                this.query = query;
-                this.queryMatches = query.matches;
-
-                this.matchMediaListener = () => {
-                    this.queryMatches = query.matches;
-                    this.mobileActive = false;
-                };
-
-                this.query.addEventListener('change', this.matchMediaListener);
-            }
-        },
-        unbindMatchMediaListener() {
-            if (this.matchMediaListener) {
-                this.query.removeEventListener('change', this.matchMediaListener);
-                this.matchMediaListener = null;
-            }
-        },
-        isItemMatched(processedItem) {
-            return this.isValidItem(processedItem) && this.getProccessedItemLabel(processedItem)?.toLocaleLowerCase().startsWith(this.searchValue.toLocaleLowerCase());
-        },
-        isValidItem(processedItem) {
-            return !!processedItem && !this.isItemDisabled(processedItem.item) && !this.isItemSeparator(processedItem.item) && this.isItemVisible(processedItem.item);
-        },
-        isValidSelectedItem(processedItem) {
-            return this.isValidItem(processedItem) && this.isSelected(processedItem);
-        },
-        isSelected(processedItem) {
-            return isNotEmpty(this.activeItem) ? this.activeItem.key === processedItem.key : false;
-        },
-        findFirstItemIndex() {
-            return this.visibleItems.findIndex((processedItem) => this.isValidItem(processedItem));
-        },
-        findLastItemIndex() {
-            return findLastIndex(this.visibleItems, (processedItem) => this.isValidItem(processedItem));
-        },
-        findNextItemIndex(index) {
-            const matchedItemIndex = index < this.visibleItems.length - 1 ? this.visibleItems.slice(index + 1).findIndex((processedItem) => this.isValidItem(processedItem)) : -1;
-
-            return matchedItemIndex > -1 ? matchedItemIndex + index + 1 : index;
-        },
-        findPrevItemIndex(index) {
-            const matchedItemIndex = index > 0 ? findLastIndex(this.visibleItems.slice(0, index), (processedItem) => this.isValidItem(processedItem)) : -1;
-
-            return matchedItemIndex > -1 ? matchedItemIndex : index;
-        },
-        findSelectedItemIndex() {
-            return this.visibleItems.findIndex((processedItem) => this.isValidSelectedItem(processedItem));
-        },
-        findFirstFocusedItemIndex() {
-            const selectedIndex = this.findSelectedItemIndex();
-
-            return selectedIndex < 0 ? this.findFirstItemIndex() : selectedIndex;
-        },
-        findLastFocusedItemIndex() {
-            const selectedIndex = this.findSelectedItemIndex();
-
-            return selectedIndex < 0 ? this.findLastItemIndex() : selectedIndex;
-        },
-        findVisibleItem(index) {
-            return isNotEmpty(this.visibleItems) ? this.visibleItems[index] : null;
-        },
-        searchItems(event, char) {
-            this.searchValue = (this.searchValue || '') + char;
-
-            let itemIndex = -1;
-            let matched = false;
-
-            if (this.focusedItemInfo.index !== -1) {
-                itemIndex = this.visibleItems.slice(this.focusedItemInfo.index).findIndex((processedItem) => this.isItemMatched(processedItem));
-                itemIndex = itemIndex === -1 ? this.visibleItems.slice(0, this.focusedItemInfo.index).findIndex((processedItem) => this.isItemMatched(processedItem)) : itemIndex + this.focusedItemInfo.index;
-            } else {
-                itemIndex = this.visibleItems.findIndex((processedItem) => this.isItemMatched(processedItem));
-            }
-
-            if (itemIndex !== -1) {
-                matched = true;
-            }
-
-            if (itemIndex === -1 && this.focusedItemInfo.index === -1) {
-                itemIndex = this.findFirstFocusedItemIndex();
-            }
-
-            if (itemIndex !== -1) {
-                this.changeFocusedItemInfo(event, itemIndex);
-            }
-
-            if (this.searchTimeout) {
-                clearTimeout(this.searchTimeout);
-            }
-
-            this.searchTimeout = setTimeout(() => {
-                this.searchValue = '';
-                this.searchTimeout = null;
-            }, 500);
-
-            return matched;
-        },
-        changeFocusedItemInfo(event, index) {
-            const processedItem = this.findVisibleItem(index);
-
-            this.focusedItemInfo.index = index;
-            this.focusedItemInfo.key = isNotEmpty(processedItem) ? processedItem.key : '';
-            this.scrollInView();
-        },
-        scrollInView(index = -1) {
-            const id = index !== -1 ? `${this.$id}_${index}` : this.focusedItemId;
-            let element;
-
-            if (id === null && this.queryMatches) {
-                element = this.$refs.menubutton;
-            } else {
-                element = findSingle(this.menubar, `li[id="${id}"]`);
-            }
-
-            if (element) {
-                element.scrollIntoView && element.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
-            }
-        },
-        createProcessedItems(items, level = 0, parent = {}, parentKey = '', columnIndex) {
-            const processedItems = [];
-
-            items &&
-                items.forEach((item, index) => {
-                    const key = (parentKey !== '' ? parentKey + '_' : '') + (columnIndex !== undefined ? columnIndex + '_' : '') + index;
-                    const newItem = {
-                        item,
-                        index,
-                        level,
-                        key,
-                        parent,
-                        parentKey,
-                        columnIndex: columnIndex !== undefined ? columnIndex : parent.columnIndex !== undefined ? parent.columnIndex : index
-                    };
-
-                    newItem['items'] =
-                        level === 0 && item.items && item.items.length > 0 ? item.items.map((_items, _index) => this.createProcessedItems(_items, level + 1, newItem, key, _index)) : this.createProcessedItems(item.items, level + 1, newItem, key);
-                    processedItems.push(newItem);
-                });
-
-            return processedItems;
-        },
-        containerRef(el) {
-            this.container = el;
-        },
-        menubarRef(el) {
-            this.menubar = el ? el.$el : undefined;
-        }
-    },
-    computed: {
-        processedItems() {
-            return this.createProcessedItems(this.model || []);
-        },
-        visibleItems() {
-            const processedItem = isNotEmpty(this.activeItem) ? this.activeItem : null;
-
-            return processedItem && processedItem.key === this.focusedItemInfo.parentKey
-                ? processedItem.items.reduce((items, col) => {
-                      col.forEach((submenu) => {
-                          submenu.items.forEach((a) => {
-                              items.push(a);
-                          });
-                      });
-
-                      return items;
-                  }, [])
-                : this.processedItems;
-        },
-        horizontal() {
-            return this.orientation === 'horizontal';
-        },
-        vertical() {
-            return this.orientation === 'vertical';
-        },
-        focusedItemId() {
-            return isNotEmpty(this.focusedItemInfo.key) ? `${this.$id}_${this.focusedItemInfo.key}` : null;
-        }
-    },
-    components: {
-        MegaMenuSub: MegaMenuSub,
-        BarsIcon: BarsIcon
-    }
+defineOptions({ name: 'MegaMenu', inheritAttrs: false, components: { MegaMenuSub, BarsIcon } });
+
+const props = defineProps(megaMenuProps);
+const $state = reactive({});
+const emit = defineEmits(megaMenuEmits);
+const { cx, ptm, ptmi, sx, $id, getPrimeVue, register, finishSetup } = useComponent({ name: 'MegaMenu', props, state: $state, style: MegaMenuStyle, provides: ['$pcMegaMenu'] });
+Object.assign($state, {
+    mobileActive: false,
+    focused: false,
+    focusedItemInfo: { index: -1, key: '', parentKey: '' },
+    activeItem: null,
+    dirty: false,
+    query: null,
+    queryMatches: false
+});
+const { mobileActive, focused, focusedItemInfo, activeItem, dirty, query, queryMatches } = toRefs($state);
+const $refs = useTemplateRefs(['menubutton']);
+const $fields = {
+    outsideClickListener: undefined,
+    resizeListener: undefined,
+    matchMediaListener: undefined,
+    safeTriangle: undefined,
+    container: undefined,
+    menubar: undefined,
+    searchTimeout: undefined,
+    searchValue: undefined
 };
+
+const processedItems = computed(() => {
+    return createProcessedItems(props.model || []);
+});
+const visibleItems = computed(() => {
+    const processedItem = isNotEmpty($state.activeItem) ? $state.activeItem : null;
+
+    return processedItem && processedItem.key === $state.focusedItemInfo.parentKey
+        ? processedItem.items.reduce((items, col) => {
+              col.forEach((submenu) => {
+                  submenu.items.forEach((a) => {
+                      items.push(a);
+                  });
+              });
+
+              return items;
+          }, [])
+        : processedItems.value;
+});
+const horizontal = computed(() => {
+    return props.orientation === 'horizontal';
+});
+const vertical = computed(() => {
+    return props.orientation === 'vertical';
+});
+const focusedItemId = computed(() => {
+    return isNotEmpty($state.focusedItemInfo.key) ? `${$id.value}_${$state.focusedItemInfo.key}` : null;
+});
+
+function getItemProp(item, name) {
+    return item ? resolve(item[name]) : undefined;
+}
+
+function getItemLabel(item) {
+    return getItemProp(item, 'label');
+}
+
+function isItemDisabled(item) {
+    return getItemProp(item, 'disabled');
+}
+
+function isItemVisible(item) {
+    return getItemProp(item, 'visible') !== false;
+}
+
+function isItemGroup(item) {
+    return isNotEmpty(getItemProp(item, 'items'));
+}
+
+function isItemSeparator(item) {
+    return getItemProp(item, 'separator');
+}
+
+function getProccessedItemLabel(processedItem) {
+    return processedItem ? getItemLabel(processedItem.item) : undefined;
+}
+
+function isProccessedItemGroup(processedItem) {
+    return processedItem && isNotEmpty(processedItem.items);
+}
+
+function toggle(event) {
+    if ($state.mobileActive) {
+        $state.mobileActive = false;
+        ZIndex.clear($fields.menubar);
+        hide();
+    } else {
+        $state.mobileActive = true;
+        ZIndex.set('menu', $fields.menubar, getPrimeVue().config.zIndex.menu);
+        setTimeout(() => {
+            show();
+        }, 1);
+    }
+
+    bindOutsideClickListener();
+    event.preventDefault();
+}
+
+function show() {
+    $state.focusedItemInfo = { index: findFirstFocusedItemIndex(), level: 0, parentKey: '' };
+
+    focus($fields.menubar);
+}
+
+function hide(event, isFocus) {
+    if ($state.mobileActive) {
+        $state.mobileActive = false;
+        setTimeout(() => {
+            focus($refs.menubutton, { preventScroll: true });
+        }, 1);
+    }
+
+    $state.activeItem = null;
+    $state.focusedItemInfo = { index: -1, key: '', parentKey: '' };
+
+    isFocus && focus($fields.menubar);
+    $state.dirty = false;
+}
+
+function onFocus(event) {
+    $state.focused = true;
+
+    if ($state.focusedItemInfo.index === -1) {
+        const index = findFirstFocusedItemIndex();
+        const processedItem = findVisibleItem(index);
+
+        $state.focusedItemInfo = { index, key: processedItem.key, parentKey: processedItem.parentKey };
+    }
+
+    emit('focus', event);
+}
+
+function onBlur(event) {
+    $state.focused = false;
+    $state.focusedItemInfo = { index: -1, key: '', parentKey: '' };
+    $fields.searchValue = '';
+    $state.dirty = false;
+    emit('blur', event);
+}
+
+function onKeyDown(event) {
+    if (props.disabled) {
+        event.preventDefault();
+
+        return;
+    }
+
+    const metaKey = event.metaKey || event.ctrlKey;
+
+    $fields.safeTriangle && $fields.safeTriangle.cancel();
+
+    switch (event.code) {
+        case 'ArrowDown':
+            onArrowDownKey(event);
+            break;
+
+        case 'ArrowUp':
+            onArrowUpKey(event);
+            break;
+
+        case 'ArrowLeft':
+            onArrowLeftKey(event);
+            break;
+
+        case 'ArrowRight':
+            onArrowRightKey(event);
+            break;
+
+        case 'Home':
+            onHomeKey(event);
+            break;
+
+        case 'End':
+            onEndKey(event);
+            break;
+
+        case 'Space':
+            onSpaceKey(event);
+            break;
+
+        case 'Enter':
+        case 'NumpadEnter':
+            onEnterKey(event);
+            break;
+
+        case 'Escape':
+            onEscapeKey(event);
+            break;
+
+        case 'Tab':
+            onTabKey(event);
+            break;
+
+        case 'PageDown':
+        case 'PageUp':
+        case 'Backspace':
+        case 'ShiftLeft':
+        case 'ShiftRight':
+            //NOOP
+            break;
+
+        default:
+            if (!metaKey && isPrintableCharacter(event.key)) {
+                searchItems(event, event.key);
+            }
+
+            break;
+    }
+}
+
+function onItemChange(event) {
+    const { processedItem, isFocus } = event;
+
+    if (isEmpty(processedItem)) return;
+
+    const { index, key, parentKey, items } = processedItem;
+    const grouped = isNotEmpty(items);
+
+    grouped && ($state.activeItem = processedItem);
+    $state.focusedItemInfo = { index, key, parentKey };
+
+    grouped && ($state.dirty = true);
+    isFocus && focus($fields.menubar);
+}
+
+function onItemClick(event) {
+    $fields.safeTriangle && $fields.safeTriangle.cancel();
+
+    const { originalEvent, processedItem } = event;
+    const grouped = isProccessedItemGroup(processedItem);
+    const root = isEmpty(processedItem.parent);
+    const selected = isSelected(processedItem);
+
+    if (selected) {
+        const { index, key, parentKey } = processedItem;
+
+        $state.activeItem = null;
+        $state.focusedItemInfo = { index, key, parentKey };
+
+        $state.dirty = !root;
+
+        if (!$state.mobileActive) {
+            focus($fields.menubar, { preventScroll: true });
+        }
+    } else {
+        if (grouped) {
+            onItemChange(event);
+        } else {
+            hide(originalEvent);
+        }
+    }
+}
+
+function onItemMouseEnter(event) {
+    if (!$state.mobileActive && $state.dirty && !deferItemChange(event)) {
+        onItemChange(event);
+    }
+}
+
+function deferItemChange(event) {
+    const { originalEvent, processedItem } = event;
+    const activeItem = $state.activeItem;
+    const overlay = activeItem && activeItem.parentKey === processedItem.parentKey && activeItem.key !== processedItem.key ? findSingle($fields.menubar, `[id="${$id.value}_${activeItem.key}"] > [data-pc-section="overlay"]`) : null;
+
+    return !!$fields.safeTriangle && $fields.safeTriangle.defer(originalEvent, overlay, () => onItemChange(event));
+}
+
+function menuButtonClick(event) {
+    toggle(event);
+}
+
+function menuButtonKeydown(event) {
+    (event.code === 'Enter' || event.code === 'NumpadEnter' || event.code === 'Space') && menuButtonClick(event);
+}
+
+function onArrowDownKey(event) {
+    if (horizontal.value) {
+        if (isNotEmpty($state.activeItem) && $state.activeItem.key === $state.focusedItemInfo.key) {
+            $state.focusedItemInfo = { index: -1, key: '', parentKey: $state.activeItem.key };
+        } else {
+            const processedItem = findVisibleItem($state.focusedItemInfo.index);
+            const grouped = isProccessedItemGroup(processedItem);
+
+            if (grouped) {
+                onItemChange({ originalEvent: event, processedItem });
+                $state.focusedItemInfo = { index: -1, key: processedItem.key, parentKey: processedItem.parentKey };
+                $fields.searchValue = '';
+            }
+        }
+    }
+
+    const itemIndex = $state.focusedItemInfo.index !== -1 ? findNextItemIndex($state.focusedItemInfo.index) : findFirstFocusedItemIndex();
+
+    changeFocusedItemInfo(event, itemIndex);
+    event.preventDefault();
+}
+
+function onArrowUpKey(event) {
+    if (event.altKey && horizontal.value) {
+        if ($state.focusedItemInfo.index !== -1) {
+            const processedItem = findVisibleItem($state.focusedItemInfo.index);
+            const grouped = isProccessedItemGroup(processedItem);
+
+            if (!grouped && isNotEmpty($state.activeItem)) {
+                if ($state.focusedItemInfo.index === 0) {
+                    $state.focusedItemInfo = { index: $state.activeItem.index, key: $state.activeItem.key, parentKey: $state.activeItem.parentKey };
+                    $state.activeItem = null;
+                } else {
+                    changeFocusedItemInfo(event, findFirstItemIndex());
+                }
+            }
+        }
+
+        event.preventDefault();
+    } else {
+        const itemIndex = $state.focusedItemInfo.index !== -1 ? findPrevItemIndex($state.focusedItemInfo.index) : findLastFocusedItemIndex();
+
+        changeFocusedItemInfo(event, itemIndex);
+        event.preventDefault();
+    }
+}
+
+function onArrowLeftKey(event) {
+    const processedItem = findVisibleItem($state.focusedItemInfo.index);
+    const grouped = isProccessedItemGroup(processedItem);
+
+    if (grouped) {
+        if (horizontal.value) {
+            const itemIndex = $state.focusedItemInfo.index !== -1 ? findPrevItemIndex($state.focusedItemInfo.index) : findLastFocusedItemIndex();
+
+            changeFocusedItemInfo(event, itemIndex);
+        }
+    } else {
+        if (vertical.value && isNotEmpty($state.activeItem)) {
+            if (processedItem.columnIndex === 0) {
+                $state.focusedItemInfo = { index: $state.activeItem.index, key: $state.activeItem.key, parentKey: $state.activeItem.parentKey };
+                $state.activeItem = null;
+            }
+        }
+
+        const columnIndex = processedItem.columnIndex - 1;
+        const itemIndex = visibleItems.value.findIndex((item) => item.columnIndex === columnIndex);
+
+        itemIndex !== -1 && changeFocusedItemInfo(event, itemIndex);
+    }
+
+    event.preventDefault();
+}
+
+function onArrowRightKey(event) {
+    const processedItem = findVisibleItem($state.focusedItemInfo.index);
+    const grouped = isProccessedItemGroup(processedItem);
+
+    if (grouped) {
+        if (vertical.value) {
+            if (isNotEmpty($state.activeItem) && $state.activeItem.key === processedItem.key) {
+                $state.focusedItemInfo = { index: -1, key: '', parentKey: $state.activeItem.key };
+            } else {
+                const processedItem = findVisibleItem($state.focusedItemInfo.index);
+                const grouped = isProccessedItemGroup(processedItem);
+
+                if (grouped) {
+                    onItemChange({ originalEvent: event, processedItem });
+                    $state.focusedItemInfo = { index: -1, key: processedItem.key, parentKey: processedItem.parentKey };
+                    $fields.searchValue = '';
+                }
+            }
+        }
+
+        const itemIndex = $state.focusedItemInfo.index !== -1 ? findNextItemIndex($state.focusedItemInfo.index) : findFirstFocusedItemIndex();
+
+        changeFocusedItemInfo(event, itemIndex);
+    } else {
+        const columnIndex = processedItem.columnIndex + 1;
+        const itemIndex = visibleItems.value.findIndex((item) => item.columnIndex === columnIndex);
+
+        itemIndex !== -1 && changeFocusedItemInfo(event, itemIndex);
+    }
+
+    event.preventDefault();
+}
+
+function onHomeKey(event) {
+    changeFocusedItemInfo(event, findFirstItemIndex());
+    event.preventDefault();
+}
+
+function onEndKey(event) {
+    changeFocusedItemInfo(event, findLastItemIndex());
+    event.preventDefault();
+}
+
+function onEnterKey(event) {
+    if ($state.focusedItemInfo.index !== -1) {
+        const element = findSingle($fields.menubar, `li[id="${`${focusedItemId.value}`}"]`);
+        const anchorElement = element && findSingle(element, 'a[data-pc-section="itemlink"]');
+
+        anchorElement ? anchorElement.click() : element && element.click();
+
+        const processedItem = visibleItems.value[$state.focusedItemInfo.index];
+        const grouped = isProccessedItemGroup(processedItem);
+
+        !grouped && changeFocusedItemInfo(event, findFirstFocusedItemIndex());
+    }
+
+    event.preventDefault();
+}
+
+function onSpaceKey(event) {
+    onEnterKey(event);
+}
+
+function onEscapeKey(event) {
+    if (isNotEmpty($state.activeItem)) {
+        $state.focusedItemInfo = { index: $state.activeItem.index, key: $state.activeItem.key };
+        $state.activeItem = null;
+    }
+
+    event.preventDefault();
+}
+
+function onTabKey(event) {
+    if ($state.focusedItemInfo.index !== -1) {
+        const processedItem = findVisibleItem($state.focusedItemInfo.index);
+        const grouped = isProccessedItemGroup(processedItem);
+
+        !grouped && onItemChange({ originalEvent: event, processedItem });
+    }
+
+    hide();
+}
+
+function bindOutsideClickListener() {
+    if (!$fields.outsideClickListener) {
+        $fields.outsideClickListener = (event) => {
+            const isOutsideContainer = $fields.container && !$fields.container.contains(event.target);
+
+            if (isOutsideContainer) {
+                hide();
+            }
+        };
+
+        document.addEventListener('click', $fields.outsideClickListener, true);
+    }
+}
+
+function unbindOutsideClickListener() {
+    if ($fields.outsideClickListener) {
+        document.removeEventListener('click', $fields.outsideClickListener, true);
+        $fields.outsideClickListener = null;
+    }
+}
+
+function bindResizeListener() {
+    if (!$fields.resizeListener) {
+        $fields.resizeListener = (event) => {
+            if (!isTouchDevice()) {
+                hide(event, true);
+            }
+
+            $state.mobileActive = false;
+        };
+
+        window.addEventListener('resize', $fields.resizeListener);
+    }
+}
+
+function unbindResizeListener() {
+    if ($fields.resizeListener) {
+        window.removeEventListener('resize', $fields.resizeListener);
+        $fields.resizeListener = null;
+    }
+}
+
+function bindSafeTriangle() {
+    if (!$fields.safeTriangle) {
+        $fields.safeTriangle = new SafeTriangle();
+    }
+
+    $fields.safeTriangle.bind();
+}
+
+function unbindSafeTriangle() {
+    if ($fields.safeTriangle) {
+        $fields.safeTriangle.unbind();
+    }
+}
+
+function bindMatchMediaListener() {
+    if (!$fields.matchMediaListener) {
+        const query = matchMedia(`(max-width: ${props.breakpoint})`);
+
+        $state.query = query;
+        $state.queryMatches = query.matches;
+
+        $fields.matchMediaListener = () => {
+            $state.queryMatches = query.matches;
+            $state.mobileActive = false;
+        };
+
+        $state.query.addEventListener('change', $fields.matchMediaListener);
+    }
+}
+
+function unbindMatchMediaListener() {
+    if ($fields.matchMediaListener) {
+        $state.query.removeEventListener('change', $fields.matchMediaListener);
+        $fields.matchMediaListener = null;
+    }
+}
+
+function isItemMatched(processedItem) {
+    return isValidItem(processedItem) && getProccessedItemLabel(processedItem)?.toLocaleLowerCase().startsWith($fields.searchValue.toLocaleLowerCase());
+}
+
+function isValidItem(processedItem) {
+    return !!processedItem && !isItemDisabled(processedItem.item) && !isItemSeparator(processedItem.item) && isItemVisible(processedItem.item);
+}
+
+function isValidSelectedItem(processedItem) {
+    return isValidItem(processedItem) && isSelected(processedItem);
+}
+
+function isSelected(processedItem) {
+    return isNotEmpty($state.activeItem) ? $state.activeItem.key === processedItem.key : false;
+}
+
+function findFirstItemIndex() {
+    return visibleItems.value.findIndex((processedItem) => isValidItem(processedItem));
+}
+
+function findLastItemIndex() {
+    return findLastIndex(visibleItems.value, (processedItem) => isValidItem(processedItem));
+}
+
+function findNextItemIndex(index) {
+    const matchedItemIndex = index < visibleItems.value.length - 1 ? visibleItems.value.slice(index + 1).findIndex((processedItem) => isValidItem(processedItem)) : -1;
+
+    return matchedItemIndex > -1 ? matchedItemIndex + index + 1 : index;
+}
+
+function findPrevItemIndex(index) {
+    const matchedItemIndex = index > 0 ? findLastIndex(visibleItems.value.slice(0, index), (processedItem) => isValidItem(processedItem)) : -1;
+
+    return matchedItemIndex > -1 ? matchedItemIndex : index;
+}
+
+function findSelectedItemIndex() {
+    return visibleItems.value.findIndex((processedItem) => isValidSelectedItem(processedItem));
+}
+
+function findFirstFocusedItemIndex() {
+    const selectedIndex = findSelectedItemIndex();
+
+    return selectedIndex < 0 ? findFirstItemIndex() : selectedIndex;
+}
+
+function findLastFocusedItemIndex() {
+    const selectedIndex = findSelectedItemIndex();
+
+    return selectedIndex < 0 ? findLastItemIndex() : selectedIndex;
+}
+
+function findVisibleItem(index) {
+    return isNotEmpty(visibleItems.value) ? visibleItems.value[index] : null;
+}
+
+function searchItems(event, char) {
+    $fields.searchValue = ($fields.searchValue || '') + char;
+
+    let itemIndex = -1;
+    let matched = false;
+
+    if ($state.focusedItemInfo.index !== -1) {
+        itemIndex = visibleItems.value.slice($state.focusedItemInfo.index).findIndex((processedItem) => isItemMatched(processedItem));
+        itemIndex = itemIndex === -1 ? visibleItems.value.slice(0, $state.focusedItemInfo.index).findIndex((processedItem) => isItemMatched(processedItem)) : itemIndex + $state.focusedItemInfo.index;
+    } else {
+        itemIndex = visibleItems.value.findIndex((processedItem) => isItemMatched(processedItem));
+    }
+
+    if (itemIndex !== -1) {
+        matched = true;
+    }
+
+    if (itemIndex === -1 && $state.focusedItemInfo.index === -1) {
+        itemIndex = findFirstFocusedItemIndex();
+    }
+
+    if (itemIndex !== -1) {
+        changeFocusedItemInfo(event, itemIndex);
+    }
+
+    if ($fields.searchTimeout) {
+        clearTimeout($fields.searchTimeout);
+    }
+
+    $fields.searchTimeout = setTimeout(() => {
+        $fields.searchValue = '';
+        $fields.searchTimeout = null;
+    }, 500);
+
+    return matched;
+}
+
+function changeFocusedItemInfo(event, index) {
+    const processedItem = findVisibleItem(index);
+
+    $state.focusedItemInfo.index = index;
+    $state.focusedItemInfo.key = isNotEmpty(processedItem) ? processedItem.key : '';
+    scrollInView();
+}
+
+function scrollInView(index = -1) {
+    const id = index !== -1 ? `${$id.value}_${index}` : focusedItemId.value;
+    let element;
+
+    if (id === null && $state.queryMatches) {
+        element = $refs.menubutton;
+    } else {
+        element = findSingle($fields.menubar, `li[id="${id}"]`);
+    }
+
+    if (element) {
+        element.scrollIntoView && element.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
+    }
+}
+
+function createProcessedItems(items, level = 0, parent = {}, parentKey = '', columnIndex) {
+    const processedItems = [];
+
+    items &&
+        items.forEach((item, index) => {
+            const key = (parentKey !== '' ? parentKey + '_' : '') + (columnIndex !== undefined ? columnIndex + '_' : '') + index;
+            const newItem = {
+                item,
+                index,
+                level,
+                key,
+                parent,
+                parentKey,
+                columnIndex: columnIndex !== undefined ? columnIndex : parent.columnIndex !== undefined ? parent.columnIndex : index
+            };
+
+            newItem['items'] = level === 0 && item.items && item.items.length > 0 ? item.items.map((_items, _index) => createProcessedItems(_items, level + 1, newItem, key, _index)) : createProcessedItems(item.items, level + 1, newItem, key);
+            processedItems.push(newItem);
+        });
+
+    return processedItems;
+}
+
+function containerRef(el) {
+    $fields.container = el;
+}
+
+function menubarRef(el) {
+    $fields.menubar = el ? el.$el : undefined;
+}
+
+register({
+    processedItems,
+    visibleItems,
+    horizontal,
+    vertical,
+    focusedItemId,
+    getItemProp,
+    getItemLabel,
+    isItemDisabled,
+    isItemVisible,
+    isItemGroup,
+    isItemSeparator,
+    getProccessedItemLabel,
+    isProccessedItemGroup,
+    toggle,
+    show,
+    hide,
+    onFocus,
+    onBlur,
+    onKeyDown,
+    onItemChange,
+    onItemClick,
+    onItemMouseEnter,
+    deferItemChange,
+    menuButtonClick,
+    menuButtonKeydown,
+    onArrowDownKey,
+    onArrowUpKey,
+    onArrowLeftKey,
+    onArrowRightKey,
+    onHomeKey,
+    onEndKey,
+    onEnterKey,
+    onSpaceKey,
+    onEscapeKey,
+    onTabKey,
+    bindOutsideClickListener,
+    unbindOutsideClickListener,
+    bindResizeListener,
+    unbindResizeListener,
+    bindSafeTriangle,
+    unbindSafeTriangle,
+    bindMatchMediaListener,
+    unbindMatchMediaListener,
+    isItemMatched,
+    isValidItem,
+    isValidSelectedItem,
+    isSelected,
+    findFirstItemIndex,
+    findLastItemIndex,
+    findNextItemIndex,
+    findPrevItemIndex,
+    findSelectedItemIndex,
+    findFirstFocusedItemIndex,
+    findLastFocusedItemIndex,
+    findVisibleItem,
+    searchItems,
+    changeFocusedItemInfo,
+    scrollInView,
+    createProcessedItems,
+    containerRef,
+    menubarRef,
+    $fields
+});
+
+watch(
+    () => $state.activeItem,
+    (newItem) => {
+        if (isNotEmpty(newItem)) {
+            bindOutsideClickListener();
+            bindResizeListener();
+            bindSafeTriangle();
+        } else {
+            unbindOutsideClickListener();
+            unbindResizeListener();
+            unbindSafeTriangle();
+        }
+    }
+);
+
+finishSetup();
+
+onMounted(() => {
+    bindMatchMediaListener();
+});
+onBeforeUnmount(() => {
+    $state.mobileActive = false;
+    unbindOutsideClickListener();
+    unbindResizeListener();
+    unbindMatchMediaListener();
+    unbindSafeTriangle();
+});
+
+defineExpose({ toggle, show, hide });
 </script>

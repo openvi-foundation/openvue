@@ -57,476 +57,545 @@
     </div>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
 import { isFunction, resolveFieldData } from '@openuxkit/utils/object';
+import { useComponent } from '@openvue/core/usecomponent';
 import SearchIcon from '@openvue/icons/search';
 import SpinnerIcon from '@openvue/icons/spinner';
 import IconField from 'openvue/iconfield';
 import InputIcon from 'openvue/inputicon';
 import InputText from 'openvue/inputtext';
-import BaseTree from './BaseTree.vue';
+import TreeStyle from 'openvue/tree/style';
+import { computed, inject, onBeforeUnmount, onMounted, reactive, toRefs, watch } from 'vue';
+import { treeProps, treeEmits } from './BaseTree.js';
 import { useTreeDragDropService } from './TreeDragDropService';
 import TreeNode from './TreeNode.vue';
 
-export default {
-    name: 'Tree',
-    extends: BaseTree,
-    inheritAttrs: false,
-    emits: ['node-expand', 'node-collapse', 'update:expandedKeys', 'update:selectionKeys', 'node-select', 'node-unselect', 'filter', 'node-drop', 'node-dragenter', 'node-dragleave', 'update:value', 'drag-enter', 'drag-leave'],
-    data() {
-        return {
-            d_expandedKeys: this.expandedKeys || {},
-            filterValue: null,
-            dragNode: null,
-            dragNodeSubNodes: null,
-            dragNodeIndex: null,
-            dragNodeScope: null,
-            dragHover: null
-        };
-    },
-    inject: {
-        $pcTreeSelect: { default: null }
-    },
-    dragDropService: null,
-    dragStartCleanup: null,
-    dragStopCleanup: null,
-    watch: {
-        expandedKeys(newValue) {
-            this.d_expandedKeys = newValue;
-        },
-        droppableNodes(newValue) {
-            if (newValue) {
-                this.initDragDropService();
-            } else {
-                this.cleanupDragDropService();
-            }
-        }
-    },
-    mounted() {
-        if (this.droppableNodes) {
-            this.initDragDropService();
-        }
-    },
-    beforeUnmount() {
-        this.cleanupDragDropService();
-    },
-    methods: {
-        initDragDropService() {
-            if (this.dragDropService) return;
+defineOptions({ name: 'Tree', inheritAttrs: false, components: { TreeNode, InputText, InputIcon, IconField, SearchIcon, SpinnerIcon } });
 
-            this.dragDropService = useTreeDragDropService();
-
-            this.dragStartCleanup = this.dragDropService.onDragStart((event) => {
-                this.dragNode = event.node;
-                this.dragNodeSubNodes = event.subNodes;
-                this.dragNodeIndex = event.index;
-                this.dragNodeScope = event.scope;
-            });
-
-            this.dragStopCleanup = this.dragDropService.onDragStop(() => {
-                this.dragNode = null;
-                this.dragNodeSubNodes = null;
-                this.dragNodeIndex = null;
-                this.dragNodeScope = null;
-                this.dragHover = false;
-            });
-        },
-        cleanupDragDropService() {
-            if (this.dragStartCleanup) {
-                this.dragStartCleanup();
-                this.dragStartCleanup = null;
-            }
-
-            if (this.dragStopCleanup) {
-                this.dragStopCleanup();
-                this.dragStopCleanup = null;
-            }
-
-            this.dragDropService = null;
-        },
-        onNodeToggle(node) {
-            const key = node.key;
-            const sourceNode = this.valueToRender === this.value ? node : this.findNodeByKey(this.value, key) || node;
-
-            if (this.d_expandedKeys[key]) {
-                delete this.d_expandedKeys[key];
-                this.$emit('node-collapse', sourceNode);
-            } else {
-                this.d_expandedKeys[key] = true;
-                this.$emit('node-expand', sourceNode);
-            }
-
-            this.d_expandedKeys = { ...this.d_expandedKeys };
-            this.$emit('update:expandedKeys', this.d_expandedKeys);
-        },
-        onNodeClick(event) {
-            if (this.selectionMode != null && event.node.selectable !== false) {
-                const metaSelection = event.nodeTouched ? false : this.metaKeySelection;
-                const _selectionKeys = metaSelection ? this.handleSelectionWithMetaKey(event) : this.handleSelectionWithoutMetaKey(event);
-
-                this.$emit('update:selectionKeys', _selectionKeys);
-            }
-        },
-        onCheckboxChange(event) {
-            this.$emit('update:selectionKeys', event.selectionKeys);
-
-            if (event.check) this.$emit('node-select', event.node);
-            else this.$emit('node-unselect', event.node);
-        },
-        handleSelectionWithMetaKey(event) {
-            const originalEvent = event.originalEvent;
-            const node = event.node;
-            const metaKey = originalEvent.metaKey || originalEvent.ctrlKey;
-            const selected = this.isNodeSelected(node);
-            let _selectionKeys;
-
-            if (selected && metaKey) {
-                if (this.isSingleSelectionMode()) {
-                    _selectionKeys = {};
-                } else {
-                    _selectionKeys = { ...this.selectionKeys };
-                    delete _selectionKeys[node.key];
-                }
-
-                this.$emit('node-unselect', node);
-            } else {
-                if (this.isSingleSelectionMode()) {
-                    _selectionKeys = {};
-                } else if (this.isMultipleSelectionMode()) {
-                    _selectionKeys = !metaKey ? {} : this.selectionKeys ? { ...this.selectionKeys } : {};
-                }
-
-                _selectionKeys[node.key] = true;
-                this.$emit('node-select', node);
-            }
-
-            return _selectionKeys;
-        },
-        handleSelectionWithoutMetaKey(event) {
-            const node = event.node;
-            const selected = this.isNodeSelected(node);
-            let _selectionKeys;
-
-            if (this.isSingleSelectionMode()) {
-                if (selected) {
-                    _selectionKeys = {};
-                    this.$emit('node-unselect', node);
-                } else {
-                    _selectionKeys = {};
-                    _selectionKeys[node.key] = true;
-                    this.$emit('node-select', node);
-                }
-            } else {
-                if (selected) {
-                    _selectionKeys = { ...this.selectionKeys };
-                    delete _selectionKeys[node.key];
-
-                    this.$emit('node-unselect', node);
-                } else {
-                    _selectionKeys = this.selectionKeys ? { ...this.selectionKeys } : {};
-                    _selectionKeys[node.key] = true;
-
-                    this.$emit('node-select', node);
-                }
-            }
-
-            return _selectionKeys;
-        },
-        isSingleSelectionMode() {
-            return this.selectionMode === 'single';
-        },
-        isMultipleSelectionMode() {
-            return this.selectionMode === 'multiple';
-        },
-        isNodeSelected(node) {
-            return this.selectionMode && this.selectionKeys ? this.selectionKeys[node.key] === true : false;
-        },
-        isChecked(node) {
-            return this.selectionKeys ? this.selectionKeys[node.key] && this.selectionKeys[node.key].checked : false;
-        },
-        isNodeLeaf(node) {
-            return node.leaf === false ? false : !(node.children && node.children.length);
-        },
-        onFilterKeyup(event) {
-            if (event.code === 'Enter' || event.code === 'NumpadEnter') {
-                event.preventDefault();
-            }
-
-            this.$emit('filter', { originalEvent: event, value: event.target.value, filteredNodes: this.valueToRender });
-        },
-        findFilteredNodes(node, paramsWithoutNode) {
-            if (node) {
-                let matched = false;
-
-                if (node.children) {
-                    let childNodes = [...node.children];
-
-                    node.children = [];
-
-                    for (let childNode of childNodes) {
-                        let copyChildNode = { ...childNode };
-
-                        if (this.isFilterMatched(copyChildNode, paramsWithoutNode)) {
-                            matched = true;
-                            node.children.push(copyChildNode);
-                        }
-                    }
-                }
-
-                if (matched) {
-                    return true;
-                }
-            }
-        },
-        isFilterMatched(node, { searchFields, filterText, strict }) {
-            let matched = false;
-
-            for (let field of searchFields) {
-                let fieldValue = String(resolveFieldData(node, field)).toLocaleLowerCase(this.filterLocale);
-
-                if (fieldValue.indexOf(filterText) > -1) {
-                    matched = true;
-                }
-            }
-
-            if (!matched || (strict && !this.isNodeLeaf(node))) {
-                matched = this.findFilteredNodes(node, { searchFields, filterText, strict }) || matched;
-            }
-
-            return matched;
-        },
-        onNodeDrop(event) {
-            this.$emit('node-drop', event);
-        },
-        onNodeDragEnter(event) {
-            this.$emit('node-dragenter', event);
-        },
-        onNodeDragLeave(event) {
-            this.$emit('node-dragleave', event);
-        },
-        onValueChanged(event) {
-            this.dragNodeSubNodes.splice(this.dragNodeIndex, 1);
-            this.$emit('update:value', event.nodes);
-        },
-        findNodeByKey(nodes, key) {
-            for (let node of nodes || []) {
-                if (node.key === key) return node;
-
-                const found = this.findNodeByKey(node.children, key);
-
-                if (found) return found;
-            }
-
-            return null;
-        },
-        isDescendantOf(node, target) {
-            if (!node || !node.children) {
-                return false;
-            }
-
-            for (let child of node.children) {
-                if (child === target || this.isDescendantOf(child, target)) {
-                    return true;
-                }
-            }
-
-            return false;
-        },
-        allowDrop(dragNode, dropNode, dragNodeScope) {
-            if (!dragNode) {
-                return false;
-            }
-
-            if (!this.isValidDragScope(dragNodeScope)) {
-                return false;
-            }
-
-            if (dropNode && (dragNode === dropNode || this.isDescendantOf(dragNode, dropNode))) {
-                return false;
-            }
-
-            return true;
-        },
-        allowNodeDrop(dropNode) {
-            return this.allowDrop(this.dragNode, dropNode, this.dragNodeScope);
-        },
-        hasCommonScope(dragScope, dropScope) {
-            if (dragScope === null && dropScope === null) {
-                return true;
-            } else if (dragScope === null || dropScope === null) {
-                return false;
-            }
-
-            if (typeof dropScope === 'string') {
-                if (typeof dragScope === 'string') {
-                    return dragScope === dropScope;
-                } else if (Array.isArray(dragScope)) {
-                    return dragScope.indexOf(dropScope) !== -1;
-                }
-            } else if (Array.isArray(dropScope)) {
-                if (typeof dragScope === 'string') {
-                    return dropScope.indexOf(dragScope) !== -1;
-                } else if (Array.isArray(dragScope)) {
-                    for (let ds of dragScope) {
-                        if (dropScope.indexOf(ds) !== -1) {
-                            return true;
-                        }
-                    }
-                    return false;
-                }
-            }
-
-            return false;
-        },
-        isValidDragScope(dragScope) {
-            if (this.droppableScope === null) {
-                return true;
-            }
-
-            return this.hasCommonScope(dragScope, this.droppableScope);
-        },
-        isSameTreeScope(dragScope) {
-            return this.hasCommonScope(dragScope, this.draggableScope);
-        },
-        onDragOver(event) {
-            if (this.droppableNodes && this.allowDrop(this.dragNode, null, this.dragNodeScope)) {
-                event.dataTransfer.dropEffect = 'copy';
-            } else {
-                event.dataTransfer.dropEffect = 'none';
-            }
-
-            event.preventDefault();
-        },
-        onDragEnter(event) {
-            if (this.droppableNodes && this.allowDrop(this.dragNode, null, this.dragNodeScope)) {
-                this.dragHover = true;
-
-                this.$emit('drag-enter', {
-                    originalEvent: event,
-                    value: this.value,
-                    dragNode: this.dragNode,
-                    dragNodeScope: this.dragNodeScope
-                });
-            }
-        },
-        onDragLeave(event) {
-            if (this.droppableNodes) {
-                let rect = event.currentTarget.getBoundingClientRect();
-
-                if (event.x >= parseInt(rect.right) || event.x <= parseInt(rect.left) || event.y >= parseInt(rect.bottom) || event.y <= parseInt(rect.top)) {
-                    this.dragHover = false;
-                }
-
-                this.$emit('drag-leave', {
-                    originalEvent: event,
-                    value: this.value,
-                    dragNode: this.dragNode,
-                    dragNodeScope: this.dragNodeScope
-                });
-            }
-        },
-        processTreeDrop(dragNode, dragNodeIndex) {
-            this.dragNodeSubNodes.splice(dragNodeIndex, 1);
-            const newValue = [...(this.value || []), dragNode];
-            this.$emit('update:value', newValue);
-
-            this.dragDropService.stopDrag({
-                node: dragNode
-            });
-        },
-        onDrop(event) {
-            if (this.droppableNodes) {
-                event.preventDefault();
-                let dragNode = this.dragNode;
-
-                if (this.allowDrop(dragNode, null, this.dragNodeScope)) {
-                    let dragNodeIndex = this.dragNodeIndex;
-
-                    if (this.isSameTreeScope(this.dragNodeScope)) {
-                        this.dragDropService.stopDrag({
-                            node: dragNode
-                        });
-
-                        return;
-                    }
-
-                    if (this.validateDrop) {
-                        this.$emit('node-drop', {
-                            originalEvent: event,
-                            value: this.value,
-                            dragNode: dragNode,
-                            dropNode: null,
-                            index: dragNodeIndex,
-                            accept: () => {
-                                this.processTreeDrop(dragNode, dragNodeIndex);
-                            }
-                        });
-                    } else {
-                        this.$emit('node-drop', {
-                            originalEvent: event,
-                            value: this.value,
-                            dragNode: dragNode,
-                            dropNode: null,
-                            index: dragNodeIndex
-                        });
-
-                        this.processTreeDrop(dragNode, dragNodeIndex);
-                    }
-                }
-            }
-        }
-    },
-    computed: {
-        filteredValue() {
-            let filteredNodes = [];
-            const searchFields = isFunction(this.filterBy) ? [this.filterBy] : this.filterBy.split(',');
-            const filterText = this.filterValue.trim().toLocaleLowerCase(this.filterLocale);
-            const strict = this.filterMode === 'strict';
-
-            for (let node of this.value) {
-                let _node = { ...node };
-                let paramsWithoutNode = { searchFields, filterText, strict };
-
-                if (
-                    (strict && (this.findFilteredNodes(_node, paramsWithoutNode) || this.isFilterMatched(_node, paramsWithoutNode))) ||
-                    (!strict && (this.isFilterMatched(_node, paramsWithoutNode) || this.findFilteredNodes(_node, paramsWithoutNode)))
-                ) {
-                    filteredNodes.push(_node);
-                }
-            }
-
-            return filteredNodes;
-        },
-        valueToRender() {
-            if (this.filterValue && this.filterValue.trim().length > 0) return this.filteredValue;
-            else return this.value;
-        },
-        empty() {
-            return !this.valueToRender || this.valueToRender.length === 0;
-        },
-        emptyMessageText() {
-            return this.$primevue.config?.locale?.emptyMessage || '';
-        },
-        containerDataP() {
-            return cn({
-                loading: this.loading,
-                scrollable: this.scrollHeight === 'flex'
-            });
-        },
-        wrapperDataP() {
-            return cn({
-                scrollable: this.scrollHeight === 'flex'
-            });
-        }
-    },
-    components: {
-        TreeNode,
-        InputText,
-        InputIcon,
-        IconField,
-        SearchIcon,
-        SpinnerIcon
-    }
+const props = defineProps(treeProps);
+const $state = reactive({});
+const emit = defineEmits(treeEmits);
+const { cx, ptm, ptmi, getPrimeVue, register, finishSetup } = useComponent({ name: 'Tree', props, state: $state, style: TreeStyle, provides: ['$pcTree'] });
+Object.assign($state, {
+    d_expandedKeys: props.expandedKeys || {},
+    filterValue: null,
+    dragNode: null,
+    dragNodeSubNodes: null,
+    dragNodeIndex: null,
+    dragNodeScope: null,
+    dragHover: null
+});
+const { d_expandedKeys, filterValue, dragNode, dragNodeSubNodes, dragNodeIndex, dragNodeScope, dragHover } = toRefs($state);
+const $pcTreeSelect = inject('$pcTreeSelect', null);
+const $fields = {
+    dragDropService: undefined,
+    dragStartCleanup: undefined,
+    dragStopCleanup: undefined
 };
+
+const filteredValue = computed(() => {
+    let filteredNodes = [];
+    const searchFields = isFunction(props.filterBy) ? [props.filterBy] : props.filterBy.split(',');
+    const filterText = $state.filterValue.trim().toLocaleLowerCase(props.filterLocale);
+    const strict = props.filterMode === 'strict';
+
+    for (let node of props.value) {
+        let _node = { ...node };
+        let paramsWithoutNode = { searchFields, filterText, strict };
+
+        if ((strict && (findFilteredNodes(_node, paramsWithoutNode) || isFilterMatched(_node, paramsWithoutNode))) || (!strict && (isFilterMatched(_node, paramsWithoutNode) || findFilteredNodes(_node, paramsWithoutNode)))) {
+            filteredNodes.push(_node);
+        }
+    }
+
+    return filteredNodes;
+});
+const valueToRender = computed(() => {
+    if ($state.filterValue && $state.filterValue.trim().length > 0) return filteredValue.value;
+    else return props.value;
+});
+const empty = computed(() => {
+    return !valueToRender.value || valueToRender.value.length === 0;
+});
+const emptyMessageText = computed(() => {
+    return getPrimeVue().config?.locale?.emptyMessage || '';
+});
+const containerDataP = computed(() => {
+    return cn({
+        loading: props.loading,
+        scrollable: props.scrollHeight === 'flex'
+    });
+});
+const wrapperDataP = computed(() => {
+    return cn({
+        scrollable: props.scrollHeight === 'flex'
+    });
+});
+
+function initDragDropService() {
+    if ($fields.dragDropService) return;
+
+    $fields.dragDropService = useTreeDragDropService();
+
+    $fields.dragStartCleanup = $fields.dragDropService.onDragStart((event) => {
+        $state.dragNode = event.node;
+        $state.dragNodeSubNodes = event.subNodes;
+        $state.dragNodeIndex = event.index;
+        $state.dragNodeScope = event.scope;
+    });
+
+    $fields.dragStopCleanup = $fields.dragDropService.onDragStop(() => {
+        $state.dragNode = null;
+        $state.dragNodeSubNodes = null;
+        $state.dragNodeIndex = null;
+        $state.dragNodeScope = null;
+        $state.dragHover = false;
+    });
+}
+
+function cleanupDragDropService() {
+    if ($fields.dragStartCleanup) {
+        $fields.dragStartCleanup();
+        $fields.dragStartCleanup = null;
+    }
+
+    if ($fields.dragStopCleanup) {
+        $fields.dragStopCleanup();
+        $fields.dragStopCleanup = null;
+    }
+
+    $fields.dragDropService = null;
+}
+
+function onNodeToggle(node) {
+    const key = node.key;
+    const sourceNode = valueToRender.value === props.value ? node : findNodeByKey(props.value, key) || node;
+
+    if ($state.d_expandedKeys[key]) {
+        delete $state.d_expandedKeys[key];
+        emit('node-collapse', sourceNode);
+    } else {
+        $state.d_expandedKeys[key] = true;
+        emit('node-expand', sourceNode);
+    }
+
+    $state.d_expandedKeys = { ...$state.d_expandedKeys };
+    emit('update:expandedKeys', $state.d_expandedKeys);
+}
+
+function onNodeClick(event) {
+    if (props.selectionMode != null && event.node.selectable !== false) {
+        const metaSelection = event.nodeTouched ? false : props.metaKeySelection;
+        const _selectionKeys = metaSelection ? handleSelectionWithMetaKey(event) : handleSelectionWithoutMetaKey(event);
+
+        emit('update:selectionKeys', _selectionKeys);
+    }
+}
+
+function onCheckboxChange(event) {
+    emit('update:selectionKeys', event.selectionKeys);
+
+    if (event.check) emit('node-select', event.node);
+    else emit('node-unselect', event.node);
+}
+
+function handleSelectionWithMetaKey(event) {
+    const originalEvent = event.originalEvent;
+    const node = event.node;
+    const metaKey = originalEvent.metaKey || originalEvent.ctrlKey;
+    const selected = isNodeSelected(node);
+    let _selectionKeys;
+
+    if (selected && metaKey) {
+        if (isSingleSelectionMode()) {
+            _selectionKeys = {};
+        } else {
+            _selectionKeys = { ...props.selectionKeys };
+            delete _selectionKeys[node.key];
+        }
+
+        emit('node-unselect', node);
+    } else {
+        if (isSingleSelectionMode()) {
+            _selectionKeys = {};
+        } else if (isMultipleSelectionMode()) {
+            _selectionKeys = !metaKey ? {} : props.selectionKeys ? { ...props.selectionKeys } : {};
+        }
+
+        _selectionKeys[node.key] = true;
+        emit('node-select', node);
+    }
+
+    return _selectionKeys;
+}
+
+function handleSelectionWithoutMetaKey(event) {
+    const node = event.node;
+    const selected = isNodeSelected(node);
+    let _selectionKeys;
+
+    if (isSingleSelectionMode()) {
+        if (selected) {
+            _selectionKeys = {};
+            emit('node-unselect', node);
+        } else {
+            _selectionKeys = {};
+            _selectionKeys[node.key] = true;
+            emit('node-select', node);
+        }
+    } else {
+        if (selected) {
+            _selectionKeys = { ...props.selectionKeys };
+            delete _selectionKeys[node.key];
+
+            emit('node-unselect', node);
+        } else {
+            _selectionKeys = props.selectionKeys ? { ...props.selectionKeys } : {};
+            _selectionKeys[node.key] = true;
+
+            emit('node-select', node);
+        }
+    }
+
+    return _selectionKeys;
+}
+
+function isSingleSelectionMode() {
+    return props.selectionMode === 'single';
+}
+
+function isMultipleSelectionMode() {
+    return props.selectionMode === 'multiple';
+}
+
+function isNodeSelected(node) {
+    return props.selectionMode && props.selectionKeys ? props.selectionKeys[node.key] === true : false;
+}
+
+function isChecked(node) {
+    return props.selectionKeys ? props.selectionKeys[node.key] && props.selectionKeys[node.key].checked : false;
+}
+
+function isNodeLeaf(node) {
+    return node.leaf === false ? false : !(node.children && node.children.length);
+}
+
+function onFilterKeyup(event) {
+    if (event.code === 'Enter' || event.code === 'NumpadEnter') {
+        event.preventDefault();
+    }
+
+    emit('filter', { originalEvent: event, value: event.target.value, filteredNodes: valueToRender.value });
+}
+
+function findFilteredNodes(node, paramsWithoutNode) {
+    if (node) {
+        let matched = false;
+
+        if (node.children) {
+            let childNodes = [...node.children];
+
+            node.children = [];
+
+            for (let childNode of childNodes) {
+                let copyChildNode = { ...childNode };
+
+                if (isFilterMatched(copyChildNode, paramsWithoutNode)) {
+                    matched = true;
+                    node.children.push(copyChildNode);
+                }
+            }
+        }
+
+        if (matched) {
+            return true;
+        }
+    }
+}
+
+function isFilterMatched(node, { searchFields, filterText, strict }) {
+    let matched = false;
+
+    for (let field of searchFields) {
+        let fieldValue = String(resolveFieldData(node, field)).toLocaleLowerCase(props.filterLocale);
+
+        if (fieldValue.indexOf(filterText) > -1) {
+            matched = true;
+        }
+    }
+
+    if (!matched || (strict && !isNodeLeaf(node))) {
+        matched = findFilteredNodes(node, { searchFields, filterText, strict }) || matched;
+    }
+
+    return matched;
+}
+
+function onNodeDrop(event) {
+    emit('node-drop', event);
+}
+
+function onNodeDragEnter(event) {
+    emit('node-dragenter', event);
+}
+
+function onNodeDragLeave(event) {
+    emit('node-dragleave', event);
+}
+
+function onValueChanged(event) {
+    $state.dragNodeSubNodes.splice($state.dragNodeIndex, 1);
+    emit('update:value', event.nodes);
+}
+
+function findNodeByKey(nodes, key) {
+    for (let node of nodes || []) {
+        if (node.key === key) return node;
+
+        const found = findNodeByKey(node.children, key);
+
+        if (found) return found;
+    }
+
+    return null;
+}
+
+function isDescendantOf(node, target) {
+    if (!node || !node.children) {
+        return false;
+    }
+
+    for (let child of node.children) {
+        if (child === target || isDescendantOf(child, target)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+function allowDrop(dragNode, dropNode, dragNodeScope) {
+    if (!dragNode) {
+        return false;
+    }
+
+    if (!isValidDragScope(dragNodeScope)) {
+        return false;
+    }
+
+    if (dropNode && (dragNode === dropNode || isDescendantOf(dragNode, dropNode))) {
+        return false;
+    }
+
+    return true;
+}
+
+function allowNodeDrop(dropNode) {
+    return allowDrop($state.dragNode, dropNode, $state.dragNodeScope);
+}
+
+function hasCommonScope(dragScope, dropScope) {
+    if (dragScope === null && dropScope === null) {
+        return true;
+    } else if (dragScope === null || dropScope === null) {
+        return false;
+    }
+
+    if (typeof dropScope === 'string') {
+        if (typeof dragScope === 'string') {
+            return dragScope === dropScope;
+        } else if (Array.isArray(dragScope)) {
+            return dragScope.indexOf(dropScope) !== -1;
+        }
+    } else if (Array.isArray(dropScope)) {
+        if (typeof dragScope === 'string') {
+            return dropScope.indexOf(dragScope) !== -1;
+        } else if (Array.isArray(dragScope)) {
+            for (let ds of dragScope) {
+                if (dropScope.indexOf(ds) !== -1) {
+                    return true;
+                }
+            }
+            return false;
+        }
+    }
+
+    return false;
+}
+
+function isValidDragScope(dragScope) {
+    if (props.droppableScope === null) {
+        return true;
+    }
+
+    return hasCommonScope(dragScope, props.droppableScope);
+}
+
+function isSameTreeScope(dragScope) {
+    return hasCommonScope(dragScope, props.draggableScope);
+}
+
+function onDragOver(event) {
+    if (props.droppableNodes && allowDrop($state.dragNode, null, $state.dragNodeScope)) {
+        event.dataTransfer.dropEffect = 'copy';
+    } else {
+        event.dataTransfer.dropEffect = 'none';
+    }
+
+    event.preventDefault();
+}
+
+function onDragEnter(event) {
+    if (props.droppableNodes && allowDrop($state.dragNode, null, $state.dragNodeScope)) {
+        $state.dragHover = true;
+
+        emit('drag-enter', {
+            originalEvent: event,
+            value: props.value,
+            dragNode: $state.dragNode,
+            dragNodeScope: $state.dragNodeScope
+        });
+    }
+}
+
+function onDragLeave(event) {
+    if (props.droppableNodes) {
+        let rect = event.currentTarget.getBoundingClientRect();
+
+        if (event.x >= parseInt(rect.right) || event.x <= parseInt(rect.left) || event.y >= parseInt(rect.bottom) || event.y <= parseInt(rect.top)) {
+            $state.dragHover = false;
+        }
+
+        emit('drag-leave', {
+            originalEvent: event,
+            value: props.value,
+            dragNode: $state.dragNode,
+            dragNodeScope: $state.dragNodeScope
+        });
+    }
+}
+
+function processTreeDrop(dragNode, dragNodeIndex) {
+    $state.dragNodeSubNodes.splice(dragNodeIndex, 1);
+    const newValue = [...(props.value || []), dragNode];
+    emit('update:value', newValue);
+
+    $fields.dragDropService.stopDrag({
+        node: dragNode
+    });
+}
+
+function onDrop(event) {
+    if (props.droppableNodes) {
+        event.preventDefault();
+        let dragNode = $state.dragNode;
+
+        if (allowDrop(dragNode, null, $state.dragNodeScope)) {
+            let dragNodeIndex = $state.dragNodeIndex;
+
+            if (isSameTreeScope($state.dragNodeScope)) {
+                $fields.dragDropService.stopDrag({
+                    node: dragNode
+                });
+
+                return;
+            }
+
+            if (props.validateDrop) {
+                emit('node-drop', {
+                    originalEvent: event,
+                    value: props.value,
+                    dragNode: dragNode,
+                    dropNode: null,
+                    index: dragNodeIndex,
+                    accept: () => {
+                        processTreeDrop(dragNode, dragNodeIndex);
+                    }
+                });
+            } else {
+                emit('node-drop', {
+                    originalEvent: event,
+                    value: props.value,
+                    dragNode: dragNode,
+                    dropNode: null,
+                    index: dragNodeIndex
+                });
+
+                processTreeDrop(dragNode, dragNodeIndex);
+            }
+        }
+    }
+}
+
+register({
+    $pcTreeSelect,
+    filteredValue,
+    valueToRender,
+    empty,
+    emptyMessageText,
+    containerDataP,
+    wrapperDataP,
+    initDragDropService,
+    cleanupDragDropService,
+    onNodeToggle,
+    onNodeClick,
+    onCheckboxChange,
+    handleSelectionWithMetaKey,
+    handleSelectionWithoutMetaKey,
+    isSingleSelectionMode,
+    isMultipleSelectionMode,
+    isNodeSelected,
+    isChecked,
+    isNodeLeaf,
+    onFilterKeyup,
+    findFilteredNodes,
+    isFilterMatched,
+    onNodeDrop,
+    onNodeDragEnter,
+    onNodeDragLeave,
+    onValueChanged,
+    findNodeByKey,
+    isDescendantOf,
+    allowDrop,
+    allowNodeDrop,
+    hasCommonScope,
+    isValidDragScope,
+    isSameTreeScope,
+    onDragOver,
+    onDragEnter,
+    onDragLeave,
+    processTreeDrop,
+    onDrop,
+    $fields
+});
+
+watch(
+    () => props.expandedKeys,
+    (newValue) => {
+        $state.d_expandedKeys = newValue;
+    }
+);
+watch(
+    () => props.droppableNodes,
+    (newValue) => {
+        if (newValue) {
+            initDragDropService();
+        } else {
+            cleanupDragDropService();
+        }
+    }
+);
+
+finishSetup();
+
+onMounted(() => {
+    if (props.droppableNodes) {
+        initDragDropService();
+    }
+});
+onBeforeUnmount(() => {
+    cleanupDragDropService();
+});
 </script>

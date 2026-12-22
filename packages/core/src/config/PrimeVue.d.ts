@@ -154,6 +154,17 @@ export interface PrimeVueLocaleOptions {
     aria?: PrimeVueLocaleAriaOptions;
 }
 
+export declare const PrimeVueSymbol: unique symbol;
+
+/**
+ * Non-throwing variant of usePrimeVue(); returns undefined when the plugin is not installed.
+ */
+export declare function injectPrimeVue():
+    | {
+          config: PrimeVueConfiguration;
+      }
+    | undefined;
+
 export declare function usePrimeVue(): {
     config: PrimeVueConfiguration;
 };

@@ -1,12 +1,10 @@
 <script>
-import { Theme, ThemeService } from '@openuxkit/styled';
+import { componentStyles } from '../usecomponent/ComponentStyles';
 import { findSingle, isElement } from '@openuxkit/utils/dom';
-import { getKeyValue, isArray, isFunction, isNotEmpty, isString, resolve, toFlatCase } from '@openuxkit/utils/object';
 import Base from '@openvue/core/base';
-import BaseStyle from '@openvue/core/base/style';
 import { useAttrSelector } from '@openvue/core/useattrselector';
-import { mergeProps } from 'vue';
-import BaseComponentStyle from './style/BaseComponentStyle';
+import * as PT from '../usecomponent/PassThrough';
+import { passThroughAttrs, rootAttrs } from '../usecomponent/ComponentAttrs';
 
 export default {
     name: 'BaseComponent',
@@ -33,30 +31,21 @@ export default {
             default: undefined
         }
     },
+
     watch: {
         isUnstyled: {
             immediate: true,
-            handler(newValue) {
-                ThemeService.off('theme:change', this._loadCoreStyles);
-
-                if (!newValue) {
-                    this._loadCoreStyles();
-                    this._themeChangeListener(this._loadCoreStyles); // update styles with theme settings
-                }
+            handler(value) {
+                if (!value) this._loadCoreStyles();
+                if (this._stylesMounted) this._loadStyles();
             }
         },
         dt: {
             immediate: true,
-            handler(newValue, oldValue) {
-                ThemeService.off('theme:change', this._themeScopedListener);
-
-                if (newValue) {
-                    this._loadScopedThemeStyles(newValue);
-                    this._themeScopedListener = () => this._loadScopedThemeStyles(newValue);
-                    this._themeChangeListener(this._themeScopedListener);
-                } else {
-                    this._unloadScopedThemeStyles();
-                }
+            handler(value) {
+                if (value) this._loadScopedThemeStyles(value);
+                else this._unloadScopedThemeStyles();
+                if (this._stylesMounted) this._watchPreset();
             }
         }
     },
@@ -65,17 +54,7 @@ export default {
     uid: undefined,
     $attrSelector: undefined,
     beforeCreate() {
-        const _usept = this.pt?.['_usept'];
-        const originalValue = _usept ? this.pt?.originalValue?.[this.$.type.name] : undefined;
-        const value = _usept ? this.pt?.value?.[this.$.type.name] : this.pt;
-
-        (value || originalValue)?.hooks?.['onBeforeCreate']?.();
-
-        const _useptInConfig = this.$primevueConfig?.pt?.['_usept'];
-        const originalValueInConfig = _useptInConfig ? this.$primevue?.config?.pt?.originalValue : undefined;
-        const valueInConfig = _useptInConfig ? this.$primevue?.config?.pt?.value : this.$primevue?.config?.pt;
-
-        (valueInConfig || originalValueInConfig)?.[this.$.type.name]?.hooks?.['onBeforeCreate']?.();
+        PT.beforeCreatePT(this.$.type.name, this.pt, this.$primevueConfig?.pt);
 
         this.$attrSelector = useAttrSelector();
         this.uid = this.$attrs.id || this.$attrSelector.replace('pc', 'pv_id_');
@@ -91,7 +70,9 @@ export default {
             this.rootEl.$pc = { name: this.$.type.name, attrSelector: this.$attrSelector, ...this.$params };
         }
 
+        this._stylesMounted = true;
         this._loadStyles();
+        this._watchPreset();
         this._hook('onBeforeMount');
     },
     mounted() {
@@ -113,106 +94,28 @@ export default {
     },
     methods: {
         _hook(hookName) {
-            if (!this.$options.hostName) {
-                const selfHook = this._usePT(this._getPT(this.pt, this.$.type.name), this._getOptionValue, `hooks.${hookName}`);
-                const defaultHook = this._useDefaultPT(this._getOptionValue, `hooks.${hookName}`);
-
-                selfHook?.();
-                defaultHook?.();
-            }
+            if (!this.$options.hostName) PT.runPTHook(this, this.pt, this.$.type.name, hookName);
         },
-        _mergeProps(fn, ...args) {
-            return isFunction(fn) ? fn(...args) : mergeProps(...args);
-        },
-        _load() {
-            // @todo
-            if (!Base.isStyleNameLoaded('base')) {
-                BaseStyle.loadCSS(this.$styleOptions);
-                this._loadGlobalStyles();
+        _mergeProps: PT.mergePTProps,
 
-                Base.setLoadedStyleName('base');
-            }
-
-            this._loadThemeStyles();
-        },
+        ...componentStyles,
         _loadStyles() {
+            this._stopStyle?.();
             this._load();
-            this._themeChangeListener(this._load);
+            this._stopStyle = this.isUnstyled
+                ? undefined
+                : Base.watchStyle(this.$style?.name, () => {
+                      this._loadCoreStyles();
+                      this._load();
+                  });
         },
-        _loadCoreStyles() {
-            if (!Base.isStyleNameLoaded(this.$style?.name) && this.$style?.name) {
-                BaseComponentStyle.loadCSS(this.$styleOptions);
-                this.$options.style && this.$style.loadCSS(this.$styleOptions);
-
-                Base.setLoadedStyleName(this.$style.name);
-            }
-        },
-        _loadGlobalStyles() {
-            /*
-             * @todo Add self custom css support;
-             * <Panel :pt="{ css: `...` }" .../>
-             *
-             * const selfCSS = this._getPTClassValue(this.pt, 'css', this.$params);
-             * const defaultCSS = this._getPTClassValue(this.defaultPT, 'css', this.$params);
-             * const mergedCSS = mergeProps(selfCSS, defaultCSS);
-             * isNotEmpty(mergedCSS?.class) && this.$css.loadCustomStyle(mergedCSS?.class);
-             */
-
-            const globalCSS = this._useGlobalPT(this._getOptionValue, 'global.css', this.$params);
-
-            isNotEmpty(globalCSS) && BaseStyle.load(globalCSS, { name: 'global', ...this.$styleOptions });
-        },
-        _loadThemeStyles() {
-            if (this.isUnstyled || this.$theme === 'none') return;
-
-            // common
-            if (!Theme.isStyleNameLoaded('common')) {
-                const { primitive, semantic, global, style } = this.$style?.getCommonTheme?.() || {};
-
-                BaseStyle.load(primitive?.css, { name: 'primitive-variables', ...this.$styleOptions });
-                BaseStyle.load(semantic?.css, { name: 'semantic-variables', ...this.$styleOptions });
-                BaseStyle.load(global?.css, { name: 'global-variables', ...this.$styleOptions });
-                BaseStyle.loadStyle({ name: 'global-style', ...this.$styleOptions }, style);
-
-                Theme.setLoadedStyleName('common');
-            }
-
-            // component
-            if (!Theme.isStyleNameLoaded(this.$style?.name) && this.$style?.name) {
-                const { css, style } = this.$style?.getComponentTheme?.() || {};
-
-                this.$style?.load(css, { name: `${this.$style.name}-variables`, ...this.$styleOptions });
-                this.$style?.loadStyle({ name: `${this.$style.name}-style`, ...this.$styleOptions }, style);
-
-                Theme.setLoadedStyleName(this.$style.name);
-            }
-
-            // layer order
-            if (!Theme.isStyleNameLoaded('layer-order')) {
-                const layerOrder = this.$style?.getLayerOrderThemeCSS?.();
-
-                BaseStyle.load(layerOrder, { name: 'layer-order', first: true, ...this.$styleOptions });
-
-                Theme.setLoadedStyleName('layer-order');
-            }
-        },
-        _loadScopedThemeStyles(preset) {
-            const { css } = this.$style?.getPresetTheme?.(preset, `[${this.$attrSelector}]`) || {};
-            const scopedStyle = this.$style?.load(css, { name: `${this.$attrSelector}-${this.$style.name}`, ...this.$styleOptions });
-
-            this.scopedStyleEl = scopedStyle.el;
-        },
-        _unloadScopedThemeStyles() {
-            this.scopedStyleEl?.value?.remove();
-        },
-        _themeChangeListener(callback = () => {}) {
-            Base.clearLoadedStyleNames();
-            ThemeService.on('theme:change', callback);
+        _watchPreset() {
+            this._stopPreset?.();
+            this._stopPreset = this.dt ? Base.watchStyle(this.$attrSelector, () => this._loadScopedThemeStyles(this.dt)) : undefined;
         },
         _removeThemeListeners() {
-            ThemeService.off('theme:change', this._loadCoreStyles);
-            ThemeService.off('theme:change', this._load);
-            ThemeService.off('theme:change', this._themeScopedListener);
+            this._stopStyle?.();
+            this._stopPreset?.();
         },
         _getHostInstance(instance) {
             return instance ? (this.$options.hostName ? (instance.$.type.name === this.$options.hostName ? instance : this._getHostInstance(instance.$parentInstance)) : instance.$parentInstance) : undefined;
@@ -220,77 +123,24 @@ export default {
         _getPropValue(name) {
             return this[name] || this._getHostInstance(this)?.[name];
         },
-        _getOptionValue(options, key = '', params = {}) {
-            return getKeyValue(options, key, params);
+        _getOptionValue: PT.getOptionValue,
+        _getPTValue(...args) {
+            return PT.getPTValue(this, this._getPropValue('ptOptions') || this.$primevueConfig?.ptOptions, ...args);
         },
-        _getPTValue(obj = {}, key = '', params = {}, searchInDefaultPT = true) {
-            const searchOut = /./g.test(key) && !!params[key.split('.')[0]];
-            const { mergeSections = true, mergeProps: useMergeProps = false } = this._getPropValue('ptOptions') || this.$primevueConfig?.ptOptions || {};
-            const global = searchInDefaultPT ? (searchOut ? this._useGlobalPT(this._getPTClassValue, key, params) : this._useDefaultPT(this._getPTClassValue, key, params)) : undefined;
-            const self = searchOut ? undefined : this._getPTSelf(obj, this._getPTClassValue, key, { ...params, global: global || {} });
-            const datasets = this._getPTDatasets(key);
-
-            return mergeSections || (!mergeSections && self) ? (useMergeProps ? this._mergeProps(useMergeProps, global, self, datasets) : { ...global, ...self, ...datasets }) : { ...self, ...datasets };
+        _getPTSelf(...args) {
+            return PT.getPTSelf(this, this.$name, this.$_attrsPT, ...args);
         },
-        _getPTSelf(obj = {}, ...args) {
-            return mergeProps(
-                this._usePT(this._getPT(obj, this.$name), ...args), // Exp; <component :pt="{}"
-                this._usePT(this.$_attrsPT, ...args) // Exp; <component :pt:[passthrough_key]:[attribute]="{value}" or <component :pt:[passthrough_key]="() =>{value}"
-            );
-        },
-        _getPTDatasets(key = '') {
-            const datasetPrefix = 'data-pc-';
-            const isExtended = key === 'root' && isNotEmpty(this.pt?.['data-pc-section']);
-
-            return (
-                key !== 'transition' && {
-                    ...(key === 'root' && {
-                        [`${datasetPrefix}name`]: toFlatCase(isExtended ? this.pt?.['data-pc-section'] : this.$.type.name),
-                        ...(isExtended && { [`${datasetPrefix}extend`]: toFlatCase(this.$.type.name) }),
-                        [`${this.$attrSelector}`]: ''
-                    }),
-                    [`${datasetPrefix}section`]: toFlatCase(key)
-                }
-            );
+        _getPTDatasets(key) {
+            return PT.datasets(this.$.type.name, this.pt, this.$attrSelector, key);
         },
         _getPTClassValue(...args) {
-            const value = this._getOptionValue(...args);
-
-            return isString(value) || isArray(value) ? { class: value } : value;
+            return PT.classValue(this._getOptionValue(...args));
         },
-        _getPT(pt, key = '', callback) {
-            const getValue = (value, checkSameKey = false) => {
-                const computedValue = callback ? callback(value) : value;
-                const _key = toFlatCase(key);
-                const _cKey = toFlatCase(this.$name);
-
-                return (checkSameKey ? (_key !== _cKey ? computedValue?.[_key] : undefined) : computedValue?.[_key]) ?? computedValue;
-            };
-
-            return pt?.hasOwnProperty('_usept')
-                ? {
-                      _usept: pt['_usept'],
-                      originalValue: getValue(pt.originalValue),
-                      value: getValue(pt.value)
-                  }
-                : getValue(pt, true);
+        _getPT(...args) {
+            return PT.selectPT(this.$name, ...args);
         },
         _usePT(pt, callback, key, params) {
-            const fn = (value) => callback(value, key, params);
-
-            if (pt?.hasOwnProperty('_usept')) {
-                const { mergeSections = true, mergeProps: useMergeProps = false } = pt['_usept'] || this.$primevueConfig?.ptOptions || {};
-                const originalValue = fn(pt.originalValue);
-                const value = fn(pt.value);
-
-                if (originalValue === undefined && value === undefined) return undefined;
-                else if (isString(value)) return value;
-                else if (isString(originalValue)) return originalValue;
-
-                return mergeSections || (!mergeSections && value) ? (useMergeProps ? this._mergeProps(useMergeProps, originalValue, value) : { ...originalValue, ...value }) : value;
-            }
-
-            return fn(pt);
+            return PT.resolvePT(pt, callback, key, params, () => this.$primevueConfig?.ptOptions, this._mergeProps);
         },
         _useGlobalPT(callback, key, params) {
             return this._usePT(this.globalPT, callback, key, params);
@@ -302,12 +152,7 @@ export default {
             return this._getPTValue(this.pt, key, { ...this.$params, ...params });
         },
         ptmi(key = '', params = {}) {
-            // inheritAttrs:true
-            const attrs = mergeProps(this.$_attrsWithoutPT, this.ptm(key, params));
-
-            attrs?.hasOwnProperty('id') && (attrs.id ??= this.$id);
-
-            return attrs;
+            return PT.inheritAttrs(this.$_attrsWithoutPT, this.ptm(key, params), this.$id);
         },
         ptmo(obj = {}, key = '', params = {}) {
             return this._getPTValue(obj, key, { instance: this, ...params }, false);
@@ -316,22 +161,15 @@ export default {
             return !this.isUnstyled ? this._getOptionValue(this.$style.classes, key, { ...this.$params, ...params }) : undefined;
         },
         sx(key = '', when = true, params = {}) {
-            if (when) {
-                const self = this._getOptionValue(this.$style.inlineStyles, key, { ...this.$params, ...params });
-                const base = this._getOptionValue(BaseComponentStyle.inlineStyles, key, { ...this.$params, ...params });
-
-                return [base, self];
-            }
-
-            return undefined;
+            return when ? PT.inlineStyles(this._getOptionValue, this.$style, key, { ...this.$params, ...params }) : undefined;
         }
     },
     computed: {
         globalPT() {
-            return this._getPT(this.$primevueConfig?.pt, undefined, (value) => resolve(value, { instance: this }));
+            return PT.globalPT(this, this.$primevueConfig?.pt, this);
         },
         defaultPT() {
-            return this._getPT(this.$primevueConfig?.pt, undefined, (value) => this._getOptionValue(value, this.$name, { ...this.$params }) || resolve(value, { ...this.$params }));
+            return PT.defaultPT(this, this.$primevueConfig?.pt, this.$name, this.$params);
         },
         isUnstyled() {
             return this.unstyled !== undefined ? this.unstyled : this.$primevueConfig?.unstyled;
@@ -376,28 +214,10 @@ export default {
             };
         },
         $_attrsPT() {
-            return Object.entries(this.$attrs || {})
-                .filter(([key]) => key?.startsWith('pt:'))
-                .reduce((result, [key, value]) => {
-                    const [, ...rest] = key.split(':');
-
-                    rest?.reduce((currentObj, nestedKey, index, array) => {
-                        !currentObj[nestedKey] && (currentObj[nestedKey] = index === array.length - 1 ? value : {});
-
-                        return currentObj[nestedKey];
-                    }, result);
-
-                    return result;
-                }, {});
+            return passThroughAttrs(this.$attrs);
         },
         $_attrsWithoutPT() {
-            return Object.entries(this.$attrs || {})
-                .filter(([key]) => !key?.startsWith('pt:'))
-                .reduce((acc, [key, value]) => {
-                    acc[key] = value;
-
-                    return acc;
-                }, {});
+            return rootAttrs(this.$attrs);
         }
     }
 };

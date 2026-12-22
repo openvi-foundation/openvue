@@ -7,61 +7,50 @@
     </Checkbox>
 </template>
 
-<script>
-import BaseComponent from '@openvue/core/basecomponent';
+<script setup>
+import { useComponent } from '@openvue/core/usecomponent';
 import CheckIcon from '@openvue/icons/check';
 import Checkbox from 'openvue/checkbox';
-import { mergeProps } from 'vue';
+import { computed, mergeProps } from 'vue';
+import { headerCheckboxProps, headerCheckboxEmits } from './BaseHeaderCheckbox.js';
 
-export default {
-    name: 'HeaderCheckbox',
-    hostName: 'DataTable',
-    extends: BaseComponent,
-    emits: ['change'],
-    props: {
-        checked: null,
-        disabled: null,
-        column: null,
-        headerCheckboxIconTemplate: {
-            type: Function,
-            default: null
-        }
-    },
-    methods: {
-        getColumnPT(key) {
-            const columnMetaData = {
-                props: this.column.props,
-                parent: {
-                    instance: this,
-                    props: this.$props,
-                    state: this.$data
-                },
-                context: {
-                    checked: this.checked,
-                    disabled: this.disabled
-                }
-            };
+defineOptions({ name: 'HeaderCheckbox', components: { CheckIcon, Checkbox } });
 
-            return mergeProps(this.ptm(`column.${key}`, { column: columnMetaData }), this.ptm(`column.${key}`, columnMetaData), this.ptmo(this.getColumnProp(), key, columnMetaData));
+const props = defineProps(headerCheckboxProps);
+const emit = defineEmits(headerCheckboxEmits);
+const { ptm, ptmo, instance, getPrimeVue, finishSetup, state: $state } = useComponent({ name: 'HeaderCheckbox', props, hostName: 'DataTable' });
+
+const headerCheckboxAriaLabel = computed(() => {
+    return getPrimeVue().config.locale.aria ? (props.checked ? getPrimeVue().config.locale.aria.selectAll : getPrimeVue().config.locale.aria.unselectAll) : undefined;
+});
+
+function getColumnPT(key) {
+    const columnMetaData = {
+        props: props.column.props,
+        parent: {
+            instance: instance,
+            props: props,
+            state: $state
         },
-        getColumnProp() {
-            return this.column.props && this.column.props.pt ? this.column.props.pt : undefined; //@todo:
-        },
-        onChange(event) {
-            this.$emit('change', {
-                originalEvent: event,
-                checked: !this.checked
-            });
+        context: {
+            checked: props.checked,
+            disabled: props.disabled
         }
-    },
-    computed: {
-        headerCheckboxAriaLabel() {
-            return this.$primevue.config.locale.aria ? (this.checked ? this.$primevue.config.locale.aria.selectAll : this.$primevue.config.locale.aria.unselectAll) : undefined;
-        }
-    },
-    components: {
-        CheckIcon,
-        Checkbox
-    }
-};
+    };
+
+    return mergeProps(ptm(`column.${key}`, { column: columnMetaData }), ptm(`column.${key}`, columnMetaData), ptmo(getColumnProp(), key, columnMetaData));
+}
+
+function getColumnProp() {
+    return props.column.props && props.column.props.pt ? props.column.props.pt : undefined; //@todo:
+}
+
+function onChange(event) {
+    emit('change', {
+        originalEvent: event,
+        checked: !props.checked
+    });
+}
+
+finishSetup({ headerCheckboxAriaLabel, getColumnPT, getColumnProp, onChange });
 </script>

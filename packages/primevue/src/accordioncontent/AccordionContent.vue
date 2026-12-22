@@ -13,41 +13,44 @@
     <slot v-else :class="cx('root')" :active="$pcAccordionPanel.active" :a11yAttrs="a11yAttrs"></slot>
 </template>
 
-<script>
-import { mergeProps } from 'vue';
-import BaseAccordionContent from './BaseAccordionContent.vue';
+<script setup>
+import { useComponent } from '@openvue/core/usecomponent';
+import AccordionContentStyle from 'openvue/accordioncontent/style';
+import { computed, inject, mergeProps } from 'vue';
+import { accordionContentProps } from './BaseAccordionContent.js';
 
-export default {
-    name: 'AccordionContent',
-    extends: BaseAccordionContent,
-    inheritAttrs: false,
-    inject: ['$pcAccordion', '$pcAccordionPanel'],
-    computed: {
-        id() {
-            return `${this.$pcAccordion.$id}_accordioncontent_${this.$pcAccordionPanel.value}`;
-        },
-        ariaLabelledby() {
-            return `${this.$pcAccordion.$id}_accordionheader_${this.$pcAccordionPanel.value}`;
-        },
-        attrs() {
-            return mergeProps(this.a11yAttrs, this.ptmi('root', this.ptParams));
-        },
-        a11yAttrs() {
-            return {
-                id: this.id,
-                role: 'region',
-                'aria-labelledby': this.ariaLabelledby,
-                'data-pc-name': 'accordioncontent',
-                'data-p-active': this.$pcAccordionPanel.active
-            };
-        },
-        ptParams() {
-            return {
-                context: {
-                    active: this.$pcAccordionPanel.active
-                }
-            };
+defineOptions({ name: 'AccordionContent', inheritAttrs: false });
+
+const props = defineProps(accordionContentProps);
+const { cx, ptm, ptmi, finishSetup } = useComponent({ name: 'AccordionContent', props, style: AccordionContentStyle, provides: ['$pcAccordionContent'] });
+const $pcAccordion = inject('$pcAccordion', undefined);
+const $pcAccordionPanel = inject('$pcAccordionPanel', undefined);
+
+const id = computed(() => {
+    return `${$pcAccordion.$id}_accordioncontent_${$pcAccordionPanel.value}`;
+});
+const ariaLabelledby = computed(() => {
+    return `${$pcAccordion.$id}_accordionheader_${$pcAccordionPanel.value}`;
+});
+const attrs = computed(() => {
+    return mergeProps(a11yAttrs.value, ptmi('root', ptParams.value));
+});
+const a11yAttrs = computed(() => {
+    return {
+        id: id.value,
+        role: 'region',
+        'aria-labelledby': ariaLabelledby.value,
+        'data-pc-name': 'accordioncontent',
+        'data-p-active': $pcAccordionPanel.active
+    };
+});
+const ptParams = computed(() => {
+    return {
+        context: {
+            active: $pcAccordionPanel.active
         }
-    }
-};
+    };
+});
+
+finishSetup({ $pcAccordion, $pcAccordionPanel, id, ariaLabelledby, attrs, a11yAttrs, ptParams });
 </script>

@@ -2,8 +2,7 @@
     <Portal>
         <div v-if="containerVisible" :ref="maskRef" @mousedown="onMaskClick" :class="cx('mask')" :style="sx('mask', true, { position, modal })" :data-p="dataP" v-bind="ptm('mask')">
             <transition name="p-drawer" @enter="onEnter" @after-enter="onAfterEnter" @before-leave="onBeforeLeave" @leave="onLeave" @after-leave="onAfterLeave" appear v-bind="ptm('transition')">
-                <div v-if="visible" :ref="containerRef" v-focustrap :class="cx('root')" :style="sx('root')" :role="modal ? 'dialog' : 'complementary'" :aria-modal="modal ? true : undefined"
-                    :data-p="dataP" v-bind="ptmi('root')">
+                <div v-if="visible" :ref="containerRef" v-focustrap :class="cx('root')" :style="sx('root')" :role="modal ? 'dialog' : 'complementary'" :aria-modal="modal ? true : undefined" :data-p="dataP" v-bind="ptmi('root')">
                     <slot v-if="$slots.container" name="container" :closeCallback="hide"></slot>
                     <template v-else>
                         <div :ref="headerContainerRef" :class="cx('header')" v-bind="ptm('header')">
@@ -11,8 +10,17 @@
                                 <div v-if="header" :class="cx('title')" v-bind="ptm('title')">{{ header }}</div>
                             </slot>
                             <slot v-if="showCloseIcon" name="closebutton" :closeCallback="hide">
-                                <Button :ref="closeButtonRef" type="button" :class="cx('pcCloseButton')" :aria-label="closeAriaLabel" :unstyled="unstyled" @click="hide" v-bind="closeButtonProps"
-                                    :pt="ptm('pcCloseButton')" data-pc-group-section="iconcontainer">
+                                <Button
+                                    :ref="closeButtonRef"
+                                    type="button"
+                                    :class="cx('pcCloseButton')"
+                                    :aria-label="closeAriaLabel"
+                                    :unstyled="unstyled"
+                                    @click="hide"
+                                    v-bind="closeButtonProps"
+                                    :pt="ptm('pcCloseButton')"
+                                    data-pc-group-section="iconcontainer"
+                                >
                                     <template #icon="slotProps">
                                         <slot name="closeicon">
                                             <component :is="closeIcon ? 'span' : 'TimesIcon'" :class="[closeIcon, slotProps.class]" v-bind="ptm('pcCloseButton')['icon']"></component>
@@ -34,217 +42,270 @@
     </Portal>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
-import { addClass, focus } from '@openuxkit/utils/dom';
+import { addClass, focus as _focus } from '@openuxkit/utils/dom';
 import { ZIndex } from '@openuxkit/utils/zindex';
+import { toPlatformDirective } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
 import TimesIcon from '@openvue/icons/times';
 import Button from 'openvue/button';
+import DrawerStyle from 'openvue/drawer/style';
 import FocusTrap from 'openvue/focustrap';
 import Portal from 'openvue/portal';
 import { blockBodyScroll, unblockBodyScroll } from 'openvue/utils';
-import BaseDrawer from './BaseDrawer.vue';
+import { computed, onBeforeUnmount, onUpdated, reactive, toRefs, watch } from 'vue';
+import { drawerProps, drawerEmits } from './BaseDrawer.js';
 
-export default {
-    name: 'Drawer',
-    extends: BaseDrawer,
-    inheritAttrs: false,
-    emits: ['update:visible', 'show', 'after-show', 'hide', 'after-hide', 'before-hide'],
-    data() {
-        return {
-            containerVisible: this.visible
-        };
-    },
-    container: null,
-    mask: null,
-    content: null,
-    headerContainer: null,
-    footerContainer: null,
-    closeButton: null,
-    outsideClickListener: null,
-    documentKeydownListener: null,
-    watch: {
-        dismissable(newValue) {
-            if (newValue && !this.modal) {
-                this.bindOutsideClickListener();
-            } else {
-                this.unbindOutsideClickListener();
-            }
-        }
-    },
-    updated() {
-        if (this.visible) {
-            this.containerVisible = this.visible;
-        }
-    },
-    beforeUnmount() {
-        this.disableDocumentSettings();
+defineOptions({ name: 'Drawer', inheritAttrs: false, components: { Button, Portal, TimesIcon } });
 
-        if (this.mask && this.autoZIndex) {
-            ZIndex.clear(this.mask);
-        }
+const props = defineProps(drawerProps);
+const $state = reactive({});
+const emit = defineEmits(drawerEmits);
+const { cx, ptm, ptmi, sx, isUnstyled, $slots, getPrimeVue, register, finishSetup } = useComponent({ name: 'Drawer', props, state: $state, style: DrawerStyle, provides: ['$pcDrawer'] });
+Object.assign($state, {
+    containerVisible: props.visible
+});
+const { containerVisible } = toRefs($state);
+const $fields = {
+    container: undefined,
+    mask: undefined,
+    content: undefined,
+    headerContainer: undefined,
+    footerContainer: undefined,
+    closeButton: undefined,
+    outsideClickListener: undefined,
+    documentKeydownListener: undefined
+};
+const vFocustrap = toPlatformDirective(FocusTrap);
 
-        this.container = null;
-        this.mask = null;
-    },
-    methods: {
-        hide() {
-            this.$emit('update:visible', false);
-        },
-        onEnter() {
-            this.$emit('show');
-            this.focus();
-            this.bindDocumentKeyDownListener();
+const fullScreen = computed(() => {
+    return props.position === 'full';
+});
+const closeAriaLabel = computed(() => {
+    return getPrimeVue().config.locale.aria ? getPrimeVue().config.locale.aria.close : undefined;
+});
+const dataP = computed(() => {
+    return cn({
+        'full-screen': props.position === 'full',
+        [props.position]: props.position,
+        open: $state.containerVisible,
+        modal: props.modal
+    });
+});
 
-            if (this.autoZIndex) {
-                ZIndex.set('modal', this.mask, this.baseZIndex || this.$primevue.config.zIndex.modal);
-            }
-        },
-        onAfterEnter() {
-            this.enableDocumentSettings();
-            this.$emit('after-show');
-        },
-        onBeforeLeave() {
-            if (this.modal) {
-                !this.isUnstyled && addClass(this.mask, 'p-overlay-mask-leave-active');
-            }
+function hide() {
+    emit('update:visible', false);
+}
 
-            this.$emit('before-hide');
-        },
-        onLeave() {
-            this.$emit('hide');
-        },
-        onAfterLeave() {
-            if (this.autoZIndex) {
-                ZIndex.clear(this.mask);
-            }
+function onEnter() {
+    emit('show');
+    focus();
+    bindDocumentKeyDownListener();
 
-            this.unbindDocumentKeyDownListener();
-            this.containerVisible = false;
-            this.disableDocumentSettings();
-            this.$emit('after-hide');
-        },
-        onMaskClick(event) {
-            if (this.dismissable && this.modal && this.mask === event.target) {
-                this.hide();
-            }
-        },
-        focus() {
-            const findFocusableElement = (container) => {
-                return container && container.querySelector('[autofocus]');
-            };
+    if (props.autoZIndex) {
+        ZIndex.set('modal', $fields.mask, props.baseZIndex || getPrimeVue().config.zIndex.modal);
+    }
+}
 
-            let focusTarget = this.$slots.header && findFocusableElement(this.headerContainer);
+function onAfterEnter() {
+    enableDocumentSettings();
+    emit('after-show');
+}
+
+function onBeforeLeave() {
+    if (props.modal) {
+        !isUnstyled.value && addClass($fields.mask, 'p-overlay-mask-leave-active');
+    }
+
+    emit('before-hide');
+}
+
+function onLeave() {
+    emit('hide');
+}
+
+function onAfterLeave() {
+    if (props.autoZIndex) {
+        ZIndex.clear($fields.mask);
+    }
+
+    unbindDocumentKeyDownListener();
+    $state.containerVisible = false;
+    disableDocumentSettings();
+    emit('after-hide');
+}
+
+function onMaskClick(event) {
+    if (props.dismissable && props.modal && $fields.mask === event.target) {
+        hide();
+    }
+}
+
+function focus() {
+    const findFocusableElement = (container) => {
+        return container && container.querySelector('[autofocus]');
+    };
+
+    let focusTarget = $slots.header && findFocusableElement($fields.headerContainer);
+
+    if (!focusTarget) {
+        focusTarget = $slots.default && findFocusableElement($fields.container);
+
+        if (!focusTarget) {
+            focusTarget = $slots.footer && findFocusableElement($fields.footerContainer);
 
             if (!focusTarget) {
-                focusTarget = this.$slots.default && findFocusableElement(this.container);
-
-                if (!focusTarget) {
-                    focusTarget = this.$slots.footer && findFocusableElement(this.footerContainer);
-
-                    if (!focusTarget) {
-                        focusTarget = this.closeButton;
-                    }
-                }
+                focusTarget = $fields.closeButton;
             }
-
-            focusTarget && focus(focusTarget);
-        },
-        enableDocumentSettings() {
-            if (this.dismissable && !this.modal) {
-                this.bindOutsideClickListener();
-            }
-
-            if (this.blockScroll) {
-                blockBodyScroll();
-            }
-        },
-        disableDocumentSettings() {
-            this.unbindOutsideClickListener();
-
-            if (this.blockScroll) {
-                unblockBodyScroll();
-            }
-        },
-        onKeydown(event) {
-            if (event.code === 'Escape' && this.closeOnEscape) {
-                this.hide();
-            }
-        },
-        containerRef(el) {
-            this.container = el;
-        },
-        maskRef(el) {
-            this.mask = el;
-        },
-        contentRef(el) {
-            this.content = el;
-        },
-        headerContainerRef(el) {
-            this.headerContainer = el;
-        },
-        footerContainerRef(el) {
-            this.footerContainer = el;
-        },
-        closeButtonRef(el) {
-            this.closeButton = el ? el.$el : undefined;
-        },
-        bindDocumentKeyDownListener() {
-            if (!this.documentKeydownListener) {
-                this.documentKeydownListener = this.onKeydown;
-                document.addEventListener('keydown', this.documentKeydownListener);
-            }
-        },
-        unbindDocumentKeyDownListener() {
-            if (this.documentKeydownListener) {
-                document.removeEventListener('keydown', this.documentKeydownListener);
-                this.documentKeydownListener = null;
-            }
-        },
-        bindOutsideClickListener() {
-            if (!this.outsideClickListener) {
-                this.outsideClickListener = (event) => {
-                    if (this.isOutsideClicked(event)) {
-                        this.hide();
-                    }
-                };
-
-                document.addEventListener('click', this.outsideClickListener, true);
-            }
-        },
-        unbindOutsideClickListener() {
-            if (this.outsideClickListener) {
-                document.removeEventListener('click', this.outsideClickListener, true);
-                this.outsideClickListener = null;
-            }
-        },
-        isOutsideClicked(event) {
-            return this.container && !this.container.contains(event.target);
         }
-    },
-    computed: {
-        fullScreen() {
-            return this.position === 'full';
-        },
-        closeAriaLabel() {
-            return this.$primevue.config.locale.aria ? this.$primevue.config.locale.aria.close : undefined;
-        },
-        dataP() {
-            return cn({
-                'full-screen': this.position === 'full',
-                [this.position]: this.position,
-                open: this.containerVisible,
-                modal: this.modal
-            });
-        }
-    },
-    directives: {
-        focustrap: FocusTrap
-    },
-    components: {
-        Button,
-        Portal,
-        TimesIcon
     }
-};
+
+    focusTarget && _focus(focusTarget);
+}
+
+function enableDocumentSettings() {
+    if (props.dismissable && !props.modal) {
+        bindOutsideClickListener();
+    }
+
+    if (props.blockScroll) {
+        blockBodyScroll();
+    }
+}
+
+function disableDocumentSettings() {
+    unbindOutsideClickListener();
+
+    if (props.blockScroll) {
+        unblockBodyScroll();
+    }
+}
+
+function onKeydown(event) {
+    if (event.code === 'Escape' && props.closeOnEscape) {
+        hide();
+    }
+}
+
+function containerRef(el) {
+    $fields.container = el;
+}
+
+function maskRef(el) {
+    $fields.mask = el;
+}
+
+function contentRef(el) {
+    $fields.content = el;
+}
+
+function headerContainerRef(el) {
+    $fields.headerContainer = el;
+}
+
+function footerContainerRef(el) {
+    $fields.footerContainer = el;
+}
+
+function closeButtonRef(el) {
+    $fields.closeButton = el ? el.$el : undefined;
+}
+
+function bindDocumentKeyDownListener() {
+    if (!$fields.documentKeydownListener) {
+        $fields.documentKeydownListener = onKeydown;
+        document.addEventListener('keydown', $fields.documentKeydownListener);
+    }
+}
+
+function unbindDocumentKeyDownListener() {
+    if ($fields.documentKeydownListener) {
+        document.removeEventListener('keydown', $fields.documentKeydownListener);
+        $fields.documentKeydownListener = null;
+    }
+}
+
+function bindOutsideClickListener() {
+    if (!$fields.outsideClickListener) {
+        $fields.outsideClickListener = (event) => {
+            if (isOutsideClicked(event)) {
+                hide();
+            }
+        };
+
+        document.addEventListener('click', $fields.outsideClickListener, true);
+    }
+}
+
+function unbindOutsideClickListener() {
+    if ($fields.outsideClickListener) {
+        document.removeEventListener('click', $fields.outsideClickListener, true);
+        $fields.outsideClickListener = null;
+    }
+}
+
+function isOutsideClicked(event) {
+    return $fields.container && !$fields.container.contains(event.target);
+}
+
+register({
+    fullScreen,
+    closeAriaLabel,
+    dataP,
+    hide,
+    onEnter,
+    onAfterEnter,
+    onBeforeLeave,
+    onLeave,
+    onAfterLeave,
+    onMaskClick,
+    focus,
+    enableDocumentSettings,
+    disableDocumentSettings,
+    onKeydown,
+    containerRef,
+    maskRef,
+    contentRef,
+    headerContainerRef,
+    footerContainerRef,
+    closeButtonRef,
+    bindDocumentKeyDownListener,
+    unbindDocumentKeyDownListener,
+    bindOutsideClickListener,
+    unbindOutsideClickListener,
+    isOutsideClicked,
+    $fields
+});
+
+watch(
+    () => props.dismissable,
+    (newValue) => {
+        if (newValue && !props.modal) {
+            bindOutsideClickListener();
+        } else {
+            unbindOutsideClickListener();
+        }
+    }
+);
+
+finishSetup();
+
+onUpdated(() => {
+    if (props.visible) {
+        $state.containerVisible = props.visible;
+    }
+});
+onBeforeUnmount(() => {
+    disableDocumentSettings();
+
+    if ($fields.mask && props.autoZIndex) {
+        ZIndex.clear($fields.mask);
+    }
+
+    $fields.container = null;
+    $fields.mask = null;
+});
+
+defineExpose({ hide });
 </script>

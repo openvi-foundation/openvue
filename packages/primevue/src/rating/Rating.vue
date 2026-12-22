@@ -28,98 +28,107 @@
     </div>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
 import { focus, getFirstFocusableElement } from '@openuxkit/utils/dom';
+import { useComponent } from '@openvue/core/usecomponent';
+import { useEditableHolder } from '@openvue/core/useeditableholder';
 import BanIcon from '@openvue/icons/ban';
 import StarIcon from '@openvue/icons/star';
 import StarFillIcon from '@openvue/icons/starfill';
-import BaseRating from './BaseRating.vue';
+import RatingStyle from 'openvue/rating/style';
+import { computed, reactive, toRef, toRefs } from 'vue';
+import { ratingProps, ratingEmits } from './BaseRating.js';
 
-export default {
-    name: 'Rating',
-    extends: BaseRating,
-    inheritAttrs: false,
-    emits: ['change', 'focus', 'blur'],
-    data() {
-        return {
-            focusedOptionIndex: -1,
-            isFocusVisibleItem: true
-        };
-    },
-    methods: {
-        getPTOptions(key, value) {
-            return this.ptm(key, {
-                context: {
-                    active: value <= this.d_value,
-                    focused: value === this.focusedOptionIndex
-                }
-            });
-        },
-        onOptionClick(event, value) {
-            if (!this.readonly && !this.disabled) {
-                this.onOptionSelect(event, value);
-                this.isFocusVisibleItem = false;
-                const firstFocusableEl = getFirstFocusableElement(event.currentTarget);
+defineOptions({ name: 'Rating', inheritAttrs: false, components: { StarFillIcon, StarIcon, BanIcon } });
 
-                firstFocusableEl && focus(firstFocusableEl);
-            }
-        },
-        onFocus(event, value) {
-            this.focusedOptionIndex = value;
-            this.isFocusVisibleItem = event.sourceCapabilities?.firesTouchEvents === false;
+const props = defineProps(ratingProps);
+const $state = reactive({});
+const emit = defineEmits(ratingEmits);
+const $base = useComponent({ name: 'Rating', props, state: $state, style: RatingStyle, provides: ['$pcRating'] });
+const { cx, ptm, ptmi, $attrSelector, getPrimeVue, finishSetup } = $base;
+const { formField, writeValue } = useEditableHolder($base, props, emit);
+Object.assign($state, {
+    focusedOptionIndex: -1,
+    isFocusVisibleItem: true
+});
+const { focusedOptionIndex, isFocusVisibleItem } = toRefs($state);
+const d_value = toRef($state, 'd_value');
 
-            this.$emit('focus', event);
-        },
-        onBlur(event) {
-            this.focusedOptionIndex = -1;
-            this.$emit('blur', event);
-            this.formField.onBlur?.();
-        },
-        onChange(event, value) {
-            this.onOptionSelect(event, value);
-            this.isFocusVisibleItem = true;
-        },
-        onOptionSelect(event, value) {
-            if (this.focusedOptionIndex === value || this.d_value === value) {
-                this.focusedOptionIndex = -1;
-                this.updateModel(event, null);
-            } else {
-                this.focusedOptionIndex = value;
-                this.updateModel(event, value || null);
-            }
-        },
-        updateModel(event, value) {
-            this.writeValue(value, event);
-            this.$emit('change', { originalEvent: event, value });
-        },
-        starAriaLabel(value) {
-            return value === 1 ? this.$primevue.config.locale.aria.star : this.$primevue.config.locale.aria.stars.replace(/{star}/g, value);
-        },
-        dataOption(value) {
-            return cn({
-                readonly: this.readonly,
-                disabled: this.disabled,
-                active: value <= this.d_value,
-                'focus-visible': value === this.focusedOptionIndex && this.isFocusVisibleItem
-            });
+const namex = computed(() => {
+    return props.name || `${$attrSelector}_name`;
+});
+const dataP = computed(() => {
+    return cn({
+        readonly: props.readonly,
+        disabled: props.disabled
+    });
+});
+
+function getPTOptions(key, value) {
+    return ptm(key, {
+        context: {
+            active: value <= $state.d_value,
+            focused: value === $state.focusedOptionIndex
         }
-    },
-    computed: {
-        namex() {
-            return this.name || `${this.$attrSelector}_name`;
-        },
-        dataP() {
-            return cn({
-                readonly: this.readonly,
-                disabled: this.disabled
-            });
-        }
-    },
-    components: {
-        StarFillIcon,
-        StarIcon,
-        BanIcon
+    });
+}
+
+function onOptionClick(event, value) {
+    if (!props.readonly && !props.disabled) {
+        onOptionSelect(event, value);
+        $state.isFocusVisibleItem = false;
+        const firstFocusableEl = getFirstFocusableElement(event.currentTarget);
+
+        firstFocusableEl && focus(firstFocusableEl);
     }
-};
+}
+
+function onFocus(event, value) {
+    $state.focusedOptionIndex = value;
+    $state.isFocusVisibleItem = event.sourceCapabilities?.firesTouchEvents === false;
+
+    emit('focus', event);
+}
+
+function onBlur(event) {
+    $state.focusedOptionIndex = -1;
+    emit('blur', event);
+    formField.value.onBlur?.();
+}
+
+function onChange(event, value) {
+    onOptionSelect(event, value);
+    $state.isFocusVisibleItem = true;
+}
+
+function onOptionSelect(event, value) {
+    if ($state.focusedOptionIndex === value || $state.d_value === value) {
+        $state.focusedOptionIndex = -1;
+        updateModel(event, null);
+    } else {
+        $state.focusedOptionIndex = value;
+        updateModel(event, value || null);
+    }
+}
+
+function updateModel(event, value) {
+    writeValue(value, event);
+    emit('change', { originalEvent: event, value });
+}
+
+function starAriaLabel(value) {
+    return value === 1 ? getPrimeVue().config.locale.aria.star : getPrimeVue().config.locale.aria.stars.replace(/{star}/g, value);
+}
+
+function dataOption(value) {
+    return cn({
+        readonly: props.readonly,
+        disabled: props.disabled,
+        active: value <= $state.d_value,
+        'focus-visible': value === $state.focusedOptionIndex && $state.isFocusVisibleItem
+    });
+}
+
+finishSetup({ namex, dataP, getPTOptions, onOptionClick, onFocus, onBlur, onChange, onOptionSelect, updateModel, starAriaLabel, dataOption });
 </script>

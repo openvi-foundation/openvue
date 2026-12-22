@@ -4,33 +4,37 @@
     </div>
 </template>
 
-<script>
-import BaseSplitterPanel from './BaseSplitterPanel.vue';
+<script setup>
+import { useComponent, useTemplateRefs } from '@openvue/core/usecomponent';
+import SplitterPanelStyle from 'openvue/splitterpanel/style';
+import { computed, reactive, toRefs } from 'vue';
+import { splitterPanelProps } from './BaseSplitterPanel.js';
 
-export default {
-    name: 'SplitterPanel',
-    extends: BaseSplitterPanel,
-    inheritAttrs: false,
-    data() {
-        return {
-            nestedState: null
-        };
-    },
-    computed: {
-        isNested() {
-            return this.$slots.default().some((child) => {
-                this.nestedState = child.type.name === 'Splitter' ? true : null;
+defineOptions({ name: 'SplitterPanel', inheritAttrs: false });
 
-                return this.nestedState;
-            });
-        },
-        getPTOptions() {
-            return {
-                context: {
-                    nested: this.isNested
-                }
-            };
+const props = defineProps(splitterPanelProps);
+const $state = reactive({});
+const { cx, ptmi, $slots, finishSetup } = useComponent({ name: 'SplitterPanel', props, state: $state, style: SplitterPanelStyle, provides: ['$pcSplitterPanel'] });
+Object.assign($state, {
+    nestedState: null
+});
+const { nestedState } = toRefs($state);
+const $refs = useTemplateRefs(['container']);
+
+const isNested = computed(() => {
+    return ($slots.default?.() ?? []).some((child) => {
+        $state.nestedState = child.type.name === 'Splitter' ? true : null;
+
+        return $state.nestedState;
+    });
+});
+const getPTOptions = computed(() => {
+    return {
+        context: {
+            nested: isNested.value
         }
-    }
-};
+    };
+});
+
+finishSetup({ isNested, getPTOptions });
 </script>

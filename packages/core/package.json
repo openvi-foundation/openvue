@@ -39,7 +39,11 @@
         "./service": "./src/service/PrimeVueService.js",
         "./useattrselector": "./src/useattrselector/UseAttrSelector.js",
         "./usestyle": "./src/usestyle/UseStyle.js",
-        "./utils": "./src/utils/Utils.js"
+        "./utils": "./src/utils/Utils.js",
+        "./platform": "./src/platform/Platform.js",
+        "./usecomponent": "./src/usecomponent/UseComponent.js",
+        "./useeditableholder": "./src/useeditableholder/UseEditableHolder.js",
+        "./useinput": "./src/useinput/UseInput.js"
     },
     "publishConfig": {
         "main": "./index.mjs",
@@ -77,6 +81,6 @@
         "vue": "^3.5.0"
     },
     "engines": {
-        "node": ">=12.11.0"
+        "node": ">=18.0.0"
     }
 }

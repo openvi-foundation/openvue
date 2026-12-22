@@ -15,6 +15,7 @@
                     :selection="selection"
                     :selectionKeys="selectionKeys"
                     :selectionSet="selectionSet"
+                    :isRowSelected="isRowSelected"
                     :selectionMode="selectionMode"
                     :contextMenu="contextMenu"
                     :contextMenuSelection="contextMenuSelection"
@@ -71,249 +72,97 @@
     </tbody>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
 import { getOuterHeight } from '@openuxkit/utils/dom';
 import { resolveFieldData } from '@openuxkit/utils/object';
-import BaseComponent from '@openvue/core/basecomponent';
+import { useRootElement } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
+import { computed, onMounted, onUpdated, reactive, toRefs } from 'vue';
+import { tableBodyProps, tableBodyEmits } from './BaseTableBody.js';
 import BodyRow from './BodyRow.vue';
 
-export default {
-    name: 'TableBody',
-    hostName: 'DataTable',
-    extends: BaseComponent,
-    emits: [
-        'rowgroup-toggle',
-        'row-click',
-        'row-dblclick',
-        'row-rightclick',
-        'row-touchend',
-        'row-keydown',
-        'row-mousedown',
-        'row-dragstart',
-        'row-dragover',
-        'row-dragleave',
-        'row-dragend',
-        'row-drop',
-        'row-toggle',
-        'radio-change',
-        'checkbox-change',
-        'cell-edit-init',
-        'cell-edit-complete',
-        'cell-edit-cancel',
-        'row-edit-init',
-        'row-edit-save',
-        'row-edit-cancel',
-        'editing-meta-change'
-    ],
-    props: {
-        value: {
-            type: Array,
-            default: null
-        },
-        groupRowsValue: {
-            type: Array,
-            default: null
-        },
-        columns: {
-            type: null,
-            default: null
-        },
-        frozenRow: {
-            type: Boolean,
-            default: false
-        },
-        empty: {
-            type: Boolean,
-            default: false
-        },
-        rowGroupMode: {
-            type: String,
-            default: null
-        },
-        groupRowsBy: {
-            type: [Array, String, Function],
-            default: null
-        },
-        expandableRowGroups: {
-            type: Boolean,
-            default: false
-        },
-        expandedRowGroups: {
-            type: Array,
-            default: null
-        },
-        first: {
-            type: Number,
-            default: 0
-        },
-        dataKey: {
-            type: [String, Function],
-            default: null
-        },
-        expandedRowIcon: {
-            type: String,
-            default: null
-        },
-        collapsedRowIcon: {
-            type: String,
-            default: null
-        },
-        expandedRows: {
-            type: [Array, Object],
-            default: null
-        },
-        selection: {
-            type: [Array, Object],
-            default: null
-        },
-        selectionKeys: {
-            type: null,
-            default: null
-        },
-        selectionSet: {
-            type: Set,
-            default: null
-        },
-        selectionMode: {
-            type: String,
-            default: null
-        },
-        rowHover: {
-            type: Boolean,
-            default: false
-        },
-        contextMenu: {
-            type: Boolean,
-            default: false
-        },
-        contextMenuSelection: {
-            type: Object,
-            default: null
-        },
-        rowClass: {
-            type: null,
-            default: null
-        },
-        rowStyle: {
-            type: null,
-            default: null
-        },
-        editMode: {
-            type: String,
-            default: null
-        },
-        compareSelectionBy: {
-            type: String,
-            default: 'deepEquals'
-        },
-        editingRows: {
-            type: Array,
-            default: null
-        },
-        editingRowKeys: {
-            type: null,
-            default: null
-        },
-        editingMeta: {
-            type: Object,
-            default: null
-        },
-        templates: {
-            type: null,
-            default: null
-        },
-        scrollable: {
-            type: Boolean,
-            default: false
-        },
-        editButtonProps: {
-            type: Object,
-            default: null
-        },
-        virtualScrollerContentProps: {
-            type: Object,
-            default: null
-        },
-        isVirtualScrollerDisabled: {
-            type: Boolean,
-            default: false
-        }
-    },
-    data() {
-        return {
-            rowGroupHeaderStyleObject: {}
-        };
-    },
-    mounted() {
-        if (this.frozenRow) {
-            this.updateFrozenRowStickyPosition();
-        }
+defineOptions({ name: 'TableBody', components: { DTBodyRow: BodyRow } });
 
-        if (this.scrollable && this.rowGroupMode === 'subheader') {
-            this.updateFrozenRowGroupHeaderStickyPosition();
-        }
-    },
-    updated() {
-        if (this.frozenRow) {
-            this.updateFrozenRowStickyPosition();
-        }
+const props = defineProps(tableBodyProps);
+const $state = reactive({});
+const emit = defineEmits(tableBodyEmits);
+const { cx, ptm, $id, $attrSelector, $parentInstance, finishSetup } = useComponent({ name: 'TableBody', props, state: $state, hostName: 'DataTable' });
+Object.assign($state, {
+    rowGroupHeaderStyleObject: {}
+});
+const { rowGroupHeaderStyleObject } = toRefs($state);
+const $el = useRootElement();
 
-        if (this.scrollable && this.rowGroupMode === 'subheader') {
-            this.updateFrozenRowGroupHeaderStickyPosition();
-        }
-    },
-    methods: {
-        getRowKey(rowData, rowIndex) {
-            return this.dataKey ? resolveFieldData(rowData, this.dataKey) : rowIndex;
-        },
-        updateFrozenRowStickyPosition() {
-            this.$el.style.top = getOuterHeight(this.$el.previousElementSibling) + 'px';
-        },
-        updateFrozenRowGroupHeaderStickyPosition() {
-            let tableHeaderHeight = getOuterHeight(this.$el.previousElementSibling);
-
-            this.rowGroupHeaderStyleObject.top = tableHeaderHeight + 'px';
-        },
-        getVirtualScrollerProp(option, options) {
-            options = options || this.virtualScrollerContentProps;
-
-            return options ? options[option] : null;
-        },
-        bodyRef(el) {
-            // For VirtualScroller
-            const contentRef = this.getVirtualScrollerProp('contentRef');
-
-            contentRef && contentRef(el);
-        }
-    },
-    computed: {
-        rowGroupHeaderStyle() {
-            if (this.scrollable && this.isVirtualScrollerDisabled) {
-                return { top: this.rowGroupHeaderStyleObject.top };
-            }
-
-            return null;
-        },
-        bodyContentStyle() {
-            return this.getVirtualScrollerProp('contentStyle');
-        },
-        ptmTBodyOptions() {
-            return {
-                context: {
-                    scrollable: this.$parentInstance?.$parentInstance?.scrollable
-                }
-            };
-        },
-        dataP() {
-            return cn({
-                hoverable: this.rowHover || this.selectionMode,
-                frozen: this.frozenRow
-            });
-        }
-    },
-    components: {
-        DTBodyRow: BodyRow
+const rowGroupHeaderStyle = computed(() => {
+    if (props.scrollable && props.isVirtualScrollerDisabled) {
+        return { top: $state.rowGroupHeaderStyleObject.top };
     }
-};
+
+    return null;
+});
+const bodyContentStyle = computed(() => {
+    return getVirtualScrollerProp('contentStyle');
+});
+const ptmTBodyOptions = computed(() => {
+    return {
+        context: {
+            scrollable: $parentInstance?.$parentInstance?.scrollable
+        }
+    };
+});
+const dataP = computed(() => {
+    return cn({
+        hoverable: props.rowHover || props.selectionMode,
+        frozen: props.frozenRow
+    });
+});
+
+function getRowKey(rowData, rowIndex) {
+    return props.dataKey ? resolveFieldData(rowData, props.dataKey) : rowIndex;
+}
+
+function updateFrozenRowStickyPosition() {
+    $el.value.style.top = getOuterHeight($el.value.previousElementSibling) + 'px';
+}
+
+function updateFrozenRowGroupHeaderStickyPosition() {
+    let tableHeaderHeight = getOuterHeight($el.value.previousElementSibling);
+
+    $state.rowGroupHeaderStyleObject.top = tableHeaderHeight + 'px';
+}
+
+function getVirtualScrollerProp(option, options) {
+    options = options || props.virtualScrollerContentProps;
+
+    return options ? options[option] : null;
+}
+
+function bodyRef(el) {
+    // For VirtualScroller
+    const contentRef = getVirtualScrollerProp('contentRef');
+
+    contentRef && contentRef(el);
+}
+
+finishSetup({ rowGroupHeaderStyle, bodyContentStyle, ptmTBodyOptions, dataP, getRowKey, updateFrozenRowStickyPosition, updateFrozenRowGroupHeaderStickyPosition, getVirtualScrollerProp, bodyRef });
+
+onMounted(() => {
+    if (props.frozenRow) {
+        updateFrozenRowStickyPosition();
+    }
+
+    if (props.scrollable && props.rowGroupMode === 'subheader') {
+        updateFrozenRowGroupHeaderStickyPosition();
+    }
+});
+onUpdated(() => {
+    if (props.frozenRow) {
+        updateFrozenRowStickyPosition();
+    }
+
+    if (props.scrollable && props.rowGroupMode === 'subheader') {
+        updateFrozenRowGroupHeaderStickyPosition();
+    }
+});
 </script>

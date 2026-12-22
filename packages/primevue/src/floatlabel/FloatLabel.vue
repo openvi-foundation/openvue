@@ -4,12 +4,15 @@
     </span>
 </template>
 
-<script>
-import BaseFloatLabel from './BaseFloatLabel.vue';
+<script setup>
+import { useComponent } from '@openvue/core/usecomponent';
+import FloatLabelStyle from 'openvue/floatlabel/style';
+import { floatLabelProps } from './BaseFloatLabel.js';
 
-export default {
-    name: 'FloatLabel',
-    extends: BaseFloatLabel,
-    inheritAttrs: false
-};
+defineOptions({ name: 'FloatLabel', inheritAttrs: false });
+
+const props = defineProps(floatLabelProps);
+const { cx, ptmi, finishSetup } = useComponent({ name: 'FloatLabel', props, style: FloatLabelStyle, provides: ['$pcFloatLabel'] });
+
+finishSetup();
 </script>

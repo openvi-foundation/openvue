@@ -4,62 +4,71 @@
     </div>
 </template>
 
-<script>
-import BaseComponent from '@openvue/core/basecomponent';
+<script setup>
+import { useComponent, useTemplateRefs } from '@openvue/core/usecomponent';
 import DeferredContentStyle from 'openvue/deferredcontent/style';
+import { onBeforeUnmount, onMounted, reactive, toRefs } from 'vue';
+import { deferredContentProps, deferredContentEmits } from './BaseDeferredContent.js';
 
-export default {
-    name: 'DeferredContent',
-    extends: BaseComponent,
-    inheritAttrs: false,
-    emits: ['load'],
-    style: DeferredContentStyle,
-    data() {
-        return {
-            loaded: false
-        };
-    },
-    mounted() {
-        if (!this.loaded) {
-            if (this.shouldLoad()) this.load();
-            else this.bindScrollListener();
-        }
-    },
-    beforeUnmount() {
-        this.unbindScrollListener();
-    },
-    methods: {
-        bindScrollListener() {
-            this.documentScrollListener = () => {
-                if (this.shouldLoad()) {
-                    this.load();
-                    this.unbindScrollListener();
-                }
-            };
+defineOptions({ name: 'DeferredContent', inheritAttrs: false });
 
-            window.addEventListener('scroll', this.documentScrollListener);
-        },
-        unbindScrollListener() {
-            if (this.documentScrollListener) {
-                window.removeEventListener('scroll', this.documentScrollListener);
-                this.documentScrollListener = null;
-            }
-        },
-        shouldLoad() {
-            if (this.loaded) {
-                return false;
-            } else {
-                const rect = this.$refs.container.getBoundingClientRect();
-                const docElement = document.documentElement;
-                const winHeight = docElement.clientHeight;
-
-                return winHeight >= rect.top;
-            }
-        },
-        load(event) {
-            this.loaded = true;
-            this.$emit('load', event);
-        }
-    }
+const props = defineProps(deferredContentProps);
+const $state = reactive({});
+const emit = defineEmits(deferredContentEmits);
+const { ptmi, finishSetup } = useComponent({ name: 'DeferredContent', props, state: $state, style: DeferredContentStyle });
+Object.assign($state, {
+    loaded: false
+});
+const { loaded } = toRefs($state);
+const $refs = useTemplateRefs(['container']);
+const $fields = {
+    documentScrollListener: undefined
 };
+
+function bindScrollListener() {
+    $fields.documentScrollListener = () => {
+        if (shouldLoad()) {
+            load();
+            unbindScrollListener();
+        }
+    };
+
+    window.addEventListener('scroll', $fields.documentScrollListener);
+}
+
+function unbindScrollListener() {
+    if ($fields.documentScrollListener) {
+        window.removeEventListener('scroll', $fields.documentScrollListener);
+        $fields.documentScrollListener = null;
+    }
+}
+
+function shouldLoad() {
+    if ($state.loaded) {
+        return false;
+    } else {
+        const rect = $refs.container.getBoundingClientRect();
+        const docElement = document.documentElement;
+        const winHeight = docElement.clientHeight;
+
+        return winHeight >= rect.top;
+    }
+}
+
+function load(event) {
+    $state.loaded = true;
+    emit('load', event);
+}
+
+finishSetup({ bindScrollListener, unbindScrollListener, shouldLoad, load, $fields });
+
+onMounted(() => {
+    if (!$state.loaded) {
+        if (shouldLoad()) load();
+        else bindScrollListener();
+    }
+});
+onBeforeUnmount(() => {
+    unbindScrollListener();
+});
 </script>

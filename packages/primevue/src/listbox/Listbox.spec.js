@@ -1,6 +1,13 @@
+import { equals as compareValues } from '@openuxkit/utils/object';
 import { mount } from '@vue/test-utils';
 import { nextTick, reactive } from 'vue';
 import Listbox from './Listbox.vue';
+
+vi.mock('@openuxkit/utils/object', async () => {
+    const utils = await vi.importActual('@openuxkit/utils/object');
+
+    return { ...utils, equals: vi.fn(utils.equals) };
+});
 
 window.ResizeObserver = class {
     observe() {}
@@ -172,7 +179,7 @@ describe('Listbox.vue', () => {
         it('should not compare each option against every selected value while rendering', async () => {
             // Guards #560: a per-row scan of the selection made rendering slow with many selected options.
             const wrapper = mountListbox({ multiple: true, optionValue: 'code', modelValue: ['RM'] });
-            const isEquals = vi.spyOn(wrapper.vm, 'isEquals');
+            const isEquals = compareValues.mockClear();
 
             await wrapper.setProps({ modelValue: ['RM', 'PRS'] });
 
@@ -293,7 +300,8 @@ describe('Listbox.vue', () => {
 
             // jsdom has no layout, so the scroller can't work out its viewport. Set the rendered range by hand,
             // far down the list, as if the user had scrolled there.
-            const scroller = wrapper.vm.virtualScroller;
+            // the VirtualScroller is a closed <script setup> instance: set its range through its setup state
+            const scroller = wrapper.vm.$fields.virtualScroller.$.setupState;
 
             scroller.first = 900;
             scroller.last = 920;
@@ -310,27 +318,26 @@ describe('Listbox.vue', () => {
         });
     });
 
-    describe('overridden isEquals', () => {
-        // A component that extends Listbox with its own equality rule, here case-insensitive codes.
-        const CaseInsensitiveListbox = {
-            extends: Listbox,
-            render: Listbox.render,
-            methods: {
-                isEquals(value1, value2) {
-                    return String(value1).toLowerCase() === String(value2).toLowerCase();
-                }
-            }
-        };
+    describe('selectionEquals', () => {
+        const selectionEquals = (value, candidate) => String(value).toLowerCase() === String(candidate).toLowerCase();
+        const mountCaseInsensitive = (props) => mount(Listbox, { props: { options: cities(), optionLabel: 'name', multiple: true, optionValue: 'code', selectionEquals, ...props } });
 
-        const mountCaseInsensitive = (props) => mount(CaseInsensitiveListbox, { props: { options: cities(), optionLabel: 'name', multiple: true, optionValue: 'code', ...props } });
+        it('removes the matching selected value and reacts to comparator changes', async () => {
+            const wrapper = mountCaseInsensitive({ modelValue: ['rm', 'prs'] });
 
-        it('should use the overridden isEquals to show selected options', () => {
+            await wrapper.findAll('li.p-listbox-option')[1].trigger('click');
+            expect(lastEmittedValue(wrapper)).toEqual(['prs']);
+            await wrapper.setProps({ selectionEquals: undefined });
+            expect(selectedLabels(wrapper)).toEqual([]);
+        });
+
+        it('should use selectionEquals to show selected options', () => {
             const wrapper = mountCaseInsensitive({ modelValue: ['rm', 'prs'] });
 
             expect(selectedLabels(wrapper)).toEqual(['Rome', 'Paris']);
         });
 
-        it('should use the overridden isEquals in findSelectedOptionIndex', () => {
+        it('should use selectionEquals in findSelectedOptionIndex', () => {
             const wrapper = mountCaseInsensitive({ modelValue: ['ny', 'prs'] });
 
             expect(wrapper.vm.findSelectedOptionIndex()).toBe(4);
@@ -500,7 +507,7 @@ describe('Listbox.vue', () => {
             // Guards #730: without dataKey every unselected option was deep-compared with every selected object.
             const options = items(20);
             const wrapper = mountItems({ options, modelValue: [] });
-            const isEquals = vi.spyOn(wrapper.vm, 'isEquals');
+            const isEquals = compareValues.mockClear();
 
             await wrapper.setProps({ modelValue: options.filter((option) => option.id % 2 === 0) });
 
@@ -511,12 +518,13 @@ describe('Listbox.vue', () => {
         it('should only deep-compare an equal copy with the options it can be equal to', async () => {
             const options = items(20);
             const wrapper = mountItems({ options, modelValue: [] });
-            const isEquals = vi.spyOn(wrapper.vm, 'isEquals');
+            const isEquals = compareValues.mockClear();
 
             await wrapper.setProps({ modelValue: [{ ...options[3] }, { ...options[7] }] });
 
             expect(selectedLabels(wrapper)).toEqual(['Item #3', 'Item #7']);
             // Each call compares a copy with its own option, never with the other rows.
+            expect(isEquals).toHaveBeenCalled();
             expect(isEquals.mock.calls.every(([value, option]) => value.id === option.id)).toBe(true);
         });
 
@@ -623,7 +631,7 @@ describe('Listbox.vue', () => {
         it('should only compare a copy with the options it can be equal to in findSelectedOptionIndex', () => {
             const options = items(20);
             const wrapper = mountItems({ options, modelValue: [{ ...options[12] }, { id: 99, name: 'Missing' }] });
-            const isEquals = vi.spyOn(wrapper.vm, 'isEquals');
+            const isEquals = compareValues.mockClear();
 
             expect(wrapper.vm.findSelectedOptionIndex()).toBe(12);
             expect(isEquals).toHaveBeenCalledTimes(1);

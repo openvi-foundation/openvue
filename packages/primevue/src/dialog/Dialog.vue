@@ -63,369 +63,431 @@
     </Portal>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
-import { addClass, addStyle, focus, getOuterHeight, getOuterWidth, getViewport, setAttribute } from '@openuxkit/utils/dom';
+import { addClass, addStyle, focus as _focus, getOuterHeight, getOuterWidth, getViewport, setAttribute } from '@openuxkit/utils/dom';
 import { ZIndex } from '@openuxkit/utils/zindex';
+import { toPlatformDirective } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
 import TimesIcon from '@openvue/icons/times';
 import WindowMaximizeIcon from '@openvue/icons/windowmaximize';
 import WindowMinimizeIcon from '@openvue/icons/windowminimize';
 import Button from 'openvue/button';
+import DialogStyle from 'openvue/dialog/style';
 import FocusTrap from 'openvue/focustrap';
 import Portal from 'openvue/portal';
 import Ripple from 'openvue/ripple';
 import { blockBodyScroll, unblockBodyScroll } from 'openvue/utils';
-import { computed } from 'vue';
-import BaseDialog from './BaseDialog.vue';
+import { computed, onBeforeUnmount, onMounted, onUpdated, provide, reactive, toRefs } from 'vue';
+import { dialogProps, dialogEmits } from './BaseDialog.js';
 
-export default {
-    name: 'Dialog',
-    extends: BaseDialog,
-    inheritAttrs: false,
-    emits: ['update:visible', 'show', 'hide', 'after-hide', 'maximize', 'unmaximize', 'dragstart', 'dragend'],
-    provide() {
-        return {
-            dialogRef: computed(() => this._instance)
-        };
-    },
-    data() {
-        return {
-            containerVisible: this.visible,
-            maximized: false,
-            focusableMax: null,
-            focusableClose: null,
-            target: null
-        };
-    },
-    documentKeydownListener: null,
-    container: null,
-    mask: null,
-    content: null,
-    headerContainer: null,
-    footerContainer: null,
-    maximizableButton: null,
-    closeButton: null,
-    styleElement: null,
-    dragging: null,
-    documentDragListener: null,
-    documentDragEndListener: null,
-    lastPageX: null,
-    lastPageY: null,
-    maskMouseDownTarget: null,
-    updated() {
-        if (this.visible) {
-            this.containerVisible = this.visible;
-        }
-    },
-    beforeUnmount() {
-        this.unbindDocumentState();
-        this.unbindGlobalListeners();
-        this.destroyStyle();
+defineOptions({ name: 'Dialog', inheritAttrs: false, components: { Button, Portal, WindowMinimizeIcon, WindowMaximizeIcon, TimesIcon } });
 
-        if (this.mask && this.autoZIndex) {
-            ZIndex.clear(this.mask);
-        }
+const props = defineProps(dialogProps);
+const $state = reactive({});
+const emit = defineEmits(dialogEmits);
+const { cx, ptm, ptmi, sx, isUnstyled, $id, $attrSelector, $attrs, $slots, getPrimeVue, finishSetup } = useComponent({ name: 'Dialog', props, state: $state, style: DialogStyle, provides: ['$pcDialog'] });
+Object.assign($state, {
+    containerVisible: props.visible,
+    maximized: false,
+    focusableMax: null,
+    focusableClose: null,
+    target: null
+});
+const { containerVisible, maximized, focusableMax, focusableClose, target } = toRefs($state);
+const $fields = {
+    documentKeydownListener: undefined,
+    container: undefined,
+    mask: undefined,
+    content: undefined,
+    headerContainer: undefined,
+    footerContainer: undefined,
+    maximizableButton: undefined,
+    closeButton: undefined,
+    styleElement: undefined,
+    dragging: undefined,
+    documentDragListener: undefined,
+    documentDragEndListener: undefined,
+    lastPageX: undefined,
+    lastPageY: undefined,
+    maskMouseDownTarget: undefined
+};
+const vRipple = toPlatformDirective(Ripple);
+const vFocustrap = toPlatformDirective(FocusTrap);
 
-        this.container = null;
-        this.mask = null;
-    },
-    mounted() {
-        if (this.breakpoints) {
-            this.createStyle();
-        }
-    },
-    methods: {
-        close() {
-            this.$emit('update:visible', false);
-        },
-        onEnter() {
-            this.$emit('show');
-            this.target = document.activeElement;
-            this.enableDocumentSettings();
-            this.bindGlobalListeners();
+const maximizeIconComponent = computed(() => {
+    return $state.maximized ? (props.minimizeIcon ? 'span' : 'WindowMinimizeIcon') : props.maximizeIcon ? 'span' : 'WindowMaximizeIcon';
+});
+const ariaLabelledById = computed(() => {
+    return props.header != null || $attrs['aria-labelledby'] !== null ? $id.value + '_header' : null;
+});
+const closeAriaLabel = computed(() => {
+    return getPrimeVue().config.locale.aria ? getPrimeVue().config.locale.aria.close : undefined;
+});
+const dataP = computed(() => {
+    return cn({
+        maximized: $state.maximized,
+        modal: props.modal
+    });
+});
 
-            if (this.autoZIndex) {
-                ZIndex.set('modal', this.mask, this.baseZIndex || this.$primevue.config.zIndex.modal);
-            }
-        },
-        onAfterEnter() {
-            this.focus();
-        },
-        onBeforeLeave() {
-            if (this.modal) {
-                !this.isUnstyled && addClass(this.mask, 'p-overlay-mask-leave-active');
-            }
+function close() {
+    emit('update:visible', false);
+}
 
-            if (this.dragging && this.documentDragEndListener) {
-                this.documentDragEndListener();
-            }
-        },
-        onLeave() {
-            this.$emit('hide');
-            focus(this.target);
-            this.target = null;
-            this.focusableClose = null;
-            this.focusableMax = null;
-        },
-        onAfterLeave() {
-            if (this.autoZIndex) {
-                ZIndex.clear(this.mask);
-            }
+function onEnter() {
+    emit('show');
+    $state.target = document.activeElement;
+    enableDocumentSettings();
+    bindGlobalListeners();
 
-            this.containerVisible = false;
-            this.unbindDocumentState();
-            this.unbindGlobalListeners();
-            this.$emit('after-hide');
-        },
-        onMaskMouseDown(event) {
-            this.maskMouseDownTarget = event.target;
-        },
-        onMaskMouseUp() {
-            if (this.dismissableMask && this.modal && this.mask === this.maskMouseDownTarget) {
-                this.close();
-            }
-        },
-        focus() {
-            const findFocusableElement = (container) => {
-                return container && container.querySelector('[autofocus]');
-            };
+    if (props.autoZIndex) {
+        ZIndex.set('modal', $fields.mask, props.baseZIndex || getPrimeVue().config.zIndex.modal);
+    }
+}
 
-            let focusTarget = this.$slots.footer && findFocusableElement(this.footerContainer);
+function onAfterEnter() {
+    focus();
+}
+
+function onBeforeLeave() {
+    if (props.modal) {
+        !isUnstyled.value && addClass($fields.mask, 'p-overlay-mask-leave-active');
+    }
+
+    if ($fields.dragging && $fields.documentDragEndListener) {
+        $fields.documentDragEndListener();
+    }
+}
+
+function onLeave() {
+    emit('hide');
+    _focus($state.target);
+    $state.target = null;
+    $state.focusableClose = null;
+    $state.focusableMax = null;
+}
+
+function onAfterLeave() {
+    if (props.autoZIndex) {
+        ZIndex.clear($fields.mask);
+    }
+
+    $state.containerVisible = false;
+    unbindDocumentState();
+    unbindGlobalListeners();
+    emit('after-hide');
+}
+
+function onMaskMouseDown(event) {
+    $fields.maskMouseDownTarget = event.target;
+}
+
+function onMaskMouseUp() {
+    if (props.dismissableMask && props.modal && $fields.mask === $fields.maskMouseDownTarget) {
+        close();
+    }
+}
+
+function focus() {
+    const findFocusableElement = (container) => {
+        return container && container.querySelector('[autofocus]');
+    };
+
+    let focusTarget = $slots.footer && findFocusableElement($fields.footerContainer);
+
+    if (!focusTarget) {
+        focusTarget = $slots.header && findFocusableElement($fields.headerContainer);
+
+        if (!focusTarget) {
+            focusTarget = $slots.default && findFocusableElement($fields.content);
 
             if (!focusTarget) {
-                focusTarget = this.$slots.header && findFocusableElement(this.headerContainer);
-
-                if (!focusTarget) {
-                    focusTarget = this.$slots.default && findFocusableElement(this.content);
-
-                    if (!focusTarget) {
-                        if (this.maximizable) {
-                            this.focusableMax = true;
-                            focusTarget = this.maximizableButton;
-                        } else {
-                            this.focusableClose = true;
-                            focusTarget = this.closeButton;
-                        }
-                    }
+                if (props.maximizable) {
+                    $state.focusableMax = true;
+                    focusTarget = $fields.maximizableButton;
+                } else {
+                    $state.focusableClose = true;
+                    focusTarget = $fields.closeButton;
                 }
             }
+        }
+    }
 
-            if (focusTarget) {
-                focus(focusTarget, { focusVisible: true });
-            }
-        },
-        maximize(event) {
-            if (this.maximized) {
-                this.maximized = false;
-                this.$emit('unmaximize', event);
-            } else {
-                this.maximized = true;
-                this.$emit('maximize', event);
-            }
+    if (focusTarget) {
+        _focus(focusTarget, { focusVisible: true });
+    }
+}
 
-            if (!this.modal) {
-                this.maximized ? blockBodyScroll() : unblockBodyScroll();
-            }
-        },
-        enableDocumentSettings() {
-            if (this.modal || (!this.modal && this.blockScroll) || (this.maximizable && this.maximized)) {
-                blockBodyScroll();
-            }
-        },
-        unbindDocumentState() {
-            if (this.modal || (!this.modal && this.blockScroll) || (this.maximizable && this.maximized)) {
-                unblockBodyScroll();
-            }
-        },
-        onKeyDown(event) {
-            if (event.code === 'Escape' && this.closeOnEscape && !event.isComposing) {
-                this.close();
-            }
-        },
-        bindDocumentKeyDownListener() {
-            if (!this.documentKeydownListener) {
-                this.documentKeydownListener = this.onKeyDown.bind(this);
-                window.document.addEventListener('keydown', this.documentKeydownListener);
-            }
-        },
-        unbindDocumentKeyDownListener() {
-            if (this.documentKeydownListener) {
-                window.document.removeEventListener('keydown', this.documentKeydownListener);
-                this.documentKeydownListener = null;
-            }
-        },
-        containerRef(el) {
-            this.container = el;
-        },
-        maskRef(el) {
-            this.mask = el;
-        },
-        contentRef(el) {
-            this.content = el;
-        },
-        headerContainerRef(el) {
-            this.headerContainer = el;
-        },
-        footerContainerRef(el) {
-            this.footerContainer = el;
-        },
-        maximizableRef(el) {
-            this.maximizableButton = el ? el.$el : undefined;
-        },
-        closeButtonRef(el) {
-            this.closeButton = el ? el.$el : undefined;
-        },
-        createStyle() {
-            if (!this.styleElement && !this.isUnstyled) {
-                this.styleElement = document.createElement('style');
-                this.styleElement.type = 'text/css';
-                setAttribute(this.styleElement, 'nonce', this.$primevue?.config?.csp?.nonce);
-                document.head.appendChild(this.styleElement);
+function maximize(event) {
+    if ($state.maximized) {
+        $state.maximized = false;
+        emit('unmaximize', event);
+    } else {
+        $state.maximized = true;
+        emit('maximize', event);
+    }
 
-                let innerHTML = '';
+    if (!props.modal) {
+        $state.maximized ? blockBodyScroll() : unblockBodyScroll();
+    }
+}
 
-                for (let breakpoint in this.breakpoints) {
-                    innerHTML += `
+function enableDocumentSettings() {
+    if (props.modal || (!props.modal && props.blockScroll) || (props.maximizable && $state.maximized)) {
+        blockBodyScroll();
+    }
+}
+
+function unbindDocumentState() {
+    if (props.modal || (!props.modal && props.blockScroll) || (props.maximizable && $state.maximized)) {
+        unblockBodyScroll();
+    }
+}
+
+function onKeyDown(event) {
+    if (event.code === 'Escape' && props.closeOnEscape && !event.isComposing) {
+        close();
+    }
+}
+
+function bindDocumentKeyDownListener() {
+    if (!$fields.documentKeydownListener) {
+        $fields.documentKeydownListener = onKeyDown;
+        window.document.addEventListener('keydown', $fields.documentKeydownListener);
+    }
+}
+
+function unbindDocumentKeyDownListener() {
+    if ($fields.documentKeydownListener) {
+        window.document.removeEventListener('keydown', $fields.documentKeydownListener);
+        $fields.documentKeydownListener = null;
+    }
+}
+
+function containerRef(el) {
+    $fields.container = el;
+}
+
+function maskRef(el) {
+    $fields.mask = el;
+}
+
+function contentRef(el) {
+    $fields.content = el;
+}
+
+function headerContainerRef(el) {
+    $fields.headerContainer = el;
+}
+
+function footerContainerRef(el) {
+    $fields.footerContainer = el;
+}
+
+function maximizableRef(el) {
+    $fields.maximizableButton = el ? el.$el : undefined;
+}
+
+function closeButtonRef(el) {
+    $fields.closeButton = el ? el.$el : undefined;
+}
+
+function createStyle() {
+    if (!$fields.styleElement && !isUnstyled.value) {
+        $fields.styleElement = document.createElement('style');
+        $fields.styleElement.type = 'text/css';
+        setAttribute($fields.styleElement, 'nonce', getPrimeVue()?.config?.csp?.nonce);
+        document.head.appendChild($fields.styleElement);
+
+        let innerHTML = '';
+
+        for (let breakpoint in props.breakpoints) {
+            innerHTML += `
                         @media screen and (max-width: ${breakpoint}) {
-                            .p-dialog[${this.$attrSelector}] {
-                                width: ${this.breakpoints[breakpoint]} !important;
+                            .p-dialog[${$attrSelector}] {
+                                width: ${props.breakpoints[breakpoint]} !important;
                             }
                         }
                     `;
-                }
-
-                this.styleElement.innerHTML = innerHTML;
-            }
-        },
-        destroyStyle() {
-            if (this.styleElement) {
-                document.head.removeChild(this.styleElement);
-                this.styleElement = null;
-            }
-        },
-        initDrag(event) {
-            if (event.target.closest('div').getAttribute('data-pc-section') === 'headeractions') {
-                return;
-            }
-
-            if (this.draggable) {
-                this.dragging = true;
-                this.lastPageX = event.pageX;
-                this.lastPageY = event.pageY;
-
-                this.container.style.margin = '0';
-                document.body.setAttribute('data-p-unselectable-text', 'true');
-                !this.isUnstyled && addStyle(document.body, { 'user-select': 'none' });
-
-                this.$emit('dragstart', event);
-            }
-        },
-        bindGlobalListeners() {
-            if (this.draggable) {
-                this.bindDocumentDragListener();
-                this.bindDocumentDragEndListener();
-            }
-
-            if (this.closeOnEscape) {
-                this.bindDocumentKeyDownListener();
-            }
-        },
-        unbindGlobalListeners() {
-            this.unbindDocumentDragListener();
-            this.unbindDocumentDragEndListener();
-            this.unbindDocumentKeyDownListener();
-        },
-        bindDocumentDragListener() {
-            this.documentDragListener = (event) => {
-                if (this.dragging) {
-                    let width = getOuterWidth(this.container);
-                    let height = getOuterHeight(this.container);
-                    let deltaX = event.pageX - this.lastPageX;
-                    let deltaY = event.pageY - this.lastPageY;
-                    let offset = this.container.getBoundingClientRect();
-                    let leftPos = offset.left + deltaX;
-                    let topPos = offset.top + deltaY;
-                    let viewport = getViewport();
-                    let containerComputedStyle = getComputedStyle(this.container);
-                    let marginLeft = parseFloat(containerComputedStyle.marginLeft);
-                    let marginTop = parseFloat(containerComputedStyle.marginTop);
-
-                    this.container.style.position = 'fixed';
-
-                    if (this.keepInViewport) {
-                        if (leftPos >= this.minX && leftPos + width < viewport.width) {
-                            this.lastPageX = event.pageX;
-                            this.container.style.left = leftPos - marginLeft + 'px';
-                        }
-
-                        if (topPos >= this.minY && topPos + height < viewport.height) {
-                            this.lastPageY = event.pageY;
-                            this.container.style.top = topPos - marginTop + 'px';
-                        }
-                    } else {
-                        this.lastPageX = event.pageX;
-                        this.container.style.left = leftPos - marginLeft + 'px';
-                        this.lastPageY = event.pageY;
-                        this.container.style.top = topPos - marginTop + 'px';
-                    }
-                }
-            };
-
-            window.document.addEventListener('mousemove', this.documentDragListener);
-        },
-        unbindDocumentDragListener() {
-            if (this.documentDragListener) {
-                window.document.removeEventListener('mousemove', this.documentDragListener);
-                this.documentDragListener = null;
-            }
-        },
-        bindDocumentDragEndListener() {
-            this.documentDragEndListener = (event) => {
-                if (this.dragging) {
-                    this.dragging = false;
-                    document.body.removeAttribute('data-p-unselectable-text');
-                    !this.isUnstyled && (document.body.style['user-select'] = '');
-
-                    this.$emit('dragend', event);
-                }
-            };
-
-            window.document.addEventListener('mouseup', this.documentDragEndListener);
-        },
-        unbindDocumentDragEndListener() {
-            if (this.documentDragEndListener) {
-                window.document.removeEventListener('mouseup', this.documentDragEndListener);
-                this.documentDragEndListener = null;
-            }
         }
-    },
-    computed: {
-        maximizeIconComponent() {
-            return this.maximized ? (this.minimizeIcon ? 'span' : 'WindowMinimizeIcon') : this.maximizeIcon ? 'span' : 'WindowMaximizeIcon';
-        },
-        ariaLabelledById() {
-            return this.header != null || this.$attrs['aria-labelledby'] !== null ? this.$id + '_header' : null;
-        },
-        closeAriaLabel() {
-            return this.$primevue.config.locale.aria ? this.$primevue.config.locale.aria.close : undefined;
-        },
-        dataP() {
-            return cn({
-                maximized: this.maximized,
-                modal: this.modal
-            });
-        }
-    },
-    directives: {
-        ripple: Ripple,
-        focustrap: FocusTrap
-    },
-    components: {
-        Button,
-        Portal,
-        WindowMinimizeIcon,
-        WindowMaximizeIcon,
-        TimesIcon
+
+        $fields.styleElement.innerHTML = innerHTML;
     }
-};
+}
+
+function destroyStyle() {
+    if ($fields.styleElement) {
+        document.head.removeChild($fields.styleElement);
+        $fields.styleElement = null;
+    }
+}
+
+function initDrag(event) {
+    if (event.target.closest('div').getAttribute('data-pc-section') === 'headeractions') {
+        return;
+    }
+
+    if (props.draggable) {
+        $fields.dragging = true;
+        $fields.lastPageX = event.pageX;
+        $fields.lastPageY = event.pageY;
+
+        $fields.container.style.margin = '0';
+        document.body.setAttribute('data-p-unselectable-text', 'true');
+        !isUnstyled.value && addStyle(document.body, { 'user-select': 'none' });
+
+        emit('dragstart', event);
+    }
+}
+
+function bindGlobalListeners() {
+    if (props.draggable) {
+        bindDocumentDragListener();
+        bindDocumentDragEndListener();
+    }
+
+    if (props.closeOnEscape) {
+        bindDocumentKeyDownListener();
+    }
+}
+
+function unbindGlobalListeners() {
+    unbindDocumentDragListener();
+    unbindDocumentDragEndListener();
+    unbindDocumentKeyDownListener();
+}
+
+function bindDocumentDragListener() {
+    $fields.documentDragListener = (event) => {
+        if ($fields.dragging) {
+            let width = getOuterWidth($fields.container);
+            let height = getOuterHeight($fields.container);
+            let deltaX = event.pageX - $fields.lastPageX;
+            let deltaY = event.pageY - $fields.lastPageY;
+            let offset = $fields.container.getBoundingClientRect();
+            let leftPos = offset.left + deltaX;
+            let topPos = offset.top + deltaY;
+            let viewport = getViewport();
+            let containerComputedStyle = getComputedStyle($fields.container);
+            let marginLeft = parseFloat(containerComputedStyle.marginLeft);
+            let marginTop = parseFloat(containerComputedStyle.marginTop);
+
+            $fields.container.style.position = 'fixed';
+
+            if (props.keepInViewport) {
+                if (leftPos >= props.minX && leftPos + width < viewport.width) {
+                    $fields.lastPageX = event.pageX;
+                    $fields.container.style.left = leftPos - marginLeft + 'px';
+                }
+
+                if (topPos >= props.minY && topPos + height < viewport.height) {
+                    $fields.lastPageY = event.pageY;
+                    $fields.container.style.top = topPos - marginTop + 'px';
+                }
+            } else {
+                $fields.lastPageX = event.pageX;
+                $fields.container.style.left = leftPos - marginLeft + 'px';
+                $fields.lastPageY = event.pageY;
+                $fields.container.style.top = topPos - marginTop + 'px';
+            }
+        }
+    };
+
+    window.document.addEventListener('mousemove', $fields.documentDragListener);
+}
+
+function unbindDocumentDragListener() {
+    if ($fields.documentDragListener) {
+        window.document.removeEventListener('mousemove', $fields.documentDragListener);
+        $fields.documentDragListener = null;
+    }
+}
+
+function bindDocumentDragEndListener() {
+    $fields.documentDragEndListener = (event) => {
+        if ($fields.dragging) {
+            $fields.dragging = false;
+            document.body.removeAttribute('data-p-unselectable-text');
+            !isUnstyled.value && (document.body.style['user-select'] = '');
+
+            emit('dragend', event);
+        }
+    };
+
+    window.document.addEventListener('mouseup', $fields.documentDragEndListener);
+}
+
+function unbindDocumentDragEndListener() {
+    if ($fields.documentDragEndListener) {
+        window.document.removeEventListener('mouseup', $fields.documentDragEndListener);
+        $fields.documentDragEndListener = null;
+    }
+}
+
+finishSetup({
+    maximizeIconComponent,
+    ariaLabelledById,
+    closeAriaLabel,
+    dataP,
+    close,
+    onEnter,
+    onAfterEnter,
+    onBeforeLeave,
+    onLeave,
+    onAfterLeave,
+    onMaskMouseDown,
+    onMaskMouseUp,
+    focus,
+    maximize,
+    enableDocumentSettings,
+    unbindDocumentState,
+    onKeyDown,
+    bindDocumentKeyDownListener,
+    unbindDocumentKeyDownListener,
+    containerRef,
+    maskRef,
+    contentRef,
+    headerContainerRef,
+    footerContainerRef,
+    maximizableRef,
+    closeButtonRef,
+    createStyle,
+    destroyStyle,
+    initDrag,
+    bindGlobalListeners,
+    unbindGlobalListeners,
+    bindDocumentDragListener,
+    unbindDocumentDragListener,
+    bindDocumentDragEndListener,
+    unbindDocumentDragEndListener,
+    $fields
+});
+
+provide(
+    'dialogRef',
+    computed(() => props._instance)
+);
+onMounted(() => {
+    if (props.breakpoints) {
+        createStyle();
+    }
+});
+onUpdated(() => {
+    if (props.visible) {
+        $state.containerVisible = props.visible;
+    }
+});
+onBeforeUnmount(() => {
+    unbindDocumentState();
+    unbindGlobalListeners();
+    destroyStyle();
+
+    if ($fields.mask && props.autoZIndex) {
+        ZIndex.clear($fields.mask);
+    }
+
+    $fields.container = null;
+    $fields.mask = null;
+});
 </script>

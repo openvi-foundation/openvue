@@ -1,0 +1,5 @@
+{
+    "main": "./UseEditableHolder.js",
+    "module": "./UseEditableHolder.js",
+    "types": "./UseEditableHolder.d.ts"
+}

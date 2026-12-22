@@ -78,318 +78,374 @@
     </div>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
 import { absolutePosition, addStyle, getOuterWidth, isTouchDevice, relativePosition } from '@openuxkit/utils/dom';
 import { ZIndex } from '@openuxkit/utils/zindex';
+import { useRootElement } from '@openvue/core/platform';
+import { useComponent, useTemplateRefs } from '@openvue/core/usecomponent';
+import { useInput } from '@openvue/core/useinput';
 import { ConnectedOverlayScrollHandler, OverlayRegistry } from '@openvue/core/utils';
 import EyeIcon from '@openvue/icons/eye';
 import EyeSlashIcon from '@openvue/icons/eyeslash';
 import TimesIcon from '@openvue/icons/times';
 import InputText from 'openvue/inputtext';
 import OverlayEventBus from 'openvue/overlayeventbus';
+import PasswordStyle from 'openvue/password/style';
 import Portal from 'openvue/portal';
-import BasePassword from './BasePassword.vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, toRef, toRefs } from 'vue';
+import { passwordProps, passwordEmits } from './BasePassword.js';
 
-export default {
-    name: 'Password',
-    extends: BasePassword,
-    inheritAttrs: false,
-    emits: ['change', 'focus', 'blur', 'invalid'],
-    inject: {
-        $pcFluid: { default: null }
-    },
-    data() {
-        return {
-            overlayVisible: false,
-            meter: null,
-            infoText: null,
-            focused: false,
-            unmasked: false
-        };
-    },
-    mediumCheckRegExp: null,
-    strongCheckRegExp: null,
-    resizeListener: null,
-    scrollHandler: null,
-    overlay: null,
-    mounted() {
-        this.infoText = this.promptText;
-        this.mediumCheckRegExp = new RegExp(this.mediumRegex);
-        this.strongCheckRegExp = new RegExp(this.strongRegex);
-    },
-    beforeUnmount() {
-        this.unbindResizeListener();
+defineOptions({ name: 'Password', inheritAttrs: false, components: { InputText, Portal, EyeSlashIcon, EyeIcon, TimesIcon } });
 
-        if (this.scrollHandler) {
-            this.scrollHandler.destroy();
-            this.scrollHandler = null;
-        }
-
-        if (this.overlay) {
-            OverlayRegistry.unregister(this.overlay);
-            ZIndex.clear(this.overlay);
-            this.overlay = null;
-        }
-    },
-    methods: {
-        onOverlayEnter(el) {
-            ZIndex.set('overlay', el, this.$primevue.config.zIndex.overlay);
-
-            addStyle(el, { position: 'absolute', top: '0' });
-            this.alignOverlay();
-            this.bindScrollListener();
-            this.bindResizeListener();
-
-            // Issue: #7508
-            this.$attrSelector && el.setAttribute(this.$attrSelector, '');
-
-            OverlayRegistry.register(el, this.$el);
-        },
-        onOverlayLeave(el) {
-            OverlayRegistry.unregister(el);
-            this.unbindScrollListener();
-            this.unbindResizeListener();
-            this.overlay = null;
-        },
-        onOverlayAfterLeave(el) {
-            ZIndex.clear(el);
-        },
-        alignOverlay() {
-            if (this.appendTo === 'self') {
-                relativePosition(this.overlay, this.$refs.input.$el);
-            } else {
-                this.overlay.style.minWidth = getOuterWidth(this.$refs.input.$el) + 'px';
-                absolutePosition(this.overlay, this.$refs.input.$el);
-            }
-        },
-        testStrength(str) {
-            let level = 0;
-
-            if (this.strongCheckRegExp.test(str)) level = 3;
-            else if (this.mediumCheckRegExp.test(str)) level = 2;
-            else if (str.length) level = 1;
-
-            return level;
-        },
-        onInput(event) {
-            this.writeValue(event.target.value, event);
-            this.$emit('change', event);
-        },
-        onFocus(event) {
-            this.focused = true;
-
-            if (this.feedback) {
-                this.setPasswordMeter(this.d_value);
-                this.overlayVisible = true;
-            }
-
-            this.$emit('focus', event);
-        },
-        onBlur(event) {
-            this.focused = false;
-
-            if (this.feedback) {
-                this.overlayVisible = false;
-            }
-
-            this.$emit('blur', event);
-        },
-        onKeyUp(event) {
-            if (this.feedback) {
-                const value = event.target.value;
-                const { meter, label } = this.checkPasswordStrength(value);
-
-                this.meter = meter;
-                this.infoText = label;
-
-                if (event.code === 'Escape') {
-                    this.overlayVisible && (this.overlayVisible = false);
-
-                    return;
-                }
-
-                if (!this.overlayVisible) {
-                    this.overlayVisible = true;
-                }
-            }
-        },
-        setPasswordMeter() {
-            if (!this.d_value) {
-                this.meter = null;
-                this.infoText = this.promptText;
-
-                return;
-            }
-
-            const { meter, label } = this.checkPasswordStrength(this.d_value);
-
-            this.meter = meter;
-            this.infoText = label;
-
-            if (!this.overlayVisible) {
-                this.overlayVisible = true;
-            }
-        },
-        checkPasswordStrength(value) {
-            let label = null;
-            let meter = null;
-
-            switch (this.testStrength(value)) {
-                case 1:
-                    label = this.weakText;
-                    meter = {
-                        strength: 'weak',
-                        width: '33.33%'
-                    };
-                    break;
-
-                case 2:
-                    label = this.mediumText;
-                    meter = {
-                        strength: 'medium',
-                        width: '66.66%'
-                    };
-                    break;
-
-                case 3:
-                    label = this.strongText;
-                    meter = {
-                        strength: 'strong',
-                        width: '100%'
-                    };
-                    break;
-
-                default:
-                    label = this.promptText;
-                    meter = null;
-                    break;
-            }
-
-            return { label, meter };
-        },
-        onInvalid(event) {
-            this.$emit('invalid', event);
-        },
-        bindScrollListener() {
-            if (!this.scrollHandler) {
-                this.scrollHandler = new ConnectedOverlayScrollHandler(this.$refs.input.$el, () => {
-                    if (this.overlayVisible) {
-                        this.overlayVisible = false;
-                    }
-                });
-            }
-
-            this.scrollHandler.bindScrollListener();
-        },
-        unbindScrollListener() {
-            if (this.scrollHandler) {
-                this.scrollHandler.unbindScrollListener();
-            }
-        },
-        bindResizeListener() {
-            if (!this.resizeListener) {
-                this.resizeListener = () => {
-                    if (this.overlayVisible && !isTouchDevice()) {
-                        this.overlayVisible = false;
-                    }
-                };
-
-                window.addEventListener('resize', this.resizeListener);
-            }
-        },
-        unbindResizeListener() {
-            if (this.resizeListener) {
-                window.removeEventListener('resize', this.resizeListener);
-                this.resizeListener = null;
-            }
-        },
-        overlayRef(el) {
-            this.overlay = el;
-        },
-        onMaskToggle() {
-            const activeElement = document.activeElement;
-            const shouldRefocus = activeElement === this.$refs.maskButton || activeElement === this.$refs.unmaskButton;
-
-            this.unmasked = !this.unmasked;
-
-            if (shouldRefocus) {
-                this.$nextTick(() => {
-                    (this.unmasked ? this.$refs.maskButton : this.$refs.unmaskButton)?.focus();
-                });
-            }
-        },
-        onClearClick(event) {
-            const shouldRefocusInput = document.activeElement === this.$refs.clearButton;
-
-            this.writeValue(null, {});
-
-            if (shouldRefocusInput) {
-                this.$nextTick(() => {
-                    this.$refs.input?.$el?.focus();
-                });
-            }
-        },
-        onOverlayClick(event) {
-            OverlayEventBus.emit('overlay-click', {
-                originalEvent: event,
-                target: this.$el
-            });
-        }
-    },
-    computed: {
-        inputType() {
-            return this.unmasked ? 'text' : 'password';
-        },
-        weakText() {
-            return this.weakLabel || this.$primevue.config.locale.weak;
-        },
-        mediumText() {
-            return this.mediumLabel || this.$primevue.config.locale.medium;
-        },
-        strongText() {
-            return this.strongLabel || this.$primevue.config.locale.strong;
-        },
-        promptText() {
-            return this.promptLabel || this.$primevue.config.locale.passwordPrompt;
-        },
-        hidePasswordText() {
-            return this.hidePasswordLabel || this.$primevue.config.locale.aria.hidePassword;
-        },
-        showPasswordText() {
-            return this.showPasswordLabel || this.$primevue.config.locale.aria.showPassword;
-        },
-        clearText() {
-            return this.$primevue.config.locale.clear;
-        },
-        isClearIconVisible() {
-            return this.showClear && this.$filled && !this.disabled;
-        },
-        overlayUniqueId() {
-            return this.$id + '_overlay';
-        },
-        containerDataP() {
-            return cn({
-                fluid: this.$fluid
-            });
-        },
-        meterDataP() {
-            return cn({
-                [this.meter?.strength]: this.meter?.strength
-            });
-        },
-        overlayDataP() {
-            return cn({
-                ['portal-' + this.appendTo]: 'portal-' + this.appendTo
-            });
-        }
-    },
-    components: {
-        InputText,
-        Portal,
-        EyeSlashIcon,
-        EyeIcon,
-        TimesIcon
-    }
+const props = defineProps(passwordProps);
+const $state = reactive({});
+const emit = defineEmits(passwordEmits);
+const $base = useComponent({ name: 'Password', props, state: $state, style: PasswordStyle, provides: ['$pcPassword'] });
+const { cx, ptm, ptmi, sx, $id, $attrSelector, getPrimeVue, finishSetup } = $base;
+const { $formName, $filled, writeValue, $fluid } = useInput($base, props, emit, null);
+Object.assign($state, {
+    overlayVisible: false,
+    meter: null,
+    infoText: null,
+    focused: false,
+    unmasked: false
+});
+const { overlayVisible, meter, infoText, focused, unmasked } = toRefs($state);
+const d_value = toRef($state, 'd_value');
+const $refs = useTemplateRefs(['input', 'maskButton', 'unmaskButton', 'clearButton']);
+const $el = useRootElement();
+const $fields = {
+    mediumCheckRegExp: undefined,
+    strongCheckRegExp: undefined,
+    resizeListener: undefined,
+    scrollHandler: undefined,
+    overlay: undefined
 };
+
+const inputType = computed(() => {
+    return $state.unmasked ? 'text' : 'password';
+});
+const weakText = computed(() => {
+    return props.weakLabel || getPrimeVue().config.locale.weak;
+});
+const mediumText = computed(() => {
+    return props.mediumLabel || getPrimeVue().config.locale.medium;
+});
+const strongText = computed(() => {
+    return props.strongLabel || getPrimeVue().config.locale.strong;
+});
+const promptText = computed(() => {
+    return props.promptLabel || getPrimeVue().config.locale.passwordPrompt;
+});
+const hidePasswordText = computed(() => {
+    return props.hidePasswordLabel || getPrimeVue().config.locale.aria.hidePassword;
+});
+const showPasswordText = computed(() => {
+    return props.showPasswordLabel || getPrimeVue().config.locale.aria.showPassword;
+});
+const clearText = computed(() => {
+    return getPrimeVue().config.locale.clear;
+});
+const isClearIconVisible = computed(() => {
+    return props.showClear && $filled.value && !props.disabled;
+});
+const overlayUniqueId = computed(() => {
+    return $id.value + '_overlay';
+});
+const containerDataP = computed(() => {
+    return cn({
+        fluid: $fluid.value
+    });
+});
+const meterDataP = computed(() => {
+    return cn({
+        [$state.meter?.strength]: $state.meter?.strength
+    });
+});
+const overlayDataP = computed(() => {
+    return cn({
+        ['portal-' + props.appendTo]: 'portal-' + props.appendTo
+    });
+});
+
+function onOverlayEnter(el) {
+    ZIndex.set('overlay', el, getPrimeVue().config.zIndex.overlay);
+
+    addStyle(el, { position: 'absolute', top: '0' });
+    alignOverlay();
+    bindScrollListener();
+    bindResizeListener();
+
+    // Issue: #7508
+    $attrSelector && el.setAttribute($attrSelector, '');
+
+    OverlayRegistry.register(el, $el.value);
+}
+
+function onOverlayLeave(el) {
+    OverlayRegistry.unregister(el);
+    unbindScrollListener();
+    unbindResizeListener();
+    $fields.overlay = null;
+}
+
+function onOverlayAfterLeave(el) {
+    ZIndex.clear(el);
+}
+
+function alignOverlay() {
+    if (props.appendTo === 'self') {
+        relativePosition($fields.overlay, $refs.input.$el);
+    } else {
+        $fields.overlay.style.minWidth = getOuterWidth($refs.input.$el) + 'px';
+        absolutePosition($fields.overlay, $refs.input.$el);
+    }
+}
+
+function testStrength(str) {
+    let level = 0;
+
+    if ($fields.strongCheckRegExp.test(str)) level = 3;
+    else if ($fields.mediumCheckRegExp.test(str)) level = 2;
+    else if (str.length) level = 1;
+
+    return level;
+}
+
+function onInput(event) {
+    writeValue(event.target.value, event);
+    emit('change', event);
+}
+
+function onFocus(event) {
+    $state.focused = true;
+
+    if (props.feedback) {
+        setPasswordMeter($state.d_value);
+        $state.overlayVisible = true;
+    }
+
+    emit('focus', event);
+}
+
+function onBlur(event) {
+    $state.focused = false;
+
+    if (props.feedback) {
+        $state.overlayVisible = false;
+    }
+
+    emit('blur', event);
+}
+
+function onKeyUp(event) {
+    if (props.feedback) {
+        const value = event.target.value;
+        const { meter, label } = checkPasswordStrength(value);
+
+        $state.meter = meter;
+        $state.infoText = label;
+
+        if (event.code === 'Escape') {
+            $state.overlayVisible && ($state.overlayVisible = false);
+
+            return;
+        }
+
+        if (!$state.overlayVisible) {
+            $state.overlayVisible = true;
+        }
+    }
+}
+
+function setPasswordMeter() {
+    if (!$state.d_value) {
+        $state.meter = null;
+        $state.infoText = promptText.value;
+
+        return;
+    }
+
+    const { meter, label } = checkPasswordStrength($state.d_value);
+
+    $state.meter = meter;
+    $state.infoText = label;
+
+    if (!$state.overlayVisible) {
+        $state.overlayVisible = true;
+    }
+}
+
+function checkPasswordStrength(value) {
+    let label = null;
+    let meter = null;
+
+    switch (testStrength(value)) {
+        case 1:
+            label = weakText.value;
+            meter = {
+                strength: 'weak',
+                width: '33.33%'
+            };
+            break;
+
+        case 2:
+            label = mediumText.value;
+            meter = {
+                strength: 'medium',
+                width: '66.66%'
+            };
+            break;
+
+        case 3:
+            label = strongText.value;
+            meter = {
+                strength: 'strong',
+                width: '100%'
+            };
+            break;
+
+        default:
+            label = promptText.value;
+            meter = null;
+            break;
+    }
+
+    return { label, meter };
+}
+
+function onInvalid(event) {
+    emit('invalid', event);
+}
+
+function bindScrollListener() {
+    if (!$fields.scrollHandler) {
+        $fields.scrollHandler = new ConnectedOverlayScrollHandler($refs.input.$el, () => {
+            if ($state.overlayVisible) {
+                $state.overlayVisible = false;
+            }
+        });
+    }
+
+    $fields.scrollHandler.bindScrollListener();
+}
+
+function unbindScrollListener() {
+    if ($fields.scrollHandler) {
+        $fields.scrollHandler.unbindScrollListener();
+    }
+}
+
+function bindResizeListener() {
+    if (!$fields.resizeListener) {
+        $fields.resizeListener = () => {
+            if ($state.overlayVisible && !isTouchDevice()) {
+                $state.overlayVisible = false;
+            }
+        };
+
+        window.addEventListener('resize', $fields.resizeListener);
+    }
+}
+
+function unbindResizeListener() {
+    if ($fields.resizeListener) {
+        window.removeEventListener('resize', $fields.resizeListener);
+        $fields.resizeListener = null;
+    }
+}
+
+function overlayRef(el) {
+    $fields.overlay = el;
+}
+
+function onMaskToggle() {
+    const activeElement = document.activeElement;
+    const shouldRefocus = activeElement === $refs.maskButton || activeElement === $refs.unmaskButton;
+
+    $state.unmasked = !$state.unmasked;
+
+    if (shouldRefocus) {
+        nextTick(() => {
+            ($state.unmasked ? $refs.maskButton : $refs.unmaskButton)?.focus();
+        });
+    }
+}
+
+function onClearClick(event) {
+    const shouldRefocusInput = document.activeElement === $refs.clearButton;
+
+    writeValue(null, {});
+
+    if (shouldRefocusInput) {
+        nextTick(() => {
+            $refs.input?.$el?.focus();
+        });
+    }
+}
+
+function onOverlayClick(event) {
+    OverlayEventBus.emit('overlay-click', {
+        originalEvent: event,
+        target: $el.value
+    });
+}
+
+finishSetup({
+    inputType,
+    weakText,
+    mediumText,
+    strongText,
+    promptText,
+    hidePasswordText,
+    showPasswordText,
+    clearText,
+    isClearIconVisible,
+    overlayUniqueId,
+    containerDataP,
+    meterDataP,
+    overlayDataP,
+    onOverlayEnter,
+    onOverlayLeave,
+    onOverlayAfterLeave,
+    alignOverlay,
+    testStrength,
+    onInput,
+    onFocus,
+    onBlur,
+    onKeyUp,
+    setPasswordMeter,
+    checkPasswordStrength,
+    onInvalid,
+    bindScrollListener,
+    unbindScrollListener,
+    bindResizeListener,
+    unbindResizeListener,
+    overlayRef,
+    onMaskToggle,
+    onClearClick,
+    onOverlayClick,
+    $fields
+});
+
+onMounted(() => {
+    $state.infoText = promptText.value;
+    $fields.mediumCheckRegExp = new RegExp(props.mediumRegex);
+    $fields.strongCheckRegExp = new RegExp(props.strongRegex);
+});
+onBeforeUnmount(() => {
+    unbindResizeListener();
+
+    if ($fields.scrollHandler) {
+        $fields.scrollHandler.destroy();
+        $fields.scrollHandler = null;
+    }
+
+    if ($fields.overlay) {
+        OverlayRegistry.unregister($fields.overlay);
+        ZIndex.clear($fields.overlay);
+        $fields.overlay = null;
+    }
+});
 </script>

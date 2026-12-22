@@ -26,193 +26,237 @@
     </nav>
 </template>
 
-<script>
+<script setup>
 import { findSingle, find } from '@openuxkit/utils/dom';
-import { mergeProps } from 'vue';
-import BaseSteps from './BaseSteps.vue';
+import { useComponent, useTemplateRefs } from '@openvue/core/usecomponent';
+import StepsStyle from 'openvue/steps/style';
+import { mergeProps, onMounted, reactive, toRefs, watch } from 'vue';
+import { stepsProps, stepsEmits } from './BaseSteps.js';
 
-export default {
-    name: 'Steps',
-    extends: BaseSteps,
-    inheritAttrs: false,
-    emits: ['update:activeStep', 'step-change'],
-    data() {
-        return {
-            d_activeStep: this.activeStep
-        };
-    },
-    watch: {
-        activeStep(newValue) {
-            this.d_activeStep = newValue;
+defineOptions({ name: 'Steps', inheritAttrs: false });
+
+const props = defineProps(stepsProps);
+const $state = reactive({});
+const emit = defineEmits(stepsEmits);
+const { cx, ptm, ptmi, register, finishSetup } = useComponent({ name: 'Steps', props, state: $state, style: StepsStyle, provides: ['$pcSteps'] });
+Object.assign($state, {
+    d_activeStep: props.activeStep
+});
+const { d_activeStep } = toRefs($state);
+const $refs = useTemplateRefs(['list']);
+
+function getPTOptions(key, item, index) {
+    return ptm(key, {
+        context: {
+            item,
+            index,
+            active: isActive(index),
+            disabled: isItemDisabled(item, index)
         }
-    },
-    mounted() {
-        const firstItem = this.findFirstItem();
+    });
+}
 
-        firstItem && (firstItem.tabIndex = '0');
-    },
-    methods: {
-        getPTOptions(key, item, index) {
-            return this.ptm(key, {
-                context: {
-                    item,
-                    index,
-                    active: this.isActive(index),
-                    disabled: this.isItemDisabled(item, index)
-                }
-            });
-        },
-        onItemClick(event, item, index) {
-            if (this.disabled(item) || this.readonly) {
-                event.preventDefault();
+function onItemClick(event, item, index) {
+    if (disabled(item) || props.readonly) {
+        event.preventDefault();
 
-                return;
-            }
-
-            if (item.command) {
-                item.command({
-                    originalEvent: event,
-                    item: item
-                });
-            }
-
-            if (index !== this.d_activeStep) {
-                this.d_activeStep = index;
-                this.$emit('update:activeStep', this.d_activeStep);
-            }
-
-            this.$emit('step-change', {
-                originalEvent: event,
-                index: index
-            });
-        },
-        onItemKeydown(event, item) {
-            switch (event.code) {
-                case 'ArrowRight': {
-                    this.navigateToNextItem(event.target);
-                    event.preventDefault();
-                    break;
-                }
-
-                case 'ArrowLeft': {
-                    this.navigateToPrevItem(event.target);
-                    event.preventDefault();
-                    break;
-                }
-
-                case 'Home': {
-                    this.navigateToFirstItem(event.target);
-                    event.preventDefault();
-                    break;
-                }
-
-                case 'End': {
-                    this.navigateToLastItem(event.target);
-                    event.preventDefault();
-                    break;
-                }
-
-                case 'Tab':
-                    //no op
-                    break;
-
-                case 'Enter':
-                case 'NumpadEnter':
-
-                case 'Space': {
-                    this.onItemClick(event, item);
-                    event.preventDefault();
-                    break;
-                }
-
-                default:
-                    break;
-            }
-        },
-        navigateToNextItem(target) {
-            const nextItem = this.findNextItem(target);
-
-            nextItem && this.setFocusToMenuitem(target, nextItem);
-        },
-        navigateToPrevItem(target) {
-            const prevItem = this.findPrevItem(target);
-
-            prevItem && this.setFocusToMenuitem(target, prevItem);
-        },
-        navigateToFirstItem(target) {
-            const firstItem = this.findFirstItem(target);
-
-            firstItem && this.setFocusToMenuitem(target, firstItem);
-        },
-        navigateToLastItem(target) {
-            const lastItem = this.findLastItem(target);
-
-            lastItem && this.setFocusToMenuitem(target, lastItem);
-        },
-        findNextItem(item) {
-            const nextItem = item.parentElement.nextElementSibling;
-
-            return nextItem ? nextItem.children[0] : null;
-        },
-        findPrevItem(item) {
-            const prevItem = item.parentElement.previousElementSibling;
-
-            return prevItem ? prevItem.children[0] : null;
-        },
-        findFirstItem() {
-            const firstSibling = findSingle(this.$refs.list, '[data-pc-section="item"]');
-
-            return firstSibling ? firstSibling.children[0] : null;
-        },
-        findLastItem() {
-            const siblings = find(this.$refs.list, '[data-pc-section="item"]');
-
-            return siblings ? siblings[siblings.length - 1].children[0] : null;
-        },
-        setFocusToMenuitem(target, focusableItem) {
-            target.tabIndex = '-1';
-            focusableItem.tabIndex = '0';
-            focusableItem.focus();
-        },
-        isActive(index) {
-            return index === this.d_activeStep;
-        },
-        isItemDisabled(item, index) {
-            return this.disabled(item) || (this.readonly && !this.isActive(index));
-        },
-        visible(item) {
-            return typeof item.visible === 'function' ? item.visible() : item.visible !== false;
-        },
-        disabled(item) {
-            return typeof item.disabled === 'function' ? item.disabled() : item.disabled;
-        },
-        label(item) {
-            return typeof item.label === 'function' ? item.label() : item.label;
-        },
-        getMenuItemProps(item, index) {
-            return {
-                action: mergeProps(
-                    {
-                        class: this.cx('itemLink'),
-                        onClick: ($event) => this.onItemClick($event, item),
-                        onKeyDown: ($event) => this.onItemKeydown($event, item)
-                    },
-                    this.getPTOptions('itemLink', item, index)
-                ),
-                step: mergeProps(
-                    {
-                        class: this.cx('itemNumber')
-                    },
-                    this.getPTOptions('itemNumber', item, index)
-                ),
-                label: mergeProps(
-                    {
-                        class: this.cx('itemLabel')
-                    },
-                    this.getPTOptions('itemLabel', item, index)
-                )
-            };
-        }
+        return;
     }
-};
+
+    if (item.command) {
+        item.command({
+            originalEvent: event,
+            item: item
+        });
+    }
+
+    if (index !== $state.d_activeStep) {
+        $state.d_activeStep = index;
+        emit('update:activeStep', $state.d_activeStep);
+    }
+
+    emit('step-change', {
+        originalEvent: event,
+        index: index
+    });
+}
+
+function onItemKeydown(event, item) {
+    switch (event.code) {
+        case 'ArrowRight': {
+            navigateToNextItem(event.target);
+            event.preventDefault();
+            break;
+        }
+
+        case 'ArrowLeft': {
+            navigateToPrevItem(event.target);
+            event.preventDefault();
+            break;
+        }
+
+        case 'Home': {
+            navigateToFirstItem(event.target);
+            event.preventDefault();
+            break;
+        }
+
+        case 'End': {
+            navigateToLastItem(event.target);
+            event.preventDefault();
+            break;
+        }
+
+        case 'Tab':
+            //no op
+            break;
+
+        case 'Enter':
+        case 'NumpadEnter':
+
+        case 'Space': {
+            onItemClick(event, item);
+            event.preventDefault();
+            break;
+        }
+
+        default:
+            break;
+    }
+}
+
+function navigateToNextItem(target) {
+    const nextItem = findNextItem(target);
+
+    nextItem && setFocusToMenuitem(target, nextItem);
+}
+
+function navigateToPrevItem(target) {
+    const prevItem = findPrevItem(target);
+
+    prevItem && setFocusToMenuitem(target, prevItem);
+}
+
+function navigateToFirstItem(target) {
+    const firstItem = findFirstItem(target);
+
+    firstItem && setFocusToMenuitem(target, firstItem);
+}
+
+function navigateToLastItem(target) {
+    const lastItem = findLastItem(target);
+
+    lastItem && setFocusToMenuitem(target, lastItem);
+}
+
+function findNextItem(item) {
+    const nextItem = item.parentElement.nextElementSibling;
+
+    return nextItem ? nextItem.children[0] : null;
+}
+
+function findPrevItem(item) {
+    const prevItem = item.parentElement.previousElementSibling;
+
+    return prevItem ? prevItem.children[0] : null;
+}
+
+function findFirstItem() {
+    const firstSibling = findSingle($refs.list, '[data-pc-section="item"]');
+
+    return firstSibling ? firstSibling.children[0] : null;
+}
+
+function findLastItem() {
+    const siblings = find($refs.list, '[data-pc-section="item"]');
+
+    return siblings ? siblings[siblings.length - 1].children[0] : null;
+}
+
+function setFocusToMenuitem(target, focusableItem) {
+    target.tabIndex = '-1';
+    focusableItem.tabIndex = '0';
+    focusableItem.focus();
+}
+
+function isActive(index) {
+    return index === $state.d_activeStep;
+}
+
+function isItemDisabled(item, index) {
+    return disabled(item) || (props.readonly && !isActive(index));
+}
+
+function visible(item) {
+    return typeof item.visible === 'function' ? item.visible() : item.visible !== false;
+}
+
+function disabled(item) {
+    return typeof item.disabled === 'function' ? item.disabled() : item.disabled;
+}
+
+function label(item) {
+    return typeof item.label === 'function' ? item.label() : item.label;
+}
+
+function getMenuItemProps(item, index) {
+    return {
+        action: mergeProps(
+            {
+                class: cx('itemLink'),
+                onClick: ($event) => onItemClick($event, item),
+                onKeyDown: ($event) => onItemKeydown($event, item)
+            },
+            getPTOptions('itemLink', item, index)
+        ),
+        step: mergeProps(
+            {
+                class: cx('itemNumber')
+            },
+            getPTOptions('itemNumber', item, index)
+        ),
+        label: mergeProps(
+            {
+                class: cx('itemLabel')
+            },
+            getPTOptions('itemLabel', item, index)
+        )
+    };
+}
+
+register({
+    getPTOptions,
+    onItemClick,
+    onItemKeydown,
+    navigateToNextItem,
+    navigateToPrevItem,
+    navigateToFirstItem,
+    navigateToLastItem,
+    findNextItem,
+    findPrevItem,
+    findFirstItem,
+    findLastItem,
+    setFocusToMenuitem,
+    isActive,
+    isItemDisabled,
+    visible,
+    disabled,
+    label,
+    getMenuItemProps
+});
+
+watch(
+    () => props.activeStep,
+    (newValue) => {
+        $state.d_activeStep = newValue;
+    }
+);
+
+finishSetup();
+
+onMounted(() => {
+    const firstItem = findFirstItem();
+
+    firstItem && (firstItem.tabIndex = '0');
+});
 </script>

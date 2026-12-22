@@ -411,6 +411,8 @@ export interface MultiSelectProps {
      * A property to uniquely identify an option.
      */
     dataKey?: string | undefined;
+    /** Compares a selected value with an option value. Overrides dataKey for selection only. */
+    selectionEquals?: (selected: any, candidate: any) => boolean;
     /**
      * When enabled, a clear icon is displayed to clear the value.
      * @defaultValue false

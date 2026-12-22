@@ -15,64 +15,69 @@
     </div>
 </template>
 
-<script>
-import BaseOrganizationChart from './BaseOrganizationChart.vue';
+<script setup>
+import { useComponent } from '@openvue/core/usecomponent';
+import OrganizationChartStyle from 'openvue/organizationchart/style';
+import { reactive, toRefs, watch } from 'vue';
+import { organizationChartProps, organizationChartEmits } from './BaseOrganizationChart.js';
 import OrganizationChartNode from './OrganizationChartNode.vue';
 
-export default {
-    name: 'OrganizationChart',
-    extends: BaseOrganizationChart,
-    inheritAttrs: false,
-    emits: ['node-unselect', 'node-select', 'update:selectionKeys', 'node-expand', 'node-collapse', 'update:collapsedKeys'],
-    data() {
-        return {
-            d_collapsedKeys: this.collapsedKeys || {}
-        };
-    },
-    watch: {
-        collapsedKeys(newValue) {
-            this.d_collapsedKeys = newValue;
-        }
-    },
-    methods: {
-        onNodeClick(node) {
-            const key = node.key;
+defineOptions({ name: 'OrganizationChart', inheritAttrs: false, components: { OrganizationChartNode } });
 
-            if (this.selectionMode) {
-                let _selectionKeys = this.selectionKeys ? { ...this.selectionKeys } : {};
+const props = defineProps(organizationChartProps);
+const $state = reactive({});
+const emit = defineEmits(organizationChartEmits);
+const { cx, ptmi, register, finishSetup } = useComponent({ name: 'OrganizationChart', props, state: $state, style: OrganizationChartStyle, provides: ['$pcOrganizationChart'] });
+Object.assign($state, {
+    d_collapsedKeys: props.collapsedKeys || {}
+});
+const { d_collapsedKeys } = toRefs($state);
 
-                if (_selectionKeys[key]) {
-                    delete _selectionKeys[key];
-                    this.$emit('node-unselect', node);
-                } else {
-                    if (this.selectionMode === 'single') {
-                        _selectionKeys = {};
-                    }
+function onNodeClick(node) {
+    const key = node.key;
 
-                    _selectionKeys[key] = true;
-                    this.$emit('node-select', node);
-                }
+    if (props.selectionMode) {
+        let _selectionKeys = props.selectionKeys ? { ...props.selectionKeys } : {};
 
-                this.$emit('update:selectionKeys', _selectionKeys);
-            }
-        },
-        onNodeToggle(node) {
-            const key = node.key;
-
-            if (this.d_collapsedKeys[key]) {
-                delete this.d_collapsedKeys[key];
-                this.$emit('node-expand', node);
-            } else {
-                this.d_collapsedKeys[key] = true;
-                this.$emit('node-collapse', node);
+        if (_selectionKeys[key]) {
+            delete _selectionKeys[key];
+            emit('node-unselect', node);
+        } else {
+            if (props.selectionMode === 'single') {
+                _selectionKeys = {};
             }
 
-            this.d_collapsedKeys = { ...this.d_collapsedKeys };
-            this.$emit('update:collapsedKeys', this.d_collapsedKeys);
+            _selectionKeys[key] = true;
+            emit('node-select', node);
         }
-    },
-    components: {
-        OrganizationChartNode: OrganizationChartNode
+
+        emit('update:selectionKeys', _selectionKeys);
     }
-};
+}
+
+function onNodeToggle(node) {
+    const key = node.key;
+
+    if ($state.d_collapsedKeys[key]) {
+        delete $state.d_collapsedKeys[key];
+        emit('node-expand', node);
+    } else {
+        $state.d_collapsedKeys[key] = true;
+        emit('node-collapse', node);
+    }
+
+    $state.d_collapsedKeys = { ...$state.d_collapsedKeys };
+    emit('update:collapsedKeys', $state.d_collapsedKeys);
+}
+
+register({ onNodeClick, onNodeToggle });
+
+watch(
+    () => props.collapsedKeys,
+    (newValue) => {
+        $state.d_collapsedKeys = newValue;
+    }
+);
+
+finishSetup();
 </script>

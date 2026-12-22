@@ -56,134 +56,138 @@
     </Dialog>
 </template>
 
-<script>
+<script setup>
+import { useComponent } from '@openvue/core/usecomponent';
 import Button from 'openvue/button';
 import ConfirmationEventBus from 'openvue/confirmationeventbus';
+import ConfirmDialogStyle from 'openvue/confirmdialog/style';
 import Dialog from 'openvue/dialog';
-import BaseConfirmDialog from './BaseConfirmDialog.vue';
+import { computed, onBeforeUnmount, onMounted, reactive, toRefs } from 'vue';
+import { confirmDialogProps } from './BaseConfirmDialog.js';
 
-export default {
-    name: 'ConfirmDialog',
-    extends: BaseConfirmDialog,
-    confirmListener: null,
-    closeListener: null,
-    data() {
-        return {
-            visible: false,
-            confirmation: null
-        };
-    },
-    mounted() {
-        this.confirmListener = (options) => {
-            if (!options) {
-                return;
-            }
+defineOptions({ name: 'ConfirmDialog', components: { Dialog, Button } });
 
-            if (options.group === this.group) {
-                this.confirmation = options;
-
-                if (this.confirmation.onShow) {
-                    this.confirmation.onShow();
-                }
-
-                this.visible = true;
-            }
-        };
-
-        this.closeListener = () => {
-            this.visible = false;
-            this.confirmation = null;
-        };
-
-        ConfirmationEventBus.on('confirm', this.confirmListener);
-        ConfirmationEventBus.on('close', this.closeListener);
-    },
-    beforeUnmount() {
-        ConfirmationEventBus.off('confirm', this.confirmListener);
-        ConfirmationEventBus.off('close', this.closeListener);
-    },
-    methods: {
-        accept() {
-            if (this.confirmation.accept) {
-                this.confirmation.accept();
-            }
-
-            this.visible = false;
-        },
-        reject() {
-            if (this.confirmation.reject) {
-                this.confirmation.reject();
-            }
-
-            this.visible = false;
-        },
-        onHide() {
-            if (this.confirmation.onHide) {
-                this.confirmation.onHide();
-            }
-
-            this.visible = false;
-        }
-    },
-    computed: {
-        appendTo() {
-            return this.confirmation ? this.confirmation.appendTo : 'body';
-        },
-        target() {
-            return this.confirmation ? this.confirmation.target : null;
-        },
-        modal() {
-            return this.confirmation ? (this.confirmation.modal == null ? true : this.confirmation.modal) : true;
-        },
-        header() {
-            return this.confirmation ? this.confirmation.header : null;
-        },
-        message() {
-            return this.confirmation ? this.confirmation.message : null;
-        },
-        blockScroll() {
-            return this.confirmation ? this.confirmation.blockScroll : true;
-        },
-        position() {
-            return this.confirmation ? this.confirmation.position : null;
-        },
-        acceptLabel() {
-            if (this.confirmation) {
-                const confirmation = this.confirmation;
-
-                return confirmation.acceptLabel || confirmation.acceptProps?.label || this.$primevue.config.locale.accept;
-            }
-
-            return this.$primevue.config.locale.accept;
-        },
-        rejectLabel() {
-            if (this.confirmation) {
-                const confirmation = this.confirmation;
-
-                return confirmation.rejectLabel || confirmation.rejectProps?.label || this.$primevue.config.locale.reject;
-            }
-
-            return this.$primevue.config.locale.reject;
-        },
-        acceptIcon() {
-            return this.confirmation ? this.confirmation.acceptIcon : this.confirmation?.acceptProps ? this.confirmation.acceptProps.icon : null;
-        },
-        rejectIcon() {
-            return this.confirmation ? this.confirmation.rejectIcon : this.confirmation?.rejectProps ? this.confirmation.rejectProps.icon : null;
-        },
-        autoFocusAccept() {
-            return this.confirmation.defaultFocus === undefined || this.confirmation.defaultFocus === 'accept' ? true : false;
-        },
-        autoFocusReject() {
-            return this.confirmation.defaultFocus === 'reject' ? true : false;
-        },
-        closeOnEscape() {
-            return this.confirmation ? this.confirmation.closeOnEscape : true;
-        }
-    },
-    components: {
-        Dialog,
-        Button
-    }
+const props = defineProps(confirmDialogProps);
+const $state = reactive({});
+const { cx, ptm, getPrimeVue, finishSetup } = useComponent({ name: 'ConfirmDialog', props, state: $state, style: ConfirmDialogStyle, provides: ['$pcConfirmDialog'] });
+Object.assign($state, {
+    visible: false,
+    confirmation: null
+});
+const { visible, confirmation } = toRefs($state);
+const $fields = {
+    confirmListener: undefined,
+    closeListener: undefined
 };
+
+const appendTo = computed(() => {
+    return $state.confirmation ? $state.confirmation.appendTo : 'body';
+});
+const target = computed(() => {
+    return $state.confirmation ? $state.confirmation.target : null;
+});
+const modal = computed(() => {
+    return $state.confirmation ? ($state.confirmation.modal == null ? true : $state.confirmation.modal) : true;
+});
+const header = computed(() => {
+    return $state.confirmation ? $state.confirmation.header : null;
+});
+const message = computed(() => {
+    return $state.confirmation ? $state.confirmation.message : null;
+});
+const blockScroll = computed(() => {
+    return $state.confirmation ? $state.confirmation.blockScroll : true;
+});
+const position = computed(() => {
+    return $state.confirmation ? $state.confirmation.position : null;
+});
+const acceptLabel = computed(() => {
+    if ($state.confirmation) {
+        const confirmation = $state.confirmation;
+
+        return confirmation.acceptLabel || confirmation.acceptProps?.label || getPrimeVue().config.locale.accept;
+    }
+
+    return getPrimeVue().config.locale.accept;
+});
+const rejectLabel = computed(() => {
+    if ($state.confirmation) {
+        const confirmation = $state.confirmation;
+
+        return confirmation.rejectLabel || confirmation.rejectProps?.label || getPrimeVue().config.locale.reject;
+    }
+
+    return getPrimeVue().config.locale.reject;
+});
+const acceptIcon = computed(() => {
+    return $state.confirmation ? $state.confirmation.acceptIcon : $state.confirmation?.acceptProps ? $state.confirmation.acceptProps.icon : null;
+});
+const rejectIcon = computed(() => {
+    return $state.confirmation ? $state.confirmation.rejectIcon : $state.confirmation?.rejectProps ? $state.confirmation.rejectProps.icon : null;
+});
+const autoFocusAccept = computed(() => {
+    return $state.confirmation.defaultFocus === undefined || $state.confirmation.defaultFocus === 'accept' ? true : false;
+});
+const autoFocusReject = computed(() => {
+    return $state.confirmation.defaultFocus === 'reject' ? true : false;
+});
+const closeOnEscape = computed(() => {
+    return $state.confirmation ? $state.confirmation.closeOnEscape : true;
+});
+
+function accept() {
+    if ($state.confirmation.accept) {
+        $state.confirmation.accept();
+    }
+
+    $state.visible = false;
+}
+
+function reject() {
+    if ($state.confirmation.reject) {
+        $state.confirmation.reject();
+    }
+
+    $state.visible = false;
+}
+
+function onHide() {
+    if ($state.confirmation.onHide) {
+        $state.confirmation.onHide();
+    }
+
+    $state.visible = false;
+}
+
+finishSetup({ appendTo, target, modal, header, message, blockScroll, position, acceptLabel, rejectLabel, acceptIcon, rejectIcon, autoFocusAccept, autoFocusReject, closeOnEscape, accept, reject, onHide, $fields });
+
+onMounted(() => {
+    $fields.confirmListener = (options) => {
+        if (!options) {
+            return;
+        }
+
+        if (options.group === props.group) {
+            $state.confirmation = options;
+
+            if ($state.confirmation.onShow) {
+                $state.confirmation.onShow();
+            }
+
+            $state.visible = true;
+        }
+    };
+
+    $fields.closeListener = () => {
+        $state.visible = false;
+        $state.confirmation = null;
+    };
+
+    ConfirmationEventBus.on('confirm', $fields.confirmListener);
+    ConfirmationEventBus.on('close', $fields.closeListener);
+});
+onBeforeUnmount(() => {
+    ConfirmationEventBus.off('confirm', $fields.confirmListener);
+    ConfirmationEventBus.off('close', $fields.closeListener);
+});
 </script>

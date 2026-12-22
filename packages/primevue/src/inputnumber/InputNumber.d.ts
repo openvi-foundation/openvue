@@ -514,7 +514,7 @@ export interface InputNumberMethods {
      *
      * @memberof InputNumber
      */
-    getFormatter: () => Intl.NumberFormat | undefined;
+    readonly getFormatter: Intl.NumberFormat | undefined;
 }
 
 /**

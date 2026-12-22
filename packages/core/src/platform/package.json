@@ -1,0 +1,5 @@
+{
+    "main": "./Platform.js",
+    "module": "./Platform.js",
+    "types": "./Platform.d.ts"
+}

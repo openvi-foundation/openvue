@@ -17,40 +17,37 @@
     </span>
 </template>
 
-<script>
-import BaseComponent from '@openvue/core/basecomponent';
+<script setup>
+import { toPlatformDirective } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
 import Ripple from 'openvue/ripple';
+import { pageLinksProps, pageLinksEmits } from './BasePageLinks.js';
 
-export default {
-    name: 'PageLinks',
-    hostName: 'Paginator',
-    extends: BaseComponent,
-    inheritAttrs: false,
-    emits: ['click'],
-    props: {
-        value: Array,
-        page: Number
-    },
-    methods: {
-        getPTOptions(pageLink, key) {
-            return this.ptm(key, {
-                context: {
-                    active: pageLink === this.page
-                }
-            });
-        },
-        onPageLinkClick(event, pageLink) {
-            this.$emit('click', {
-                originalEvent: event,
-                value: pageLink
-            });
-        },
-        ariaPageLabel(value) {
-            return this.$primevue.config.locale.aria ? this.$primevue.config.locale.aria.pageLabel.replace(/{page}/g, value) : undefined;
+defineOptions({ name: 'PageLinks', inheritAttrs: false });
+
+const props = defineProps(pageLinksProps);
+const emit = defineEmits(pageLinksEmits);
+const { cx, ptm, getPrimeVue, finishSetup } = useComponent({ name: 'PageLinks', props, hostName: 'Paginator' });
+const vRipple = toPlatformDirective(Ripple);
+
+function getPTOptions(pageLink, key) {
+    return ptm(key, {
+        context: {
+            active: pageLink === props.page
         }
-    },
-    directives: {
-        ripple: Ripple
-    }
-};
+    });
+}
+
+function onPageLinkClick(event, pageLink) {
+    emit('click', {
+        originalEvent: event,
+        value: pageLink
+    });
+}
+
+function ariaPageLabel(value) {
+    return getPrimeVue().config.locale.aria ? getPrimeVue().config.locale.aria.pageLabel.replace(/{page}/g, value) : undefined;
+}
+
+finishSetup({ getPTOptions, onPageLinkClick, ariaPageLabel });
 </script>

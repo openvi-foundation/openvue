@@ -7,11 +7,11 @@
     </svg>
 </template>
 
-<script>
-import BaseIcon from '@openvue/icons/baseicon';
+<script setup>
+import { baseIconProps, useIcon } from '@openvue/icons/useicon';
 
-export default {
-    name: 'SortAmountDownIcon',
-    extends: BaseIcon
-};
+defineOptions({ name: 'SortAmountDownIcon' });
+
+const props = defineProps(baseIconProps);
+const { pti } = useIcon({ name: 'SortAmountDownIcon', props });
 </script>

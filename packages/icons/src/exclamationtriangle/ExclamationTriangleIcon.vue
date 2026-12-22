@@ -15,11 +15,11 @@
     </svg>
 </template>
 
-<script>
-import BaseIcon from '@openvue/icons/baseicon';
+<script setup>
+import { baseIconProps, useIcon } from '@openvue/icons/useicon';
 
-export default {
-    name: 'ExclamationTriangleIcon',
-    extends: BaseIcon
-};
+defineOptions({ name: 'ExclamationTriangleIcon' });
+
+const props = defineProps(baseIconProps);
+const { pti } = useIcon({ name: 'ExclamationTriangleIcon', props });
 </script>

@@ -295,6 +295,10 @@ export interface DrawerEmitsOptions {
 
 export declare type DrawerEmits = EmitFn<DrawerEmitsOptions>;
 
+export interface DrawerMethods {
+    hide(): void;
+}
+
 /**
  * **PrimeVue - Drawer**
  *
@@ -307,11 +311,11 @@ export declare type DrawerEmits = EmitFn<DrawerEmitsOptions>;
  * @group Component
  *
  */
-declare const Drawer: DefineComponent<DrawerProps, DrawerSlots, DrawerEmits>;
+declare const Drawer: DefineComponent<DrawerProps, DrawerSlots, DrawerEmits, DrawerMethods>;
 
 declare module 'vue' {
     export interface GlobalComponents {
-        Drawer: DefineComponent<DrawerProps, DrawerSlots, DrawerEmits>;
+        Drawer: DefineComponent<DrawerProps, DrawerSlots, DrawerEmits, DrawerMethods>;
     }
 }
 

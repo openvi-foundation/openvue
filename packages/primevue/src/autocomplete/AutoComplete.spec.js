@@ -1,8 +1,15 @@
+import { equals as compareValues } from '@openuxkit/utils/object';
 import { OverlayRegistry } from '@openvue/core/utils';
 import { mount } from '@vue/test-utils';
 import PrimeVue from 'openvue/config';
 import { nextTick, reactive, toRaw } from 'vue';
 import AutoComplete from './AutoComplete.vue';
+
+vi.mock('@openuxkit/utils/object', async () => {
+    const utils = await vi.importActual('@openuxkit/utils/object');
+
+    return { ...utils, equals: vi.fn(utils.equals) };
+});
 
 window.ResizeObserver = class {
     observe() {}
@@ -20,8 +27,8 @@ const cities = () => [
 
 const cityNames = () => cities().map((city) => city.name);
 
-const mountAutoComplete = (props = {}, component = AutoComplete) =>
-    mount(component, {
+const mountAutoComplete = (props = {}) =>
+    mount(AutoComplete, {
         global: {
             plugins: [PrimeVue],
             stubs: {
@@ -163,7 +170,7 @@ describe('AutoComplete.vue', () => {
             wrapper.vm.search(event, event.target.value, 'input');
             await wrapper.setProps({ suggestions: [{ name: 'Bahrain', code: 'BH' }] });
 
-            overlay = wrapper.vm.overlay;
+            overlay = wrapper.vm.$fields.overlay;
             wrapper.vm.onOverlayEnter(overlay);
             wrapper.vm.onOverlayAfterEnter();
 
@@ -282,7 +289,7 @@ describe('AutoComplete.vue selection', () => {
         it('should not compare each suggestion against every selected value while rendering', async () => {
             // Guards #728: a per-row scan of the selection made the overlay slow to open with many selected values.
             const wrapper = mountAutoComplete({ suggestions: cityNames(), optionLabel: undefined, modelValue: ['Rome'] });
-            const isEquals = vi.spyOn(wrapper.vm, 'isEquals');
+            const isEquals = compareValues.mockClear();
 
             await openOverlay(wrapper);
             await wrapper.setProps({ modelValue: ['Rome', 'Paris'] });
@@ -295,16 +302,15 @@ describe('AutoComplete.vue selection', () => {
             const suggestions = cities();
             const byReference = mountAutoComplete({ suggestions, modelValue: [...suggestions] });
             const byDataKey = mountAutoComplete({ dataKey: 'code', modelValue: cities().map(({ code }) => ({ code })) });
-            const referenceEquals = vi.spyOn(byReference.vm, 'isEquals');
-            const dataKeyEquals = vi.spyOn(byDataKey.vm, 'isEquals');
+
+            compareValues.mockClear();
 
             await openOverlay(byReference);
             await openOverlay(byDataKey);
 
             expect(selectedLabels(byReference)).toEqual(cityNames());
             expect(selectedLabels(byDataKey)).toEqual(cityNames());
-            expect(referenceEquals).not.toHaveBeenCalled();
-            expect(dataKeyEquals).not.toHaveBeenCalled();
+            expect(compareValues).not.toHaveBeenCalled();
         });
 
         it('should match suggestion objects by reference', async () => {
@@ -320,7 +326,7 @@ describe('AutoComplete.vue selection', () => {
             // Items read from a reactive array are proxies, not the suggestion objects themselves.
             const suggestions = cities();
             const wrapper = mountAutoComplete({ suggestions, modelValue: reactive([suggestions[1], suggestions[4]]) });
-            const isEquals = vi.spyOn(wrapper.vm, 'isEquals');
+            const isEquals = compareValues.mockClear();
 
             await openOverlay(wrapper);
 
@@ -474,7 +480,8 @@ describe('AutoComplete.vue selection', () => {
 
             // jsdom has no layout, so the scroller can't work out its viewport. Set the rendered range by hand,
             // far down the list, as if the user had scrolled there.
-            const scroller = wrapper.vm.virtualScroller;
+            // the VirtualScroller is a closed <script setup> instance: set its range through its setup state
+            const scroller = wrapper.vm.$fields.virtualScroller.$.setupState;
 
             scroller.first = 900;
             scroller.last = 920;
@@ -563,7 +570,7 @@ describe('AutoComplete.vue selection', () => {
 
         it('should not compare each suggestion against every selected value when selecting a range or focusing on open', async () => {
             const wrapper = mountAutoComplete({ dataKey: 'code', modelValue: [{ code: 'LDN' }, { code: 'PRS' }], autoOptionFocus: true });
-            const isEquals = vi.spyOn(wrapper.vm, 'isEquals');
+            const isEquals = compareValues.mockClear();
 
             await openOverlay(wrapper);
             expect(wrapper.vm.focusedOptionIndex).toBe(2);
@@ -604,21 +611,21 @@ describe('AutoComplete.vue selection', () => {
         });
     });
 
-    describe('overridden isEquals', () => {
-        // A component that extends AutoComplete with its own equality rule, here case-insensitive values.
-        const CaseInsensitiveAutoComplete = {
-            extends: AutoComplete,
-            render: AutoComplete.render,
-            methods: {
-                isEquals(value1, value2) {
-                    return String(value1).toLowerCase() === String(value2).toLowerCase();
-                }
-            }
-        };
+    describe('selectionEquals', () => {
+        const selectionEquals = (value, candidate) => String(value).toLowerCase() === String(candidate).toLowerCase();
+        const mountCaseInsensitive = (props) => mountAutoComplete({ suggestions: cityNames(), optionLabel: undefined, selectionEquals, ...props });
 
-        const mountCaseInsensitive = (props) => mountAutoComplete({ suggestions: cityNames(), optionLabel: undefined, ...props }, CaseInsensitiveAutoComplete);
+        it('lets the comparator reject a dataKey match', async () => {
+            const suggestions = cities();
+            const wrapper = mountAutoComplete({ suggestions, dataKey: 'code', modelValue: [{ ...suggestions[0], name: suggestions[1].name }], selectionEquals: (selected, option) => selected.name === option.name });
 
-        it('should use the overridden isEquals to show selected suggestions', async () => {
+            await openOverlay(wrapper);
+            expect(selectedLabels(wrapper)).toEqual(['Rome']);
+            await wrapper.setProps({ selectionEquals: undefined });
+            expect(selectedLabels(wrapper)).toEqual([suggestions[0].name]);
+        });
+
+        it('should use selectionEquals to show selected suggestions', async () => {
             const wrapper = mountCaseInsensitive({ modelValue: ['rome', 'PARIS'] });
 
             await openOverlay(wrapper);
@@ -626,7 +633,7 @@ describe('AutoComplete.vue selection', () => {
             expect(selectedLabels(wrapper)).toEqual(['Rome', 'Paris']);
         });
 
-        it('should use the overridden isEquals in findSelectedOptionIndex and range selection', () => {
+        it('should use selectionEquals in findSelectedOptionIndex and range selection', () => {
             const wrapper = mountCaseInsensitive({ modelValue: ['london'] });
 
             expect(wrapper.vm.findSelectedOptionIndex()).toBe(2);

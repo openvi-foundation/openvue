@@ -7,11 +7,11 @@
     </svg>
 </template>
 
-<script>
-import BaseIcon from '@openvue/icons/baseicon';
+<script setup>
+import { baseIconProps, useIcon } from '@openvue/icons/useicon';
 
-export default {
-    name: 'PlusIcon',
-    extends: BaseIcon
-};
+defineOptions({ name: 'PlusIcon' });
+
+const props = defineProps(baseIconProps);
+const { pti } = useIcon({ name: 'PlusIcon', props });
 </script>

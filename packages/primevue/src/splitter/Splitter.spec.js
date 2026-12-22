@@ -40,4 +40,16 @@ describe('Splitter.vue', () => {
 
         expect(wrapper.find('.p-splitter').classes()).toContain('p-splitter-horizontal');
     });
+
+    it('should end a touch resize when the touch ends outside the gutter', async () => {
+        const gutter = wrapper.find('.p-splitter-gutter');
+
+        await gutter.trigger('touchstart', { pageX: 10, changedTouches: [{ pageX: 10 }] });
+        expect(wrapper.emitted('resizestart')).toHaveLength(1);
+
+        document.dispatchEvent(new Event('touchend'));
+
+        expect(wrapper.emitted('resizeend')).toHaveLength(1);
+        expect(wrapper.find('.p-splitter').attributes('data-p-resizing')).toBe('false');
+    });
 });

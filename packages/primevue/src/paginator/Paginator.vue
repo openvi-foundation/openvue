@@ -107,9 +107,12 @@
     </nav>
 </template>
 
-<script>
+<script setup>
 import { setAttribute } from '@openuxkit/utils/dom';
-import BasePaginator from './BasePaginator.vue';
+import { useComponent, useTemplateRefs } from '@openvue/core/usecomponent';
+import PaginatorStyle from 'openvue/paginator/style';
+import { computed, onMounted, reactive, toRefs, watch } from 'vue';
+import { paginatorProps, paginatorEmits } from './BasePaginator.js';
 import CurrrentPageReport from './CurrentPageReport.vue';
 import FirstPageLink from './FirstPageLink.vue';
 import JumpToPageDropdown from './JumpToPageDropdown.vue';
@@ -120,119 +123,195 @@ import PageLinks from './PageLinks.vue';
 import PrevPageLink from './PrevPageLink.vue';
 import RowsPerPageDropdown from './RowsPerPageDropdown.vue';
 
-export default {
-    name: 'Paginator',
-    extends: BasePaginator,
-    inheritAttrs: false,
-    emits: ['update:first', 'update:rows', 'page'],
-    data() {
-        return {
-            d_first: this.first,
-            d_rows: this.rows
-        };
-    },
-    watch: {
-        first(newValue) {
-            this.d_first = newValue;
-        },
-        rows(newValue) {
-            this.d_rows = newValue;
-        },
-        totalRecords(newValue) {
-            if (this.page > 0 && newValue && this.d_first >= newValue) {
-                this.changePage(this.pageCount - 1);
-            }
+defineOptions({ name: 'Paginator', inheritAttrs: false, components: { CurrentPageReport: CurrrentPageReport, FirstPageLink, LastPageLink, NextPageLink, PageLinks, PrevPageLink, RowsPerPageDropdown, JumpToPageDropdown, JumpToPageInput } });
+
+const props = defineProps(paginatorProps);
+const $state = reactive({});
+const emit = defineEmits(paginatorEmits);
+const { cx, ptm, ptmi, isUnstyled, $attrSelector, getPrimeVue, register, finishSetup } = useComponent({ name: 'Paginator', props, state: $state, style: PaginatorStyle, provides: ['$pcPaginator'] });
+Object.assign($state, {
+    d_first: props.first,
+    d_rows: props.rows
+});
+const { d_first, d_rows } = toRefs($state);
+const $refs = useTemplateRefs(['paginator']);
+const $fields = {
+    styleElement: undefined
+};
+
+const templateItems = computed(() => {
+    let keys = {};
+
+    if (hasBreakpoints()) {
+        // copy: the template object belongs to the caller (and may be shared, e.g. DataTable's top + bottom paginators)
+        keys = { ...props.template };
+
+        if (!keys.default) {
+            keys.default = 'FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink RowsPerPageDropdown';
         }
-    },
-    mounted() {
-        this.createStyle();
-    },
-    methods: {
-        changePage(p) {
-            const pc = this.pageCount;
 
-            if (p >= 0 && p < pc) {
-                this.d_first = this.d_rows * p;
-                const state = {
-                    page: p,
-                    first: this.d_first,
-                    rows: this.d_rows,
-                    pageCount: pc
-                };
+        for (const item in keys) {
+            keys[item] = props.template[item].split(' ').map((value) => {
+                return value.trim();
+            });
+        }
 
-                this.$emit('update:first', this.d_first);
-                this.$emit('update:rows', this.d_rows);
-                this.$emit('page', state);
+        return keys;
+    }
+
+    keys['default'] = props.template.split(' ').map((value) => {
+        return value.trim();
+    });
+
+    return keys;
+});
+const page = computed(() => {
+    return Math.floor($state.d_first / $state.d_rows);
+});
+const pageCount = computed(() => {
+    return Math.ceil(props.totalRecords / $state.d_rows);
+});
+const isFirstPage = computed(() => {
+    return page.value === 0;
+});
+const isLastPage = computed(() => {
+    return page.value === pageCount.value - 1;
+});
+const calculatePageLinkBoundaries = computed(() => {
+    const numberOfPages = pageCount.value;
+    const visiblePages = Math.min(props.pageLinkSize, numberOfPages);
+
+    //calculate range, keep current in middle if necessary
+    let start = Math.max(0, Math.ceil(page.value - visiblePages / 2));
+    let end = Math.min(numberOfPages - 1, start + visiblePages - 1);
+
+    //check when approaching to last page
+    const delta = props.pageLinkSize - (end - start + 1);
+
+    start = Math.max(0, start - delta);
+
+    return [start, end];
+});
+const pageLinks = computed(() => {
+    let pageLinks = [];
+    let boundaries = calculatePageLinkBoundaries.value;
+    let start = boundaries[0];
+    let end = boundaries[1];
+
+    for (var i = start; i <= end; i++) {
+        pageLinks.push(i + 1);
+    }
+
+    return pageLinks;
+});
+const currentState = computed(() => {
+    return {
+        page: page.value,
+        first: $state.d_first,
+        rows: $state.d_rows
+    };
+});
+const empty = computed(() => {
+    return pageCount.value === 0;
+});
+const currentPage = computed(() => {
+    return pageCount.value > 0 ? page.value + 1 : 0;
+});
+const last = computed(() => {
+    return Math.min($state.d_first + props.rows, props.totalRecords);
+});
+
+function changePage(p) {
+    const pc = pageCount.value;
+
+    if (p >= 0 && p < pc) {
+        $state.d_first = $state.d_rows * p;
+        const state = {
+            page: p,
+            first: $state.d_first,
+            rows: $state.d_rows,
+            pageCount: pc
+        };
+
+        emit('update:first', $state.d_first);
+        emit('update:rows', $state.d_rows);
+        emit('page', state);
+    }
+}
+
+function changePageToFirst(event) {
+    if (!isFirstPage.value) {
+        changePage(0);
+    }
+
+    event.preventDefault();
+}
+
+function changePageToPrev(event) {
+    changePage(page.value - 1);
+    event.preventDefault();
+}
+
+function changePageLink(event) {
+    changePage(event.value - 1);
+    event.originalEvent.preventDefault();
+}
+
+function changePageToNext(event) {
+    changePage(page.value + 1);
+    event.preventDefault();
+}
+
+function changePageToLast(event) {
+    if (!isLastPage.value) {
+        changePage(pageCount.value - 1);
+    }
+
+    event.preventDefault();
+}
+
+function onRowChange(value) {
+    $state.d_rows = value;
+    changePage(page.value);
+}
+
+function createStyle() {
+    if (hasBreakpoints() && !isUnstyled.value) {
+        $fields.styleElement = document.createElement('style');
+        $fields.styleElement.type = 'text/css';
+        setAttribute($fields.styleElement, 'nonce', getPrimeVue()?.config?.csp?.nonce);
+        document.body.appendChild($fields.styleElement);
+
+        let innerHTML = '';
+
+        const keys = Object.keys(props.template);
+        const sortedBreakpoints = {};
+
+        keys.sort((a, b) => parseInt(a) - parseInt(b)).forEach((key) => {
+            sortedBreakpoints[key] = props.template[key];
+        });
+
+        for (const [index, [key]] of Object.entries(Object.entries(sortedBreakpoints))) {
+            let minValue, calculatedMinValue;
+
+            if (key !== 'default' && typeof Object.keys(sortedBreakpoints)[index - 1] === 'string') {
+                calculatedMinValue = Number(Object.keys(sortedBreakpoints)[index - 1].slice(0, -2)) + 1 + 'px';
+            } else {
+                calculatedMinValue = Object.keys(sortedBreakpoints)[index - 1];
             }
-        },
 
-        changePageToFirst(event) {
-            if (!this.isFirstPage) {
-                this.changePage(0);
-            }
+            minValue = Object.entries(sortedBreakpoints)[index - 1] ? `and (min-width:${calculatedMinValue})` : '';
 
-            event.preventDefault();
-        },
-        changePageToPrev(event) {
-            this.changePage(this.page - 1);
-            event.preventDefault();
-        },
-        changePageLink(event) {
-            this.changePage(event.value - 1);
-            event.originalEvent.preventDefault();
-        },
-        changePageToNext(event) {
-            this.changePage(this.page + 1);
-            event.preventDefault();
-        },
-        changePageToLast(event) {
-            if (!this.isLastPage) {
-                this.changePage(this.pageCount - 1);
-            }
-
-            event.preventDefault();
-        },
-        onRowChange(value) {
-            this.d_rows = value;
-            this.changePage(this.page);
-        },
-        createStyle() {
-            if (this.hasBreakpoints() && !this.isUnstyled) {
-                this.styleElement = document.createElement('style');
-                this.styleElement.type = 'text/css';
-                setAttribute(this.styleElement, 'nonce', this.$primevue?.config?.csp?.nonce);
-                document.body.appendChild(this.styleElement);
-
-                let innerHTML = '';
-
-                const keys = Object.keys(this.template);
-                const sortedBreakpoints = {};
-
-                keys.sort((a, b) => parseInt(a) - parseInt(b)).forEach((key) => {
-                    sortedBreakpoints[key] = this.template[key];
-                });
-
-                for (const [index, [key]] of Object.entries(Object.entries(sortedBreakpoints))) {
-                    let minValue, calculatedMinValue;
-
-                    if (key !== 'default' && typeof Object.keys(sortedBreakpoints)[index - 1] === 'string') {
-                        calculatedMinValue = Number(Object.keys(sortedBreakpoints)[index - 1].slice(0, -2)) + 1 + 'px';
-                    } else {
-                        calculatedMinValue = Object.keys(sortedBreakpoints)[index - 1];
-                    }
-
-                    minValue = Object.entries(sortedBreakpoints)[index - 1] ? `and (min-width:${calculatedMinValue})` : '';
-
-                    if (key === 'default') {
-                        innerHTML += `
+            if (key === 'default') {
+                innerHTML += `
                             @media screen ${minValue} {
-                                .p-paginator[${this.$attrSelector}],
+                                .p-paginator[${$attrSelector}],
                                     display: flex;
                                 }
                             }
                         `;
-                    } else {
-                        innerHTML += `
+            } else {
+                innerHTML += `
 .p-paginator-${key} {
     display: none;
 }
@@ -246,111 +325,70 @@ export default {
     }
 }
                     `;
-                    }
-                }
-
-                this.styleElement.innerHTML = innerHTML;
             }
-        },
-        hasBreakpoints() {
-            return typeof this.template === 'object';
-        },
-        getAriaLabel(labelType) {
-            return this.$primevue.config.locale.aria ? this.$primevue.config.locale.aria[labelType] : undefined;
         }
-    },
-    computed: {
-        templateItems() {
-            let keys = {};
 
-            if (this.hasBreakpoints()) {
-                keys = this.template;
-
-                if (!keys.default) {
-                    keys.default = 'FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink RowsPerPageDropdown';
-                }
-
-                for (const item in keys) {
-                    keys[item] = this.template[item].split(' ').map((value) => {
-                        return value.trim();
-                    });
-                }
-
-                return keys;
-            }
-
-            keys['default'] = this.template.split(' ').map((value) => {
-                return value.trim();
-            });
-
-            return keys;
-        },
-        page() {
-            return Math.floor(this.d_first / this.d_rows);
-        },
-        pageCount() {
-            return Math.ceil(this.totalRecords / this.d_rows);
-        },
-        isFirstPage() {
-            return this.page === 0;
-        },
-        isLastPage() {
-            return this.page === this.pageCount - 1;
-        },
-        calculatePageLinkBoundaries() {
-            const numberOfPages = this.pageCount;
-            const visiblePages = Math.min(this.pageLinkSize, numberOfPages);
-
-            //calculate range, keep current in middle if necessary
-            let start = Math.max(0, Math.ceil(this.page - visiblePages / 2));
-            let end = Math.min(numberOfPages - 1, start + visiblePages - 1);
-
-            //check when approaching to last page
-            const delta = this.pageLinkSize - (end - start + 1);
-
-            start = Math.max(0, start - delta);
-
-            return [start, end];
-        },
-        pageLinks() {
-            let pageLinks = [];
-            let boundaries = this.calculatePageLinkBoundaries;
-            let start = boundaries[0];
-            let end = boundaries[1];
-
-            for (var i = start; i <= end; i++) {
-                pageLinks.push(i + 1);
-            }
-
-            return pageLinks;
-        },
-        currentState() {
-            return {
-                page: this.page,
-                first: this.d_first,
-                rows: this.d_rows
-            };
-        },
-        empty() {
-            return this.pageCount === 0;
-        },
-        currentPage() {
-            return this.pageCount > 0 ? this.page + 1 : 0;
-        },
-        last() {
-            return Math.min(this.d_first + this.rows, this.totalRecords);
-        }
-    },
-    components: {
-        CurrentPageReport: CurrrentPageReport,
-        FirstPageLink: FirstPageLink,
-        LastPageLink: LastPageLink,
-        NextPageLink: NextPageLink,
-        PageLinks: PageLinks,
-        PrevPageLink: PrevPageLink,
-        RowsPerPageDropdown: RowsPerPageDropdown,
-        JumpToPageDropdown: JumpToPageDropdown,
-        JumpToPageInput: JumpToPageInput
+        $fields.styleElement.innerHTML = innerHTML;
     }
-};
+}
+
+function hasBreakpoints() {
+    return typeof props.template === 'object';
+}
+
+function getAriaLabel(labelType) {
+    return getPrimeVue().config.locale.aria ? getPrimeVue().config.locale.aria[labelType] : undefined;
+}
+
+register({
+    templateItems,
+    page,
+    pageCount,
+    isFirstPage,
+    isLastPage,
+    calculatePageLinkBoundaries,
+    pageLinks,
+    currentState,
+    empty,
+    currentPage,
+    last,
+    changePage,
+    changePageToFirst,
+    changePageToPrev,
+    changePageLink,
+    changePageToNext,
+    changePageToLast,
+    onRowChange,
+    createStyle,
+    hasBreakpoints,
+    getAriaLabel,
+    $fields
+});
+
+watch(
+    () => props.first,
+    (newValue) => {
+        $state.d_first = newValue;
+    }
+);
+watch(
+    () => props.rows,
+    (newValue) => {
+        $state.d_rows = newValue;
+    }
+);
+watch(
+    () => props.totalRecords,
+    (newValue) => {
+        if (page.value > 0 && newValue && $state.d_first >= newValue) {
+            changePage(pageCount.value - 1);
+        }
+    }
+);
+
+finishSetup();
+
+onMounted(() => {
+    createStyle();
+});
 </script>

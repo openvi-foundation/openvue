@@ -9,11 +9,11 @@
     </svg>
 </template>
 
-<script>
-import BaseIcon from '@openvue/icons/baseicon';
+<script setup>
+import { baseIconProps, useIcon } from '@openvue/icons/useicon';
 
-export default {
-    name: 'FilterSlashIcon',
-    extends: BaseIcon
-};
+defineOptions({ name: 'FilterSlashIcon' });
+
+const props = defineProps(baseIconProps);
+const { pti } = useIcon({ name: 'FilterSlashIcon', props });
 </script>

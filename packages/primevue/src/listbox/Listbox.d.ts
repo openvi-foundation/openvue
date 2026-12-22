@@ -323,6 +323,8 @@ export interface ListboxProps {
      * A property to uniquely identify an option.
      */
     dataKey?: string | undefined;
+    /** Compares a selected value with an option value. Overrides dataKey for selection only. */
+    selectionEquals?: (selected: any, candidate: any) => boolean;
     /**
      * When specified, allows selecting multiple values.
      * @defaultValue false

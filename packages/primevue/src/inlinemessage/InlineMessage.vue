@@ -9,39 +9,44 @@
     </div>
 </template>
 
-<script>
+<script setup>
+import { useComponent } from '@openvue/core/usecomponent';
 import CheckIcon from '@openvue/icons/check';
 import ExclamationTriangleIcon from '@openvue/icons/exclamationtriangle';
 import InfoCircleIcon from '@openvue/icons/infocircle';
 import TimesCircleIcon from '@openvue/icons/timescircle';
-import BaseInlineMessage from './BaseInlineMessage.vue';
+import InlineMessageStyle from 'openvue/inlinemessage/style';
+import { computed, onBeforeUnmount, onMounted, reactive, toRefs } from 'vue';
+import { inlineMessageProps } from './BaseInlineMessage.js';
 
-export default {
-    name: 'InlineMessage',
-    extends: BaseInlineMessage,
-    inheritAttrs: false,
-    timeout: null,
-    data() {
-        return {
-            visible: true
-        };
-    },
-    mounted() {
-        if (!this.sticky) {
-            setTimeout(() => {
-                this.visible = false;
-            }, this.life);
-        }
-    },
-    computed: {
-        iconComponent() {
-            return {
-                info: InfoCircleIcon,
-                success: CheckIcon,
-                warn: ExclamationTriangleIcon,
-                error: TimesCircleIcon
-            }[this.severity];
-        }
-    }
+defineOptions({ name: 'InlineMessage', inheritAttrs: false });
+
+const props = defineProps(inlineMessageProps);
+const $state = reactive({});
+const { cx, ptm, ptmi, finishSetup } = useComponent({ name: 'InlineMessage', props, state: $state, style: InlineMessageStyle, provides: ['$pcInlineMessage'] });
+Object.assign($state, {
+    visible: true
+});
+const { visible } = toRefs($state);
+const $fields = {
+    timeout: undefined
 };
+
+const iconComponent = computed(() => {
+    return {
+        info: InfoCircleIcon,
+        success: CheckIcon,
+        warn: ExclamationTriangleIcon,
+        error: TimesCircleIcon
+    }[props.severity];
+});
+
+finishSetup({ iconComponent, $fields });
+
+onMounted(() => {
+    $fields.timeout = setTimeout(() => {
+        $state.visible = false;
+    }, 0);
+});
+onBeforeUnmount(() => clearTimeout($fields.timeout));
 </script>

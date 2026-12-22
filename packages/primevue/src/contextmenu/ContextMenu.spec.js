@@ -1,6 +1,10 @@
 import { mount } from '@vue/test-utils';
+import { nextTick } from 'vue';
 import PrimeVue from 'openvue/config';
 import ContextMenu from './ContextMenu.vue';
+
+// <script setup> components keep their state in setup: assign it through the vm (setData only reaches Options-API data)
+const setState = (wrapper, data) => (Object.assign(wrapper.vm, data), nextTick());
 
 describe('ContextMenu.vue', () => {
     let wrapper;
@@ -147,12 +151,10 @@ describe('ContextMenu.vue', () => {
 
     it('should exist', async () => {
         const event = { pageX: 100, pageY: 120, preventDefault: () => {}, stopPropagation: () => {} };
-        const show = vi.spyOn(wrapper.vm, 'show');
 
         wrapper.vm.show(event);
-        await wrapper.setData({ visible: true });
+        await nextTick();
 
-        expect(show).toHaveBeenCalled();
         expect(wrapper.find('.p-contextmenu.p-component').exists()).toBe(true);
         expect(wrapper.findAll('.p-contextmenu-item').length).toBe(5);
         expect(wrapper.findAll('.p-contextmenu-item-label')[0].text()).toBe('File');
@@ -170,14 +172,14 @@ describe('ContextMenu.vue', () => {
     });
 
     it('should hide menu', async () => {
-        const hide = vi.spyOn(wrapper.vm, 'hide');
+        wrapper.vm.show({ pageX: 100, pageY: 120, preventDefault: () => {}, stopPropagation: () => {} });
+        await nextTick();
 
-        await wrapper.setData({ visible: true });
+        expect(wrapper.find('.p-contextmenu.p-component').exists()).toBe(true);
 
         wrapper.vm.hide();
-        await wrapper.setData({ visible: false });
+        await nextTick();
 
-        expect(hide).toHaveBeenCalled();
         expect(wrapper.find('.p-contextmenu.p-component').exists()).toBe(false);
     });
 });
@@ -207,7 +209,9 @@ describe('ContextMenu.vue safe triangle', () => {
                 plugins: [PrimeVue],
                 stubs: {
                     'router-link': true,
-                    teleport: true
+                    teleport: true,
+                    // real transitions: the submenu attributes are on its <ul>, not on a transition stub
+                    transition: false
                 }
             },
             props: {
@@ -218,7 +222,7 @@ describe('ContextMenu.vue safe triangle', () => {
             }
         });
 
-        await wrapper.setData({ visible: true });
+        await setState(wrapper, { visible: true });
         await itemContent('File').trigger('mouseenter');
 
         itemContent('File').element.getBoundingClientRect = rect(0, 0, 100, 40);

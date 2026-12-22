@@ -30,109 +30,116 @@
     </div>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
 import { contains, equals } from '@openuxkit/utils/object';
+import { useComponent, useTemplateRefs } from '@openvue/core/usecomponent';
+import { useInput } from '@openvue/core/useinput';
 import CheckIcon from '@openvue/icons/check';
 import MinusIcon from '@openvue/icons/minus';
-import BaseCheckbox from './BaseCheckbox.vue';
+import CheckboxStyle from 'openvue/checkbox/style';
+import { computed, inject, onMounted, onUpdated, reactive, toRefs, watch } from 'vue';
+import { checkboxProps, checkboxEmits } from './BaseCheckbox.js';
 
-export default {
-    name: 'Checkbox',
-    extends: BaseCheckbox,
-    inheritAttrs: false,
-    emits: ['change', 'focus', 'blur', 'update:indeterminate'],
-    inject: {
-        $pcCheckboxGroup: {
-            default: undefined
+defineOptions({ name: 'Checkbox', inheritAttrs: false, components: { CheckIcon, MinusIcon } });
+
+const props = defineProps(checkboxProps);
+const $state = reactive({});
+const emit = defineEmits(checkboxEmits);
+const $base = useComponent({ name: 'Checkbox', props, state: $state, style: CheckboxStyle, provides: ['$pcCheckbox'] });
+const { cx, ptm, ptmi, register, finishSetup } = $base;
+const { formField, $formName, $invalid, writeValue, $variant } = useInput($base, props, emit);
+Object.assign($state, {
+    d_indeterminate: props.indeterminate
+});
+const { d_indeterminate } = toRefs($state);
+const $refs = useTemplateRefs(['input']);
+const $pcCheckboxGroup = inject('$pcCheckboxGroup', undefined);
+
+const groupName = computed(() => {
+    return $pcCheckboxGroup ? $pcCheckboxGroup.groupName : $formName.value;
+});
+const checked = computed(() => {
+    const value = $pcCheckboxGroup ? $pcCheckboxGroup.d_value : $state.d_value;
+
+    return $state.d_indeterminate ? false : props.binary ? value === props.trueValue : contains(props.value, value);
+});
+const dataP = computed(() => {
+    return cn({
+        invalid: $invalid.value,
+        checked: checked.value,
+        disabled: props.disabled,
+        filled: $variant.value === 'filled',
+        [props.size]: props.size
+    });
+});
+
+function getPTOptions(key) {
+    const _ptm = key === 'root' ? ptmi : ptm;
+
+    return _ptm(key, {
+        context: {
+            checked: checked.value,
+            indeterminate: $state.d_indeterminate,
+            disabled: props.disabled
         }
-    },
-    data() {
-        return {
-            d_indeterminate: this.indeterminate
-        };
-    },
-    watch: {
-        indeterminate(newValue) {
-            this.d_indeterminate = newValue;
+    });
+}
 
-            this.updateIndeterminate();
-        },
-    },
-    mounted() {
-        this.updateIndeterminate();
-    },
-    updated() {
-        this.updateIndeterminate();
-    },
-    methods: {
-        getPTOptions(key) {
-            const _ptm = key === 'root' ? this.ptmi : this.ptm;
+function onChange(event) {
+    if (!props.disabled && !props.readonly) {
+        const value = $pcCheckboxGroup ? $pcCheckboxGroup.d_value : $state.d_value;
+        let newModelValue;
 
-            return _ptm(key, {
-                context: {
-                    checked: this.checked,
-                    indeterminate: this.d_indeterminate,
-                    disabled: this.disabled
-                }
-            });
-        },
-        onChange(event) {
-            if (!this.disabled && !this.readonly) {
-                const value = this.$pcCheckboxGroup ? this.$pcCheckboxGroup.d_value : this.d_value;
-                let newModelValue;
-
-                if (this.binary) {
-                    newModelValue = this.d_indeterminate ? this.trueValue : this.checked ? this.falseValue : this.trueValue;
-                } else {
-                    if (this.checked || this.d_indeterminate) newModelValue = value.filter((val) => !equals(val, this.value));
-                    else newModelValue = value ? [...value, this.value] : [this.value];
-                }
-
-                if (this.d_indeterminate) {
-                    this.d_indeterminate = false;
-                    this.$emit('update:indeterminate', this.d_indeterminate);
-                }
-
-                this.$pcCheckboxGroup ? this.$pcCheckboxGroup.writeValue(newModelValue, event) : this.writeValue(newModelValue, event);
-                this.$emit('change', event);
-            }
-        },
-        onFocus(event) {
-            this.$emit('focus', event);
-        },
-        onBlur(event) {
-            this.$emit('blur', event);
-            this.formField.onBlur?.(event);
-        },
-        updateIndeterminate() {
-            if (this.$refs.input) {
-                this.$refs.input.indeterminate = this.d_indeterminate;
-            }
+        if (props.binary) {
+            newModelValue = $state.d_indeterminate ? props.trueValue : checked.value ? props.falseValue : props.trueValue;
+        } else {
+            if (checked.value || $state.d_indeterminate) newModelValue = value.filter((val) => !equals(val, props.value));
+            else newModelValue = value ? [...value, props.value] : [props.value];
         }
-    },
-    computed: {
-        groupName() {
-            return this.$pcCheckboxGroup ? this.$pcCheckboxGroup.groupName : this.$formName;
-        },
-        checked() {
-            const value = this.$pcCheckboxGroup ? this.$pcCheckboxGroup.d_value : this.d_value;
 
-            return this.d_indeterminate ? false : this.binary ? value === this.trueValue : contains(this.value, value);
-        },
-        dataP() {
-            return cn({
-                invalid: this.$invalid,
-                checked: this.checked,
-                disabled: this.disabled,
-                filled: this.$variant === 'filled',
-                [this.size]: this.size
-            });
+        if ($state.d_indeterminate) {
+            $state.d_indeterminate = false;
+            emit('update:indeterminate', $state.d_indeterminate);
         }
-    },
-    components: {
-        CheckIcon,
-        MinusIcon
+
+        $pcCheckboxGroup ? $pcCheckboxGroup.writeValue(newModelValue, event) : writeValue(newModelValue, event);
+        emit('change', event);
     }
-};
+}
+
+function onFocus(event) {
+    emit('focus', event);
+}
+
+function onBlur(event) {
+    emit('blur', event);
+    formField.value.onBlur?.(event);
+}
+
+function updateIndeterminate() {
+    if ($refs.input) {
+        $refs.input.indeterminate = $state.d_indeterminate;
+    }
+}
+
+register({ $pcCheckboxGroup, groupName, checked, dataP, getPTOptions, onChange, onFocus, onBlur, updateIndeterminate });
+
+watch(
+    () => props.indeterminate,
+    (newValue) => {
+        $state.d_indeterminate = newValue;
+
+        updateIndeterminate();
+    }
+);
+
+finishSetup();
+
+onMounted(() => {
+    updateIndeterminate();
+});
+onUpdated(() => {
+    updateIndeterminate();
+});
 </script>

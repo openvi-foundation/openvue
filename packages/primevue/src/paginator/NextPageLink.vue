@@ -4,35 +4,26 @@
     </button>
 </template>
 
-<script>
-import BaseComponent from '@openvue/core/basecomponent';
+<script setup>
+import { toPlatformDirective } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
 import AngleRightIcon from '@openvue/icons/angleright';
 import Ripple from 'openvue/ripple';
+import { nextPageLinkProps } from './BaseNextPageLink.js';
 
-export default {
-    name: 'NextPageLink',
-    hostName: 'Paginator',
-    extends: BaseComponent,
-    props: {
-        template: {
-            type: Function,
-            default: null
+defineOptions({ name: 'NextPageLink', components: { AngleRightIcon } });
+
+const props = defineProps(nextPageLinkProps);
+const { cx, ptm, $attrs, finishSetup } = useComponent({ name: 'NextPageLink', props, hostName: 'Paginator' });
+const vRipple = toPlatformDirective(Ripple);
+
+function getPTOptions(key) {
+    return ptm(key, {
+        context: {
+            disabled: $attrs.disabled
         }
-    },
-    methods: {
-        getPTOptions(key) {
-            return this.ptm(key, {
-                context: {
-                    disabled: this.$attrs.disabled
-                }
-            });
-        }
-    },
-    components: {
-        AngleRightIcon: AngleRightIcon
-    },
-    directives: {
-        ripple: Ripple
-    }
-};
+    });
+}
+
+finishSetup({ getPTOptions });
 </script>

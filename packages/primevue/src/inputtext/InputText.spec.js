@@ -27,12 +27,19 @@ describe('InputText.vue', () => {
         expect(wrapper.emitted()['update:modelValue'][0]).toEqual(['a']);
     });
 
-    it('should filled work', async () => {
-        const wrapper = mount(InputText);
+    it('updates the input and its pass-through filled state when the model changes', async () => {
+        const pt = { root: ({ context }) => ({ 'data-filled': String(context.filled) }) };
+        const wrapper = mount(InputText, { props: { pt } });
 
-        await wrapper.setProps({ modelValue: 'a' });
-
-        expect(wrapper.vm.filled).toBe(true);
+        try {
+            for (const modelValue of ['', 'a', '']) {
+                await wrapper.setProps({ modelValue });
+                expect(wrapper.element.value).toBe(modelValue);
+                expect(wrapper.attributes('data-filled')).toBe(String(!!modelValue));
+            }
+        } finally {
+            wrapper.unmount();
+        }
     });
 
     it('should stay empty after clearing inside Form with initialValues', async () => {

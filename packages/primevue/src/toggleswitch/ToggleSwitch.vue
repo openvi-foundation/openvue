@@ -27,53 +27,61 @@
     </div>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
-import BaseToggleSwitch from './BaseToggleSwitch.vue';
+import { useComponent } from '@openvue/core/usecomponent';
+import { useEditableHolder } from '@openvue/core/useeditableholder';
+import ToggleSwitchStyle from 'openvue/toggleswitch/style';
+import { computed } from 'vue';
+import { toggleSwitchProps, toggleSwitchEmits } from './BaseToggleSwitch.js';
 
-export default {
-    name: 'ToggleSwitch',
-    extends: BaseToggleSwitch,
-    inheritAttrs: false,
-    emits: ['change', 'focus', 'blur'],
-    methods: {
-        getPTOptions(key) {
-            const _ptm = key === 'root' ? this.ptmi : this.ptm;
+defineOptions({ name: 'ToggleSwitch', inheritAttrs: false });
 
-            return _ptm(key, {
-                context: {
-                    checked: this.checked,
-                    disabled: this.disabled
-                }
-            });
-        },
-        onChange(event) {
-            if (!this.disabled && !this.readonly) {
-                const newValue = this.checked ? this.falseValue : this.trueValue;
+const props = defineProps(toggleSwitchProps);
+const emit = defineEmits(toggleSwitchEmits);
+const $base = useComponent({ name: 'ToggleSwitch', props, style: ToggleSwitchStyle, provides: ['$pcToggleSwitch'] });
+const { cx, ptm, ptmi, sx, finishSetup, state: $state } = $base;
+const { formField, $invalid, writeValue } = useEditableHolder($base, props, emit);
 
-                this.writeValue(newValue, event);
-                this.$emit('change', event);
-            }
-        },
-        onFocus(event) {
-            this.$emit('focus', event);
-        },
-        onBlur(event) {
-            this.$emit('blur', event);
-            this.formField.onBlur?.(event);
+const checked = computed(() => {
+    return $state.d_value === props.trueValue;
+});
+const dataP = computed(() => {
+    return cn({
+        checked: checked.value,
+        disabled: props.disabled,
+        invalid: $invalid.value
+    });
+});
+
+function getPTOptions(key) {
+    const _ptm = key === 'root' ? ptmi : ptm;
+
+    return _ptm(key, {
+        context: {
+            checked: checked.value,
+            disabled: props.disabled
         }
-    },
-    computed: {
-        checked() {
-            return this.d_value === this.trueValue;
-        },
-        dataP() {
-            return cn({
-                checked: this.checked,
-                disabled: this.disabled,
-                invalid: this.$invalid
-            });
-        }
+    });
+}
+
+function onChange(event) {
+    if (!props.disabled && !props.readonly) {
+        const newValue = checked.value ? props.falseValue : props.trueValue;
+
+        writeValue(newValue, event);
+        emit('change', event);
     }
-};
+}
+
+function onFocus(event) {
+    emit('focus', event);
+}
+
+function onBlur(event) {
+    emit('blur', event);
+    formField.value.onBlur?.(event);
+}
+
+finishSetup({ checked, dataP, getPTOptions, onChange, onFocus, onBlur });
 </script>

@@ -49,3 +49,16 @@ describe('Paginator.vue', () => {
         expect(wrapper.find('.p-select-label').text()).toBe('20');
     });
 });
+
+describe('Paginator responsive template', () => {
+    it('does not modify the template object it receives (it can be shared by several paginators)', async () => {
+        const template = { '640px': 'PrevPageLink CurrentPageReport NextPageLink', default: 'FirstPageLink PrevPageLink PageLinks NextPageLink LastPageLink' };
+        const snapshot = JSON.stringify(template);
+        const first = mount(Paginator, { props: { rows: 5, totalRecords: 120, template } });
+        const second = mount(Paginator, { props: { rows: 5, totalRecords: 120, template } });
+
+        expect(JSON.stringify(template)).toBe(snapshot);
+        expect(first.findAll('.p-paginator').length).toBeGreaterThan(0);
+        expect(second.findAll('.p-paginator').length).toBeGreaterThan(0);
+    });
+});

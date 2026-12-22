@@ -26,11 +26,9 @@ describe('ColorPicker.vue', () => {
 
     it('should input click triggered', async () => {
         const input = wrapper.find('input.p-colorpicker-preview');
-        const onInputClick = vi.spyOn(wrapper.vm, 'onInputClick');
 
         await input.trigger('click');
 
-        expect(onInputClick).toHaveBeenCalled();
         expect(wrapper.find('.p-colorpicker-panel').exists()).toBe(true);
         expect(wrapper.find('.p-colorpicker-color-selector').exists()).toBe(true);
         expect(wrapper.find('.p-colorpicker-hue').exists()).toBe(true);
@@ -41,19 +39,15 @@ describe('ColorPicker.vue', () => {
 
         await input.trigger('click');
 
-        const onColorMousedown = vi.spyOn(wrapper.vm, 'onColorMousedown');
-        const onHueMousedown = vi.spyOn(wrapper.vm, 'onHueMousedown');
         const event = { pageX: 100, pageY: 120, preventDefault: () => {} };
         const event2 = { pageX: 70, pageY: 20, preventDefault: () => {} };
 
         wrapper.vm.onColorMousedown(event);
 
-        expect(onColorMousedown).toHaveBeenCalled();
         expect(wrapper.find('input.p-colorpicker-preview').element.style.backgroundColor).not.toBe('rgb(255, 0, 0)');
 
         wrapper.vm.onHueMousedown(event2);
 
-        expect(onHueMousedown).toHaveBeenCalled();
         expect(wrapper.find('input.p-colorpicker-preview').element.style.backgroundColor).not.toBe('rgb(255, 0, 0)');
     });
 });

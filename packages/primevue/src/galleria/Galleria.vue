@@ -2,133 +2,164 @@
     <Portal v-if="fullScreen">
         <div v-if="containerVisible" :ref="maskRef" :class="[cx('mask'), maskClass]" role="dialog" :aria-modal="fullScreen ? 'true' : undefined" v-bind="ptm('mask')">
             <transition name="p-galleria" @before-enter="onBeforeEnter" @enter="onEnter" @before-leave="onBeforeLeave" @leave="onLeave" @after-leave="onAfterLeave" appear v-bind="ptm('transition')">
-                <GalleriaContent v-if="visible" :ref="containerRef" v-focustrap @mask-hide="maskHide" :templates="$slots" @activeitem-change="onActiveItemChange" :pt="pt" :unstyled="unstyled"
-                    v-bind="$props" />
+                <GalleriaContent v-if="visible" :ref="containerRef" v-focustrap @mask-hide="maskHide" :templates="$slots" @activeitem-change="onActiveItemChange" :pt="pt" :unstyled="unstyled" v-bind="$props" />
             </transition>
         </div>
     </Portal>
     <GalleriaContent v-else :templates="$slots" @activeitem-change="onActiveItemChange" :pt="pt" :unstyled="unstyled" v-bind="$props" />
 </template>
 
-<script>
-import { addClass, focus } from '@openuxkit/utils/dom';
+<script setup>
+import { addClass, focus as _focus } from '@openuxkit/utils/dom';
 import { ZIndex } from '@openuxkit/utils/zindex';
+import { toPlatformDirective } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
 import FocusTrap from 'openvue/focustrap';
+import GalleriaStyle from 'openvue/galleria/style';
 import Portal from 'openvue/portal';
 import { blockBodyScroll, unblockBodyScroll } from 'openvue/utils';
-import BaseGalleria from './BaseGalleria.vue';
+import { onBeforeUnmount, onUpdated, reactive, toRefs } from 'vue';
+import { galleriaProps, galleriaEmits } from './BaseGalleria.js';
 import GalleriaContent from './GalleriaContent.vue';
 
-export default {
-    name: 'Galleria',
-    extends: BaseGalleria,
-    inheritAttrs: false,
-    emits: ['update:activeIndex', 'update:visible'],
-    container: null,
-    mask: null,
-    documentKeydownListener: null,
-    data() {
-        return {
-            containerVisible: this.visible,
-            target: null
-        };
-    },
-    updated() {
-        if (this.fullScreen && this.visible) {
-            this.containerVisible = this.visible;
-        }
-    },
-    beforeUnmount() {
-        if (this.fullScreen) {
-            unblockBodyScroll();
-        }
+defineOptions({ name: 'Galleria', inheritAttrs: false, components: { GalleriaContent, Portal } });
 
-        this.mask = null;
-
-        if (this.container) {
-            ZIndex.clear(this.container.$el || this.container);
-            this.container = null;
-        }
-    },
-    methods: {
-        onBeforeEnter(el) {
-            ZIndex.set('modal', el, this.baseZIndex || this.$primevue.config.zIndex.modal);
-        },
-        onEnter(el) {
-            this.target = document.activeElement;
-            this.mask.style.zIndex = String(parseInt(el.style.zIndex, 10) - 1);
-            blockBodyScroll();
-            this.focus();
-            this.bindGlobalListeners();
-        },
-        onBeforeLeave() {
-            !this.isUnstyled && addClass(this.mask, 'p-overlay-mask-leave-active');
-        },
-        onLeave() {
-            focus(this.target);
-            this.target = null;
-        },
-        onAfterLeave(el) {
-            ZIndex.clear(el);
-            this.containerVisible = false;
-            unblockBodyScroll();
-            this.unbindGlobalListeners();
-        },
-        onActiveItemChange(index) {
-            if (this.activeIndex !== index) {
-                this.$emit('update:activeIndex', index);
-            }
-        },
-        maskHide() {
-            this.$emit('update:visible', false);
-        },
-        containerRef(el) {
-            this.container = el;
-        },
-        maskRef(el) {
-            this.mask = el;
-        },
-        onKeyDown(event) {
-            if (event.code === 'Escape') {
-                this.maskHide();
-            }
-        },
-        bindDocumentKeyDownListener() {
-            if (!this.documentKeydownListener) {
-                this.documentKeydownListener = this.onKeyDown.bind(this);
-                window.document.addEventListener('keydown', this.documentKeydownListener);
-            }
-        },
-        unbindDocumentKeyDownListener() {
-            if (this.documentKeydownListener) {
-                window.document.removeEventListener('keydown', this.documentKeydownListener);
-                this.documentKeydownListener = null;
-            }
-        },
-        bindGlobalListeners() {
-            if (this.fullScreen) {
-                this.bindDocumentKeyDownListener();
-            }
-        },
-        unbindGlobalListeners() {
-            if (this.fullScreen) {
-                this.unbindDocumentKeyDownListener();
-            }
-        },
-        focus() {
-            let focusTarget = this.container.$el.querySelector('[autofocus]');
-
-            if (focusTarget) {
-                focusTarget.focus();
-            }
-        }
-    },
-    components: {
-        GalleriaContent: GalleriaContent,
-        Portal: Portal
-    },
-    directives: {
-        focustrap: FocusTrap
-    }
+const props = defineProps(galleriaProps);
+const $state = reactive({});
+const emit = defineEmits(galleriaEmits);
+const { cx, ptm, isUnstyled, getPrimeVue, finishSetup } = useComponent({ name: 'Galleria', props, state: $state, style: GalleriaStyle, provides: ['$pcGalleria'] });
+Object.assign($state, {
+    containerVisible: props.visible,
+    target: null
+});
+const { containerVisible, target } = toRefs($state);
+const $fields = {
+    container: undefined,
+    mask: undefined,
+    documentKeydownListener: undefined
 };
+const vFocustrap = toPlatformDirective(FocusTrap);
+
+function onBeforeEnter(el) {
+    ZIndex.set('modal', el, props.baseZIndex || getPrimeVue().config.zIndex.modal);
+}
+
+function onEnter(el) {
+    $state.target = document.activeElement;
+    $fields.mask.style.zIndex = String(parseInt(el.style.zIndex, 10) - 1);
+    blockBodyScroll();
+    focus();
+    bindGlobalListeners();
+}
+
+function onBeforeLeave() {
+    !isUnstyled.value && addClass($fields.mask, 'p-overlay-mask-leave-active');
+}
+
+function onLeave() {
+    _focus($state.target);
+    $state.target = null;
+}
+
+function onAfterLeave(el) {
+    ZIndex.clear(el);
+    $state.containerVisible = false;
+    unblockBodyScroll();
+    unbindGlobalListeners();
+}
+
+function onActiveItemChange(index) {
+    if (props.activeIndex !== index) {
+        emit('update:activeIndex', index);
+    }
+}
+
+function maskHide() {
+    emit('update:visible', false);
+}
+
+function containerRef(el) {
+    $fields.container = el;
+}
+
+function maskRef(el) {
+    $fields.mask = el;
+}
+
+function onKeyDown(event) {
+    if (event.code === 'Escape') {
+        maskHide();
+    }
+}
+
+function bindDocumentKeyDownListener() {
+    if (!$fields.documentKeydownListener) {
+        $fields.documentKeydownListener = onKeyDown;
+        window.document.addEventListener('keydown', $fields.documentKeydownListener);
+    }
+}
+
+function unbindDocumentKeyDownListener() {
+    if ($fields.documentKeydownListener) {
+        window.document.removeEventListener('keydown', $fields.documentKeydownListener);
+        $fields.documentKeydownListener = null;
+    }
+}
+
+function bindGlobalListeners() {
+    if (props.fullScreen) {
+        bindDocumentKeyDownListener();
+    }
+}
+
+function unbindGlobalListeners() {
+    if (props.fullScreen) {
+        unbindDocumentKeyDownListener();
+    }
+}
+
+function focus() {
+    let focusTarget = $fields.container.$el.querySelector('[autofocus]');
+
+    if (focusTarget) {
+        focusTarget.focus();
+    }
+}
+
+finishSetup({
+    onBeforeEnter,
+    onEnter,
+    onBeforeLeave,
+    onLeave,
+    onAfterLeave,
+    onActiveItemChange,
+    maskHide,
+    containerRef,
+    maskRef,
+    onKeyDown,
+    bindDocumentKeyDownListener,
+    unbindDocumentKeyDownListener,
+    bindGlobalListeners,
+    unbindGlobalListeners,
+    focus,
+    $fields
+});
+
+onUpdated(() => {
+    if (props.fullScreen && props.visible) {
+        $state.containerVisible = props.visible;
+    }
+});
+onBeforeUnmount(() => {
+    if (props.fullScreen) {
+        unblockBodyScroll();
+    }
+
+    $fields.mask = null;
+
+    if ($fields.container) {
+        ZIndex.clear($fields.container.$el || $fields.container);
+        $fields.container = null;
+    }
+});
 </script>

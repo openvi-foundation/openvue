@@ -411,6 +411,8 @@ export interface AutoCompleteProps {
      * A property to uniquely identify an option.
      */
     dataKey?: string | undefined;
+    /** Compares a selected value with an option value. Overrides dataKey for selection only. */
+    selectionEquals?: (selected: any, candidate: any) => boolean;
     /**
      * Minimum number of characters to initiate a search.
      * @defaultValue 1
@@ -886,6 +888,11 @@ export interface AutoCompleteEmitsOptions {
 
 export declare type AutoCompleteEmits = EmitFn<AutoCompleteEmitsOptions>;
 
+export interface AutoCompleteMethods {
+    show(isFocus?: boolean): void;
+    hide(isFocus?: boolean): void;
+}
+
 /**
  * **PrimeVue - AutoComplete**
  *
@@ -898,11 +905,11 @@ export declare type AutoCompleteEmits = EmitFn<AutoCompleteEmitsOptions>;
  * @group Component
  *
  */
-declare const AutoComplete: DefineComponent<AutoCompleteProps, AutoCompleteSlots, AutoCompleteEmits>;
+declare const AutoComplete: DefineComponent<AutoCompleteProps, AutoCompleteSlots, AutoCompleteEmits, AutoCompleteMethods>;
 
 declare module 'vue' {
     export interface GlobalComponents {
-        AutoComplete: DefineComponent<AutoCompleteProps, AutoCompleteSlots, AutoCompleteEmits>;
+        AutoComplete: DefineComponent<AutoCompleteProps, AutoCompleteSlots, AutoCompleteEmits, AutoCompleteMethods>;
     }
 }
 

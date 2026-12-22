@@ -10,36 +10,23 @@
     </ol>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
-import BaseComponent from '@openvue/core/basecomponent';
+import { useComponent } from '@openvue/core/usecomponent';
+import { computed, inject } from 'vue';
+import { meterGroupLabelProps } from './BaseMeterGroupLabel.js';
 
-export default {
-    name: 'MeterGroupLabel',
-    hostName: 'MeterGroup',
-    extends: BaseComponent,
-    inheritAttrs: false,
-    inject: ['$pcMeterGroup'],
-    props: {
-        value: {
-            type: Array,
-            default: null
-        },
-        labelPosition: {
-            type: String,
-            default: 'end'
-        },
-        labelOrientation: {
-            type: String,
-            default: 'horizontal'
-        }
-    },
-    computed: {
-        dataP() {
-            return cn({
-                [this.$pcMeterGroup.labelOrientation]: this.$pcMeterGroup.labelOrientation
-            });
-        }
-    }
-};
+defineOptions({ name: 'MeterGroupLabel', inheritAttrs: false });
+
+const props = defineProps(meterGroupLabelProps);
+const { cx, ptm, $parentInstance, finishSetup } = useComponent({ name: 'MeterGroupLabel', props, hostName: 'MeterGroup' });
+const $pcMeterGroup = inject('$pcMeterGroup', undefined);
+
+const dataP = computed(() => {
+    return cn({
+        [$pcMeterGroup.labelOrientation]: $pcMeterGroup.labelOrientation
+    });
+});
+
+finishSetup({ $pcMeterGroup, dataP });
 </script>

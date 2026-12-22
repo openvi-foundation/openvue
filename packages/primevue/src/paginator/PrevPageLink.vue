@@ -4,35 +4,26 @@
     </button>
 </template>
 
-<script>
-import BaseComponent from '@openvue/core/basecomponent';
+<script setup>
+import { toPlatformDirective } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
 import AngleLeftIcon from '@openvue/icons/angleleft';
 import Ripple from 'openvue/ripple';
+import { prevPageLinkProps } from './BasePrevPageLink.js';
 
-export default {
-    name: 'PrevPageLink',
-    hostName: 'Paginator',
-    extends: BaseComponent,
-    props: {
-        template: {
-            type: Function,
-            default: null
+defineOptions({ name: 'PrevPageLink', components: { AngleLeftIcon } });
+
+const props = defineProps(prevPageLinkProps);
+const { cx, ptm, $attrs, finishSetup } = useComponent({ name: 'PrevPageLink', props, hostName: 'Paginator' });
+const vRipple = toPlatformDirective(Ripple);
+
+function getPTOptions(key) {
+    return ptm(key, {
+        context: {
+            disabled: $attrs.disabled
         }
-    },
-    methods: {
-        getPTOptions(key) {
-            return this.ptm(key, {
-                context: {
-                    disabled: this.$attrs.disabled
-                }
-            });
-        }
-    },
-    components: {
-        AngleLeftIcon: AngleLeftIcon
-    },
-    directives: {
-        ripple: Ripple
-    }
-};
+    });
+}
+
+finishSetup({ getPTOptions });
 </script>

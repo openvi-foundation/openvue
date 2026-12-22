@@ -6,22 +6,25 @@
     </div>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
-import BaseDivider from './BaseDivider.vue';
+import { useComponent } from '@openvue/core/usecomponent';
+import DividerStyle from 'openvue/divider/style';
+import { computed } from 'vue';
+import { dividerProps } from './BaseDivider.js';
 
-export default {
-    name: 'Divider',
-    extends: BaseDivider,
-    inheritAttrs: false,
-    computed: {
-        dataP() {
-            return cn({
-                [this.align]: this.align,
-                [this.layout]: this.layout,
-                [this.type]: this.type
-            });
-        }
-    }
-};
+defineOptions({ name: 'Divider', inheritAttrs: false });
+
+const props = defineProps(dividerProps);
+const { cx, ptm, ptmi, sx, finishSetup } = useComponent({ name: 'Divider', props, style: DividerStyle, provides: ['$pcDivider'] });
+
+const dataP = computed(() => {
+    return cn({
+        [props.align]: props.align,
+        [props.layout]: props.layout,
+        [props.type]: props.type
+    });
+});
+
+finishSetup({ dataP });
 </script>

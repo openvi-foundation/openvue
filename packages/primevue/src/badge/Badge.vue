@@ -4,23 +4,26 @@
     </span>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
-import BaseBadge from './BaseBadge.vue';
+import { useComponent } from '@openvue/core/usecomponent';
+import BadgeStyle from 'openvue/badge/style';
+import { computed } from 'vue';
+import { badgeProps } from './BaseBadge.js';
 
-export default {
-    name: 'Badge',
-    extends: BaseBadge,
-    inheritAttrs: false,
-    computed: {
-        dataP() {
-            return cn({
-                circle: this.value != null && String(this.value).length === 1,
-                empty: this.value == null && !this.$slots.default,
-                [this.severity]: this.severity,
-                [this.size]: this.size
-            });
-        }
-    }
-};
+defineOptions({ name: 'Badge', inheritAttrs: false });
+
+const props = defineProps(badgeProps);
+const { cx, ptmi, slots, finishSetup } = useComponent({ name: 'Badge', props, style: BadgeStyle, provides: ['$pcBadge'] });
+
+const dataP = computed(() =>
+    cn({
+        circle: props.value != null && String(props.value).length === 1,
+        empty: props.value == null && !slots.default,
+        [props.severity]: props.severity,
+        [props.size]: props.size
+    })
+);
+
+finishSetup({ dataP });
 </script>

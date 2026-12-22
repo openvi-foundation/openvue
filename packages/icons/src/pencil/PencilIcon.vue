@@ -7,11 +7,11 @@
     </svg>
 </template>
 
-<script>
-import BaseIcon from '@openvue/icons/baseicon';
+<script setup>
+import { baseIconProps, useIcon } from '@openvue/icons/useicon';
 
-export default {
-    name: 'PencilIcon',
-    extends: BaseIcon
-};
+defineOptions({ name: 'PencilIcon' });
+
+const props = defineProps(baseIconProps);
+const { pti } = useIcon({ name: 'PencilIcon', props });
 </script>

@@ -7,8 +7,18 @@
             <div :class="cx('headerActions')" v-bind="ptm('headerActions')">
                 <slot name="icons"></slot>
                 <slot v-if="toggleable" name="togglebutton" :collapsed="d_collapsed" :toggleCallback="(event) => toggle(event)" :keydownCallback="(event) => onKeyDown(event)">
-                    <Button :id="$id + '_header'" :class="cx('pcToggleButton')" :aria-label="buttonAriaLabel" :aria-controls="$id + '_content'" :aria-expanded="!d_collapsed" :unstyled="unstyled"
-                        @click="toggle($event)" @keydown="onKeyDown($event)" v-bind="toggleButtonProps" :pt="ptm('pcToggleButton')">
+                    <Button
+                        :id="$id + '_header'"
+                        :class="cx('pcToggleButton')"
+                        :aria-label="buttonAriaLabel"
+                        :aria-controls="$id + '_content'"
+                        :aria-expanded="!d_collapsed"
+                        :unstyled="unstyled"
+                        @click="toggle($event)"
+                        @keydown="onKeyDown($event)"
+                        v-bind="toggleButtonProps"
+                        :pt="ptm('pcToggleButton')"
+                    >
                         <template #icon="slotProps">
                             <!--TODO: togglericon deprecated since v4.0-->
                             <slot :name="$slots.toggleicon ? 'toggleicon' : 'togglericon'" :collapsed="d_collapsed">
@@ -34,62 +44,65 @@
     </div>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
+import { toPlatformDirective } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
 import MinusIcon from '@openvue/icons/minus';
 import PlusIcon from '@openvue/icons/plus';
 import Button from 'openvue/button';
+import PanelStyle from 'openvue/panel/style';
 import Ripple from 'openvue/ripple';
-import BasePanel from './BasePanel.vue';
+import { computed, reactive, toRefs, watch } from 'vue';
+import { panelProps, panelEmits } from './BasePanel.js';
 
-export default {
-    name: 'Panel',
-    extends: BasePanel,
-    inheritAttrs: false,
-    emits: ['update:collapsed', 'toggle'],
-    data() {
-        return {
-            d_collapsed: this.collapsed
-        };
-    },
-    watch: {
-        collapsed(newValue) {
-            this.d_collapsed = newValue;
-        }
-    },
-    methods: {
-        toggle(event) {
-            this.d_collapsed = !this.d_collapsed;
-            this.$emit('update:collapsed', this.d_collapsed);
-            this.$emit('toggle', {
-                originalEvent: event,
-                value: this.d_collapsed
-            });
-        },
-        onKeyDown(event) {
-            if (event.code === 'Enter' || event.code === 'NumpadEnter' || event.code === 'Space') {
-                this.toggle(event);
-                event.preventDefault();
-            }
-        }
-    },
-    computed: {
-        buttonAriaLabel() {
-            return this.toggleButtonProps && this.toggleButtonProps.ariaLabel ? this.toggleButtonProps.ariaLabel : this.header;
-        },
-        dataP() {
-            return cn({
-                toggleable: this.toggleable
-            });
-        }
-    },
-    components: {
-        PlusIcon,
-        MinusIcon,
-        Button
-    },
-    directives: {
-        ripple: Ripple
+defineOptions({ name: 'Panel', inheritAttrs: false, components: { PlusIcon, MinusIcon, Button } });
+
+const props = defineProps(panelProps);
+const $state = reactive({});
+const emit = defineEmits(panelEmits);
+const { cx, ptm, ptmi, $id, register, finishSetup } = useComponent({ name: 'Panel', props, state: $state, style: PanelStyle, provides: ['$pcPanel'] });
+Object.assign($state, {
+    d_collapsed: props.collapsed
+});
+const { d_collapsed } = toRefs($state);
+const vRipple = toPlatformDirective(Ripple);
+
+const buttonAriaLabel = computed(() => {
+    return props.toggleButtonProps && props.toggleButtonProps.ariaLabel ? props.toggleButtonProps.ariaLabel : props.header;
+});
+const dataP = computed(() => {
+    return cn({
+        toggleable: props.toggleable
+    });
+});
+
+function toggle(event) {
+    $state.d_collapsed = !$state.d_collapsed;
+    emit('update:collapsed', $state.d_collapsed);
+    emit('toggle', {
+        originalEvent: event,
+        value: $state.d_collapsed
+    });
+}
+
+function onKeyDown(event) {
+    if (event.code === 'Enter' || event.code === 'NumpadEnter' || event.code === 'Space') {
+        toggle(event);
+        event.preventDefault();
     }
-};
+}
+
+register({ buttonAriaLabel, dataP, toggle, onKeyDown });
+
+watch(
+    () => props.collapsed,
+    (newValue) => {
+        $state.d_collapsed = newValue;
+    }
+);
+
+finishSetup();
+
+defineExpose({ toggle });
 </script>

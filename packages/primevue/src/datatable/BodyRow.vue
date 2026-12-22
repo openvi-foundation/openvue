@@ -92,528 +92,429 @@
     </tr>
 </template>
 
-<script>
-import { equals, isNotEmpty, resolveFieldData } from '@openuxkit/utils/object';
-import BaseComponent from '@openvue/core/basecomponent';
+<script setup>
+import { equals as _equals, isNotEmpty, resolveFieldData } from '@openuxkit/utils/object';
+import { useComponent } from '@openvue/core/usecomponent';
 import { getVNodeProp } from '@openvue/core/utils';
 import ChevronDownIcon from '@openvue/icons/chevrondown';
 import ChevronRightIcon from '@openvue/icons/chevronright';
-import { mergeProps, toRaw } from 'vue';
+import { computed, mergeProps, reactive, toRaw, toRefs, watch } from 'vue';
+import { bodyRowProps, bodyRowEmits } from './BaseBodyRow.js';
 import BodyCell from './BodyCell.vue';
 
-export default {
-    name: 'BodyRow',
-    hostName: 'DataTable',
-    extends: BaseComponent,
-    emits: [
-        'rowgroup-toggle',
-        'row-click',
-        'row-dblclick',
-        'row-rightclick',
-        'row-touchend',
-        'row-keydown',
-        'row-mousedown',
-        'row-dragstart',
-        'row-dragover',
-        'row-dragleave',
-        'row-dragend',
-        'row-drop',
-        'row-toggle',
-        'radio-change',
-        'checkbox-change',
-        'cell-edit-init',
-        'cell-edit-complete',
-        'cell-edit-cancel',
-        'row-edit-init',
-        'row-edit-save',
-        'row-edit-cancel',
-        'editing-meta-change'
-    ],
-    props: {
-        rowData: {
-            type: Object,
-            default: null
-        },
-        index: {
-            type: Number,
-            default: 0
-        },
-        value: {
-            type: Array,
-            default: null
-        },
-        groupRowsValue: {
-            type: Array,
-            default: null
-        },
-        columns: {
-            type: null,
-            default: null
-        },
-        frozenRow: {
-            type: Boolean,
-            default: false
-        },
-        empty: {
-            type: Boolean,
-            default: false
-        },
-        rowGroupMode: {
-            type: String,
-            default: null
-        },
-        groupRowsBy: {
-            type: [Array, String, Function],
-            default: null
-        },
-        expandableRowGroups: {
-            type: Boolean,
-            default: false
-        },
-        expandedRowGroups: {
-            type: Array,
-            default: null
-        },
-        first: {
-            type: Number,
-            default: 0
-        },
-        dataKey: {
-            type: [String, Function],
-            default: null
-        },
-        expandedRowIcon: {
-            type: String,
-            default: null
-        },
-        collapsedRowIcon: {
-            type: String,
-            default: null
-        },
-        expandedRows: {
-            type: [Array, Object],
-            default: null
-        },
-        selection: {
-            type: [Array, Object],
-            default: null
-        },
-        selectionKeys: {
-            type: null,
-            default: null
-        },
-        selectionSet: {
-            type: Set,
-            default: null
-        },
-        selectionMode: {
-            type: String,
-            default: null
-        },
-        contextMenu: {
-            type: Boolean,
-            default: false
-        },
-        contextMenuSelection: {
-            type: Object,
-            default: null
-        },
-        rowClass: {
-            type: null,
-            default: null
-        },
-        rowStyle: {
-            type: null,
-            default: null
-        },
-        rowGroupHeaderStyle: {
-            type: null,
-            default: null
-        },
-        editMode: {
-            type: String,
-            default: null
-        },
-        compareSelectionBy: {
-            type: String,
-            default: 'deepEquals'
-        },
-        editingRows: {
-            type: Array,
-            default: null
-        },
-        editingRowKeys: {
-            type: null,
-            default: null
-        },
-        editingMeta: {
-            type: Object,
-            default: null
-        },
-        templates: {
-            type: null,
-            default: null
-        },
-        scrollable: {
-            type: Boolean,
-            default: false
-        },
-        editButtonProps: {
-            type: Object,
-            default: null
-        },
-        virtualScrollerContentProps: {
-            type: Object,
-            default: null
-        },
-        isVirtualScrollerDisabled: {
-            type: Boolean,
-            default: false
-        },
-        expandedRowId: {
-            type: String,
-            default: null
-        },
-        nameAttributeSelector: {
-            type: String,
-            default: null
+defineOptions({ name: 'BodyRow', components: { DTBodyCell: BodyCell, ChevronDownIcon, ChevronRightIcon } });
+
+const props = defineProps(bodyRowProps);
+const $state = reactive({});
+const emit = defineEmits(bodyRowEmits);
+const { cx, ptm, ptmo, $parentInstance, instance, register, finishSetup } = useComponent({ name: 'BodyRow', props, state: $state, hostName: 'DataTable' });
+Object.assign($state, {
+    d_rowExpanded: false
+});
+const { d_rowExpanded } = toRefs($state);
+
+const rowIndex = computed(() => {
+    const getItemOptions = getVirtualScrollerProp('getItemOptions');
+
+    return getItemOptions ? getItemOptions(props.index).index : props.index;
+});
+const rowStyles = computed(() => {
+    return props.rowStyle?.(props.rowData);
+});
+const rowClasses = computed(() => {
+    let rowStyleClass = [];
+    let columnSelectionMode = null;
+
+    if (props.rowClass) {
+        let rowClassValue = props.rowClass(props.rowData);
+
+        if (rowClassValue) {
+            rowStyleClass.push(rowClassValue);
         }
-    },
-    data() {
-        return {
-            d_rowExpanded: false
-        };
-    },
-    watch: {
-        expandedRows: {
-            deep: true,
-            immediate: true,
-            handler(newValue) {
-                this.d_rowExpanded = this.dataKey ? newValue?.[resolveFieldData(this.rowData, this.dataKey)] !== undefined : newValue?.some((d) => this.equals(this.rowData, d));
+    }
+
+    if (props.columns) {
+        for (let col of props.columns) {
+            let _selectionMode = columnProp(col, 'selectionMode');
+
+            if (isNotEmpty(_selectionMode)) {
+                columnSelectionMode = _selectionMode;
+                break;
             }
-        },
-        rowData(newValue) {
-            this.d_rowExpanded = this.dataKey ? this.expandedRows?.[resolveFieldData(newValue, this.dataKey)] !== undefined : this.expandedRows?.some((d) => this.equals(newValue, d));
         }
-    },
-    methods: {
-        columnProp(col, prop) {
-            return getVNodeProp(col, prop);
-        },
-        //@todo - update this method
-        getColumnPT(key) {
-            const columnMetaData = {
-                parent: {
-                    instance: this,
-                    props: this.$props,
-                    state: this.$data
-                }
-            };
+    }
 
-            return mergeProps(this.ptm(`column.${key}`, { column: columnMetaData }), this.ptm(`column.${key}`, columnMetaData), this.ptmo(this.columnProp({}, 'pt'), key, columnMetaData));
-        },
-        //@todo - update this method
-        getBodyRowPTOptions(key) {
-            const datatable = this.$parentInstance?.$parentInstance;
+    return [cx('row', { rowData: props.rowData, index: rowIndex.value, columnSelectionMode }), rowStyleClass];
+});
+const rowTabindex = computed(() => {
+    if ((props.selection === null || (Array.isArray(props.selection) && props.selection.length === 0)) && (props.selectionMode === 'single' || props.selectionMode === 'multiple')) {
+        return rowIndex.value === 0 ? 0 : -1;
+    }
 
-            return this.ptm(key, {
-                context: {
-                    index: this.rowIndex,
-                    selectable: datatable?.rowHover || datatable?.selectionMode,
-                    selected: this.isSelected,
-                    stripedRows: datatable?.stripedRows || false
-                }
-            });
-        },
-        shouldRenderBodyCell(column) {
-            const isHidden = this.columnProp(column, 'hidden');
+    return -1;
+});
+const isRowEditing = computed(() => {
+    if (props.rowData && props.editingRows) {
+        if (props.dataKey) return props.editingRowKeys ? props.editingRowKeys[resolveFieldData(props.rowData, props.dataKey)] !== undefined : false;
+        else return findIndex(props.rowData, props.editingRows) > -1;
+    }
 
-            if (this.rowGroupMode && !isHidden) {
-                const field = this.columnProp(column, 'field');
+    return false;
+});
+const isRowGroupExpanded = computed(() => {
+    if (props.expandableRowGroups && props.expandedRowGroups) {
+        const groupFieldValue = resolveFieldData(props.rowData, props.groupRowsBy);
 
-                if (this.rowGroupMode === 'subheader') {
-                    return this.groupRowsBy !== field;
-                } else if (this.rowGroupMode === 'rowspan') {
-                    if (this.isGrouped(column)) {
-                        let prevRowData = this.value[this.rowIndex - 1];
+        return props.expandedRowGroups.indexOf(groupFieldValue) > -1;
+    }
 
-                        if (prevRowData) {
-                            const currentRowFieldData = resolveFieldData(this.value[this.rowIndex], field);
-                            const previousRowFieldData = resolveFieldData(prevRowData, field);
+    return false;
+});
+const isSelected = computed(() => {
+    if (props.isRowSelected) return props.isRowSelected(props.rowData);
 
-                            return currentRowFieldData !== previousRowFieldData;
-                        } else {
-                            return true;
-                        }
-                    } else {
-                        return true;
-                    }
-                }
-            } else {
-                return !isHidden;
-            }
-        },
-        calculateRowGroupSize(column) {
-            if (this.isGrouped(column)) {
-                let index = this.rowIndex;
-                const field = this.columnProp(column, 'field');
-                const currentRowFieldData = resolveFieldData(this.value[index], field);
-                let nextRowFieldData = currentRowFieldData;
-                let groupRowSpan = 0;
+    if (props.rowData && props.selection) {
+        if (props.dataKey) {
+            return props.selectionKeys ? props.selectionKeys[resolveFieldData(props.rowData, props.dataKey)] !== undefined : false;
+        } else {
+            if (props.selection instanceof Array) {
+                // selectionSet holds the selection keys of the selected rows (see DataTable getSelectionKey).
+                if (props.selectionSet?.has(props.compareSelectionBy === 'equals' ? props.rowData : toRaw(props.rowData))) return true;
 
-                if (this.d_rowExpanded) groupRowSpan++;
-
-                while (currentRowFieldData === nextRowFieldData) {
-                    groupRowSpan++;
-                    let nextRowData = this.value[++index];
-
-                    if (nextRowData) {
-                        nextRowFieldData = resolveFieldData(nextRowData, field);
-                    } else {
-                        break;
-                    }
-                }
-
-                return groupRowSpan === 1 ? null : groupRowSpan;
-            } else {
-                return null;
-            }
-        },
-        isGrouped(column) {
-            const field = this.columnProp(column, 'field');
-
-            if (this.groupRowsBy && field) {
-                if (Array.isArray(this.groupRowsBy)) return this.groupRowsBy.indexOf(field) > -1;
-                else return this.groupRowsBy === field;
-            } else {
-                return false;
-            }
-        },
-        findIndexInSelection(data) {
-            return this.findIndex(data, this.selection);
-        },
-        findIndex(data, collection) {
-            let index = -1;
-
-            if (collection && collection.length) {
-                for (let i = 0; i < collection.length; i++) {
-                    if (this.equals(data, collection[i])) {
-                        index = i;
-                        break;
-                    }
-                }
-            }
-
-            return index;
-        },
-        equals(data1, data2) {
-            return this.compareSelectionBy === 'equals' ? data1 === data2 : equals(data1, data2, this.dataKey);
-        },
-        onRowGroupToggle(event) {
-            this.$emit('rowgroup-toggle', { originalEvent: event, data: this.rowData });
-        },
-        onRowClick(event) {
-            this.$emit('row-click', { originalEvent: event, data: this.rowData, index: this.rowIndex });
-        },
-        onRowDblClick(event) {
-            this.$emit('row-dblclick', { originalEvent: event, data: this.rowData, index: this.rowIndex });
-        },
-        onRowRightClick(event) {
-            this.$emit('row-rightclick', { originalEvent: event, data: this.rowData, index: this.rowIndex });
-        },
-        onRowTouchEnd(event) {
-            this.$emit('row-touchend', event);
-        },
-        onRowKeyDown(event) {
-            this.$emit('row-keydown', { originalEvent: event, data: this.rowData, index: this.rowIndex });
-        },
-        onRowMouseDown(event) {
-            this.$emit('row-mousedown', event);
-        },
-        onRowDragStart(event) {
-            this.$emit('row-dragstart', { originalEvent: event, index: this.rowIndex });
-        },
-        onRowDragOver(event) {
-            this.$emit('row-dragover', { originalEvent: event, index: this.rowIndex });
-        },
-        onRowDragLeave(event) {
-            this.$emit('row-dragleave', event);
-        },
-        onRowDragEnd(event) {
-            this.$emit('row-dragend', event);
-        },
-        onRowDrop(event) {
-            this.$emit('row-drop', event);
-        },
-        onRowToggle(event) {
-            this.d_rowExpanded = !this.d_rowExpanded;
-
-            this.$emit('row-toggle', { ...event, expanded: this.d_rowExpanded });
-        },
-        onRadioChange(event) {
-            this.$emit('radio-change', event);
-        },
-        onCheckboxChange(event) {
-            this.$emit('checkbox-change', event);
-        },
-        onCellEditInit(event) {
-            this.$emit('cell-edit-init', event);
-        },
-        onCellEditComplete(event) {
-            this.$emit('cell-edit-complete', event);
-        },
-        onCellEditCancel(event) {
-            this.$emit('cell-edit-cancel', event);
-        },
-        onRowEditInit(event) {
-            this.$emit('row-edit-init', event);
-        },
-        onRowEditSave(event) {
-            this.$emit('row-edit-save', event);
-        },
-        onRowEditCancel(event) {
-            this.$emit('row-edit-cancel', event);
-        },
-        onEditingMetaChange(event) {
-            this.$emit('editing-meta-change', event);
-        },
-        getVirtualScrollerProp(option, options) {
-            options = options || this.virtualScrollerContentProps;
-
-            return options ? options[option] : null;
+                // With deepEquals, an equal copy of a selected row has a different key, so it can only be found by
+                // comparing against each selected row.
+                return (props.compareSelectionBy !== 'equals' || !props.selectionSet) && findIndexInSelection(props.rowData) > -1;
+            } else return equals(props.rowData, props.selection);
         }
-    },
-    computed: {
-        rowIndex() {
-            const getItemOptions = this.getVirtualScrollerProp('getItemOptions');
+    }
 
-            return getItemOptions ? getItemOptions(this.index).index : this.index;
-        },
-        rowStyles() {
-            return this.rowStyle?.(this.rowData);
-        },
-        rowClasses() {
-            let rowStyleClass = [];
-            let columnSelectionMode = null;
+    return false;
+});
+const isSelectedWithContextMenu = computed(() => {
+    if (props.rowData && props.contextMenuSelection) {
+        return equals(props.rowData, props.contextMenuSelection, props.dataKey);
+    }
 
-            if (this.rowClass) {
-                let rowClassValue = this.rowClass(this.rowData);
+    return false;
+});
+const shouldRenderRowGroupHeader = computed(() => {
+    const currentRowFieldData = resolveFieldData(props.rowData, props.groupRowsBy);
+    const groupRowsValue = props.groupRowsValue || props.value;
+    const prevRowData = groupRowsValue[rowIndex.value - 1];
 
-                if (rowClassValue) {
-                    rowStyleClass.push(rowClassValue);
-                }
-            }
+    if (prevRowData) {
+        const previousRowFieldData = resolveFieldData(prevRowData, props.groupRowsBy);
 
-            if (this.columns) {
-                for (let col of this.columns) {
-                    let _selectionMode = this.columnProp(col, 'selectionMode');
+        return currentRowFieldData !== previousRowFieldData;
+    } else {
+        return rowIndex.value === 0;
+    }
+});
+const shouldRenderRowGroupFooter = computed(() => {
+    if (props.expandableRowGroups && !isRowGroupExpanded.value) {
+        return false;
+    } else {
+        let currentRowFieldData = resolveFieldData(props.rowData, props.groupRowsBy);
+        let groupRowsValue = props.groupRowsValue || props.value;
+        let nextRowData = groupRowsValue[rowIndex.value + 1];
 
-                    if (isNotEmpty(_selectionMode)) {
-                        columnSelectionMode = _selectionMode;
-                        break;
-                    }
-                }
-            }
+        if (nextRowData) {
+            let nextRowFieldData = resolveFieldData(nextRowData, props.groupRowsBy);
 
-            return [this.cx('row', { rowData: this.rowData, index: this.rowIndex, columnSelectionMode }), rowStyleClass];
-        },
-        rowTabindex() {
-            if ((this.selection === null || (Array.isArray(this.selection) && this.selection.length === 0)) && (this.selectionMode === 'single' || this.selectionMode === 'multiple')) {
-                return this.rowIndex === 0 ? 0 : -1;
-            }
+            return currentRowFieldData !== nextRowFieldData;
+        } else {
+            return true;
+        }
+    }
+});
+const columnsLength = computed(() => {
+    if (props.columns) {
+        let hiddenColLength = 0;
 
-            return -1;
-        },
-        isRowEditing() {
-            if (this.rowData && this.editingRows) {
-                if (this.dataKey) return this.editingRowKeys ? this.editingRowKeys[resolveFieldData(this.rowData, this.dataKey)] !== undefined : false;
-                else return this.findIndex(this.rowData, this.editingRows) > -1;
-            }
+        props.columns.forEach((column) => {
+            if (columnProp(column, 'hidden')) hiddenColLength++;
+        });
 
-            return false;
-        },
-        isRowGroupExpanded() {
-            if (this.expandableRowGroups && this.expandedRowGroups) {
-                const groupFieldValue = resolveFieldData(this.rowData, this.groupRowsBy);
+        return props.columns.length - hiddenColLength;
+    }
 
-                return this.expandedRowGroups.indexOf(groupFieldValue) > -1;
-            }
+    return 0;
+});
 
-            return false;
-        },
-        isSelected() {
-            if (this.rowData && this.selection) {
-                if (this.dataKey) {
-                    return this.selectionKeys ? this.selectionKeys[resolveFieldData(this.rowData, this.dataKey)] !== undefined : false;
-                } else {
-                    if (this.selection instanceof Array) {
-                        // selectionSet holds the selection keys of the selected rows (see DataTable getSelectionKey).
-                        if (this.selectionSet?.has(this.compareSelectionBy === 'equals' ? this.rowData : toRaw(this.rowData))) return true;
+function columnProp(col, prop) {
+    return getVNodeProp(col, prop);
+}
 
-                        // With deepEquals, an equal copy of a selected row has a different key, so it can only be found by
-                        // comparing against each selected row.
-                        return (this.compareSelectionBy !== 'equals' || !this.selectionSet) && this.findIndexInSelection(this.rowData) > -1;
-                    } else return this.equals(this.rowData, this.selection);
-                }
-            }
+function getColumnPT(key) {
+    const columnMetaData = {
+        parent: {
+            instance: instance,
+            props: props,
+            state: $state
+        }
+    };
 
-            return false;
-        },
-        isSelectedWithContextMenu() {
-            if (this.rowData && this.contextMenuSelection) {
-                return this.equals(this.rowData, this.contextMenuSelection, this.dataKey);
-            }
+    return mergeProps(ptm(`column.${key}`, { column: columnMetaData }), ptm(`column.${key}`, columnMetaData), ptmo(columnProp({}, 'pt'), key, columnMetaData));
+}
 
-            return false;
-        },
-        shouldRenderRowGroupHeader() {
-            const currentRowFieldData = resolveFieldData(this.rowData, this.groupRowsBy);
-            const groupRowsValue = this.groupRowsValue || this.value;
-            const prevRowData = groupRowsValue[this.rowIndex - 1];
+function getBodyRowPTOptions(key) {
+    const datatable = $parentInstance?.$parentInstance;
 
-            if (prevRowData) {
-                const previousRowFieldData = resolveFieldData(prevRowData, this.groupRowsBy);
+    return ptm(key, {
+        context: {
+            index: rowIndex.value,
+            selectable: datatable?.rowHover || datatable?.selectionMode,
+            selected: isSelected.value,
+            stripedRows: datatable?.stripedRows || false
+        }
+    });
+}
 
-                return currentRowFieldData !== previousRowFieldData;
-            } else {
-                return this.rowIndex === 0;
-            }
-        },
-        shouldRenderRowGroupFooter() {
-            if (this.expandableRowGroups && !this.isRowGroupExpanded) {
-                return false;
-            } else {
-                let currentRowFieldData = resolveFieldData(this.rowData, this.groupRowsBy);
-                let groupRowsValue = this.groupRowsValue || this.value;
-                let nextRowData = groupRowsValue[this.rowIndex + 1];
+function shouldRenderBodyCell(column) {
+    const isHidden = columnProp(column, 'hidden');
 
-                if (nextRowData) {
-                    let nextRowFieldData = resolveFieldData(nextRowData, this.groupRowsBy);
+    if (props.rowGroupMode && !isHidden) {
+        const field = columnProp(column, 'field');
 
-                    return currentRowFieldData !== nextRowFieldData;
+        if (props.rowGroupMode === 'subheader') {
+            return props.groupRowsBy !== field;
+        } else if (props.rowGroupMode === 'rowspan') {
+            if (isGrouped(column)) {
+                let prevRowData = props.value[rowIndex.value - 1];
+
+                if (prevRowData) {
+                    const currentRowFieldData = resolveFieldData(props.value[rowIndex.value], field);
+                    const previousRowFieldData = resolveFieldData(prevRowData, field);
+
+                    return currentRowFieldData !== previousRowFieldData;
                 } else {
                     return true;
                 }
+            } else {
+                return true;
             }
-        },
-        columnsLength() {
-            if (this.columns) {
-                let hiddenColLength = 0;
-
-                this.columns.forEach((column) => {
-                    if (this.columnProp(column, 'hidden')) hiddenColLength++;
-                });
-
-                return this.columns.length - hiddenColLength;
-            }
-
-            return 0;
         }
-    },
-    components: {
-        DTBodyCell: BodyCell,
-        ChevronDownIcon: ChevronDownIcon,
-        ChevronRightIcon: ChevronRightIcon
+    } else {
+        return !isHidden;
     }
-};
+}
+
+function calculateRowGroupSize(column) {
+    if (isGrouped(column)) {
+        let index = rowIndex.value;
+        const field = columnProp(column, 'field');
+        const currentRowFieldData = resolveFieldData(props.value[index], field);
+        let nextRowFieldData = currentRowFieldData;
+        let groupRowSpan = 0;
+
+        if ($state.d_rowExpanded) groupRowSpan++;
+
+        while (currentRowFieldData === nextRowFieldData) {
+            groupRowSpan++;
+            let nextRowData = props.value[++index];
+
+            if (nextRowData) {
+                nextRowFieldData = resolveFieldData(nextRowData, field);
+            } else {
+                break;
+            }
+        }
+
+        return groupRowSpan === 1 ? null : groupRowSpan;
+    } else {
+        return null;
+    }
+}
+
+function isGrouped(column) {
+    const field = columnProp(column, 'field');
+
+    if (props.groupRowsBy && field) {
+        if (Array.isArray(props.groupRowsBy)) return props.groupRowsBy.indexOf(field) > -1;
+        else return props.groupRowsBy === field;
+    } else {
+        return false;
+    }
+}
+
+function findIndexInSelection(data) {
+    return findIndex(data, props.selection);
+}
+
+function findIndex(data, collection) {
+    let index = -1;
+
+    if (collection && collection.length) {
+        for (let i = 0; i < collection.length; i++) {
+            if (equals(data, collection[i])) {
+                index = i;
+                break;
+            }
+        }
+    }
+
+    return index;
+}
+
+function equals(data1, data2) {
+    return props.compareSelectionBy === 'equals' ? data1 === data2 : _equals(data1, data2, props.dataKey);
+}
+
+function onRowGroupToggle(event) {
+    emit('rowgroup-toggle', { originalEvent: event, data: props.rowData });
+}
+
+function onRowClick(event) {
+    emit('row-click', { originalEvent: event, data: props.rowData, index: rowIndex.value });
+}
+
+function onRowDblClick(event) {
+    emit('row-dblclick', { originalEvent: event, data: props.rowData, index: rowIndex.value });
+}
+
+function onRowRightClick(event) {
+    emit('row-rightclick', { originalEvent: event, data: props.rowData, index: rowIndex.value });
+}
+
+function onRowTouchEnd(event) {
+    emit('row-touchend', event);
+}
+
+function onRowKeyDown(event) {
+    emit('row-keydown', { originalEvent: event, data: props.rowData, index: rowIndex.value });
+}
+
+function onRowMouseDown(event) {
+    emit('row-mousedown', event);
+}
+
+function onRowDragStart(event) {
+    emit('row-dragstart', { originalEvent: event, index: rowIndex.value });
+}
+
+function onRowDragOver(event) {
+    emit('row-dragover', { originalEvent: event, index: rowIndex.value });
+}
+
+function onRowDragLeave(event) {
+    emit('row-dragleave', event);
+}
+
+function onRowDragEnd(event) {
+    emit('row-dragend', event);
+}
+
+function onRowDrop(event) {
+    emit('row-drop', event);
+}
+
+function onRowToggle(event) {
+    $state.d_rowExpanded = !$state.d_rowExpanded;
+
+    emit('row-toggle', { ...event, expanded: $state.d_rowExpanded });
+}
+
+function onRadioChange(event) {
+    emit('radio-change', event);
+}
+
+function onCheckboxChange(event) {
+    emit('checkbox-change', event);
+}
+
+function onCellEditInit(event) {
+    emit('cell-edit-init', event);
+}
+
+function onCellEditComplete(event) {
+    emit('cell-edit-complete', event);
+}
+
+function onCellEditCancel(event) {
+    emit('cell-edit-cancel', event);
+}
+
+function onRowEditInit(event) {
+    emit('row-edit-init', event);
+}
+
+function onRowEditSave(event) {
+    emit('row-edit-save', event);
+}
+
+function onRowEditCancel(event) {
+    emit('row-edit-cancel', event);
+}
+
+function onEditingMetaChange(event) {
+    emit('editing-meta-change', event);
+}
+
+function getVirtualScrollerProp(option, options) {
+    options = options || props.virtualScrollerContentProps;
+
+    return options ? options[option] : null;
+}
+
+register({
+    rowIndex,
+    rowStyles,
+    rowClasses,
+    rowTabindex,
+    isRowEditing,
+    isRowGroupExpanded,
+    isSelected,
+    isSelectedWithContextMenu,
+    shouldRenderRowGroupHeader,
+    shouldRenderRowGroupFooter,
+    columnsLength,
+    columnProp,
+    getColumnPT,
+    getBodyRowPTOptions,
+    shouldRenderBodyCell,
+    calculateRowGroupSize,
+    isGrouped,
+    findIndexInSelection,
+    findIndex,
+    equals,
+    onRowGroupToggle,
+    onRowClick,
+    onRowDblClick,
+    onRowRightClick,
+    onRowTouchEnd,
+    onRowKeyDown,
+    onRowMouseDown,
+    onRowDragStart,
+    onRowDragOver,
+    onRowDragLeave,
+    onRowDragEnd,
+    onRowDrop,
+    onRowToggle,
+    onRadioChange,
+    onCheckboxChange,
+    onCellEditInit,
+    onCellEditComplete,
+    onCellEditCancel,
+    onRowEditInit,
+    onRowEditSave,
+    onRowEditCancel,
+    onEditingMetaChange,
+    getVirtualScrollerProp
+});
+
+watch(
+    () => props.expandedRows,
+    (newValue) => {
+        $state.d_rowExpanded = props.dataKey ? newValue?.[resolveFieldData(props.rowData, props.dataKey)] !== undefined : newValue?.some((d) => equals(props.rowData, d));
+    },
+    { deep: true, immediate: true }
+);
+watch(
+    () => props.rowData,
+    (newValue) => {
+        $state.d_rowExpanded = props.dataKey ? props.expandedRows?.[resolveFieldData(newValue, props.dataKey)] !== undefined : props.expandedRows?.some((d) => equals(newValue, d));
+    }
+);
+
+finishSetup();
 </script>

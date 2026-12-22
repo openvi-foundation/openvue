@@ -72,155 +72,143 @@
     </ul>
 </template>
 
-<script>
+<script setup>
 import { isNotEmpty, resolve } from '@openuxkit/utils/object';
-import BaseComponent from '@openvue/core/basecomponent';
+import { toPlatformDirective } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
 import AngleDownIcon from '@openvue/icons/angledown';
 import AngleRightIcon from '@openvue/icons/angleright';
 import Ripple from 'openvue/ripple';
 import { mergeProps } from 'vue';
+import { megaMenuSubProps, megaMenuSubEmits } from './BaseMegaMenuSub.js';
 
-export default {
-    name: 'MegaMenuSub',
-    hostName: 'MegaMenu',
-    extends: BaseComponent,
-    emits: ['item-click', 'item-mouseenter'],
-    props: {
-        menuId: {
-            type: String,
-            default: null
-        },
-        focusedItemId: {
-            type: String,
-            default: null
-        },
-        horizontal: {
-            type: Boolean,
-            default: false
-        },
-        submenu: {
-            type: Object,
-            default: null
-        },
-        mobileActive: {
-            type: Boolean,
-            default: false
-        },
-        items: {
-            type: Array,
-            default: null
-        },
-        level: {
-            type: Number,
-            default: 0
-        },
-        templates: {
-            type: Object,
-            default: null
-        },
-        activeItem: {
-            type: Object,
-            default: null
-        },
-        tabindex: {
-            type: Number,
-            default: 0
+defineOptions({ name: 'MegaMenuSub', components: { AngleRightIcon, AngleDownIcon } });
+
+const props = defineProps(megaMenuSubProps);
+const emit = defineEmits(megaMenuSubEmits);
+const { cx, ptm, sx, finishSetup } = useComponent({ name: 'MegaMenuSub', props, hostName: 'MegaMenu' });
+const vRipple = toPlatformDirective(Ripple);
+
+function getSubListId(processedItem) {
+    return `${getItemId(processedItem)}_list`;
+}
+
+function getSubListKey(processedItem) {
+    return getSubListId(processedItem);
+}
+
+function getItemId(processedItem) {
+    return `${props.menuId}_${processedItem.key}`;
+}
+
+function getItemKey(processedItem) {
+    return getItemId(processedItem);
+}
+
+function getItemProp(processedItem, name, params) {
+    return processedItem && processedItem.item ? resolve(processedItem.item[name], params) : undefined;
+}
+
+function getItemLabel(processedItem) {
+    return getItemProp(processedItem, 'label');
+}
+
+function getPTOptions(processedItem, index, key) {
+    return ptm(key, {
+        context: {
+            item: processedItem.item,
+            index,
+            active: isItemActive(processedItem),
+            focused: isItemFocused(processedItem),
+            disabled: isItemDisabled(processedItem)
         }
-    },
-    methods: {
-        getSubListId(processedItem) {
-            return `${this.getItemId(processedItem)}_list`;
-        },
-        getSubListKey(processedItem) {
-            return this.getSubListId(processedItem);
-        },
-        getItemId(processedItem) {
-            return `${this.menuId}_${processedItem.key}`;
-        },
-        getItemKey(processedItem) {
-            return this.getItemId(processedItem);
-        },
-        getItemProp(processedItem, name, params) {
-            return processedItem && processedItem.item ? resolve(processedItem.item[name], params) : undefined;
-        },
-        getItemLabel(processedItem) {
-            return this.getItemProp(processedItem, 'label');
-        },
-        getPTOptions(processedItem, index, key) {
-            return this.ptm(key, {
-                context: {
-                    item: processedItem.item,
-                    index,
-                    active: this.isItemActive(processedItem),
-                    focused: this.isItemFocused(processedItem),
-                    disabled: this.isItemDisabled(processedItem)
-                }
-            });
-        },
-        isItemActive(processedItem) {
-            return isNotEmpty(this.activeItem) ? this.activeItem.key === processedItem.key : false;
-        },
-        isItemVisible(processedItem) {
-            return this.getItemProp(processedItem, 'visible') !== false;
-        },
-        isItemDisabled(processedItem) {
-            return this.getItemProp(processedItem, 'disabled');
-        },
-        isItemFocused(processedItem) {
-            return this.focusedItemId === this.getItemId(processedItem);
-        },
-        isItemGroup(processedItem) {
-            return isNotEmpty(processedItem.items);
-        },
-        onItemClick(event, processedItem) {
-            this.getItemProp(processedItem, 'command', { originalEvent: event, item: processedItem.item });
-            this.$emit('item-click', { originalEvent: event, processedItem, isFocus: true });
-        },
-        onItemMouseEnter(event, processedItem) {
-            this.$emit('item-mouseenter', { originalEvent: event, processedItem });
-        },
-        getAriaSetSize() {
-            return this.items.filter((processedItem) => this.isItemVisible(processedItem) && !this.getItemProp(processedItem, 'separator')).length;
-        },
-        getAriaPosInset(index) {
-            return index - this.items.slice(0, index).filter((processedItem) => this.isItemVisible(processedItem) && this.getItemProp(processedItem, 'separator')).length + 1;
-        },
-        getMenuItemProps(processedItem, index) {
-            return {
-                action: mergeProps(
-                    {
-                        class: this.cx('itemLink'),
-                        tabindex: -1
-                    },
-                    this.getPTOptions(processedItem, index, 'itemLink')
-                ),
-                icon: mergeProps(
-                    {
-                        class: [this.cx('itemIcon'), this.getItemProp(processedItem, 'icon')]
-                    },
-                    this.getPTOptions(processedItem, index, 'itemIcon')
-                ),
-                label: mergeProps(
-                    {
-                        class: this.cx('label')
-                    },
-                    this.getPTOptions(processedItem, index, 'label')
-                ),
-                submenuicon: mergeProps(
-                    {
-                        class: this.cx('submenuIcon')
-                    },
-                    this.getPTOptions(processedItem, index, 'submenuIcon')
-                )
-            };
-        }
-    },
-    components: {
-        AngleRightIcon: AngleRightIcon,
-        AngleDownIcon: AngleDownIcon
-    },
-    directives: {
-        ripple: Ripple
-    }
-};
+    });
+}
+
+function isItemActive(processedItem) {
+    return isNotEmpty(props.activeItem) ? props.activeItem.key === processedItem.key : false;
+}
+
+function isItemVisible(processedItem) {
+    return getItemProp(processedItem, 'visible') !== false;
+}
+
+function isItemDisabled(processedItem) {
+    return getItemProp(processedItem, 'disabled');
+}
+
+function isItemFocused(processedItem) {
+    return props.focusedItemId === getItemId(processedItem);
+}
+
+function isItemGroup(processedItem) {
+    return isNotEmpty(processedItem.items);
+}
+
+function onItemClick(event, processedItem) {
+    getItemProp(processedItem, 'command', { originalEvent: event, item: processedItem.item });
+    emit('item-click', { originalEvent: event, processedItem, isFocus: true });
+}
+
+function onItemMouseEnter(event, processedItem) {
+    emit('item-mouseenter', { originalEvent: event, processedItem });
+}
+
+function getAriaSetSize() {
+    return props.items.filter((processedItem) => isItemVisible(processedItem) && !getItemProp(processedItem, 'separator')).length;
+}
+
+function getAriaPosInset(index) {
+    return index - props.items.slice(0, index).filter((processedItem) => isItemVisible(processedItem) && getItemProp(processedItem, 'separator')).length + 1;
+}
+
+function getMenuItemProps(processedItem, index) {
+    return {
+        action: mergeProps(
+            {
+                class: cx('itemLink'),
+                tabindex: -1
+            },
+            getPTOptions(processedItem, index, 'itemLink')
+        ),
+        icon: mergeProps(
+            {
+                class: [cx('itemIcon'), getItemProp(processedItem, 'icon')]
+            },
+            getPTOptions(processedItem, index, 'itemIcon')
+        ),
+        label: mergeProps(
+            {
+                class: cx('label')
+            },
+            getPTOptions(processedItem, index, 'label')
+        ),
+        submenuicon: mergeProps(
+            {
+                class: cx('submenuIcon')
+            },
+            getPTOptions(processedItem, index, 'submenuIcon')
+        )
+    };
+}
+
+finishSetup({
+    getSubListId,
+    getSubListKey,
+    getItemId,
+    getItemKey,
+    getItemProp,
+    getItemLabel,
+    getPTOptions,
+    isItemActive,
+    isItemVisible,
+    isItemDisabled,
+    isItemFocused,
+    isItemGroup,
+    onItemClick,
+    onItemMouseEnter,
+    getAriaSetSize,
+    getAriaPosInset,
+    getMenuItemProps
+});
 </script>

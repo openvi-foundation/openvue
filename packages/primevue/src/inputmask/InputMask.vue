@@ -23,557 +23,633 @@
     />
 </template>
 
-<script>
+<script setup>
 import { getUserAgent } from '@openuxkit/utils/dom';
+import { useRootElement } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
+import { useInput } from '@openvue/core/useinput';
+import InputMaskStyle from 'openvue/inputmask/style';
 import InputText from 'openvue/inputtext';
-import { mergeProps } from 'vue';
-import BaseInputMask from './BaseInputMask.vue';
-
-export default {
-    name: 'InputMask',
-    extends: BaseInputMask,
-    inheritAttrs: false,
-    emits: ['focus', 'blur', 'keydown', 'complete', 'keypress', 'paste'],
-    inject: {
-        $pcFluid: { default: null }
-    },
-    data() {
-        return {
-            currentVal: ''
-        };
-    },
-    watch: {
-        mask(newMask, oldMask) {
-            if (oldMask !== newMask) {
-                this.initMask();
-            }
-        },
-        disabled(newValue, oldValue) {
-            if (newValue !== oldValue) {
-                this.updateValue();
-            }
-        }
-    },
-    mounted() {
-        this.initMask();
-    },
-    updated() {
-        if (this.isValueUpdated()) {
-            this.updateValue();
-        }
-    },
-    methods: {
-        onInput(event) {
-            // Check if the event is part of a text composition process (e.g., for Asian languages).
-            // If event.isComposing is true, it means the user is still composing text and the input is not finalized.
-            if (!event.isComposing) {
-                if (this.androidChrome) this.handleAndroidInput(event);
-                else this.handleInputChange(event);
-
-                this.updateModelValue(event.target.value);
-            }
-        },
-        onFocus(event) {
-            if (this.readonly) {
-                return;
-            }
-
-            this.focus = true;
-            this.focusText = this.$el.value;
-
-            if (!this.$el.value || this.$el.value === this.defaultBuffer) {
-                requestAnimationFrame(() => {
-                    if (this.$el === document.activeElement) {
-                        this.caret(0, 0);
-                    }
-                });
-            } else {
-                let pos = this.checkVal();
-
-                this.caretTimeoutId = setTimeout(() => {
-                    if (this.$el !== document.activeElement) {
-                        return;
-                    }
-
-                    this.writeBuffer();
-
-                    if (pos === this.mask.replace('?', '').length) {
-                        this.caret(0, pos);
-                    } else {
-                        this.caret(pos);
-                    }
-                }, 10);
-            }
-
-            this.$emit('focus', event);
-        },
-        onBlur(event) {
-            this.focus = false;
-            this.checkVal();
-            this.updateModelValue(event.target.value);
-
-            if (this.$el.value !== this.focusText) {
-                let e = document.createEvent('HTMLEvents');
-
-                e.initEvent('change', true, false);
-                this.$el.dispatchEvent(e);
-            }
-
-            this.$emit('blur', event);
-            this.formField.onBlur?.(event);
-        },
-        onKeyDown(event) {
-            if (this.readonly) {
-                return;
-            }
-
-            let k = event.code,
-                pos,
-                begin,
-                end;
-            let iPhone = /iphone/i.test(getUserAgent());
-
-            this.oldVal = this.$el.value;
-
-            //backspace, delete, and escape get special treatment
-            if (k === 'Backspace' || k === 'Delete' || (iPhone && k === 'Escape')) {
-                pos = this.caret();
-                begin = pos.begin;
-                end = pos.end;
-
-                if (end - begin === 0) {
-                    begin = k !== 'Delete' ? this.seekPrev(begin) : (end = this.seekNext(begin - 1));
-                    end = k === 'Delete' ? this.seekNext(end) : end;
-                }
-
-                this.clearBuffer(begin, end);
-                this.shiftL(begin, end - 1);
-                this.updateModelValue(event.target.value);
-
-                event.preventDefault();
-            } else if (k === 'Enter') {
-                // enter
-                this.$el.blur();
-                this.updateModelValue(event.target.value);
-            } else if (k === 'Escape') {
-                // escape
-                this.$el.value = this.focusText;
-                this.caret(0, this.checkVal());
-                this.updateModelValue(event.target.value);
-                event.preventDefault();
-            }
-
-            this.$emit('keydown', event);
-        },
-        onKeyPress(event) {
-            if (this.readonly) {
-                return;
-            }
-
-            var k = event.code,
-                pos = this.caret(),
-                p,
-                c,
-                next,
-                completed;
-
-            if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.key === 'CapsLock' || event.key === 'Escape' || event.key === 'Tab') {
-                //Ignore
-                return;
-            } else if (k && k !== 'Enter') {
-                if (pos.end - pos.begin !== 0) {
-                    this.clearBuffer(pos.begin, pos.end);
-                    this.shiftL(pos.begin, pos.end - 1);
-                }
-
-                p = this.seekNext(pos.begin - 1);
-
-                if (p < this.len) {
-                    c = event.key;
-
-                    if (this.tests[p].test(c)) {
-                        this.shiftR(p);
-
-                        this.buffer[p] = c;
-                        this.writeBuffer();
-                        next = this.seekNext(p);
-
-                        if (/android/i.test(getUserAgent())) {
-                            //Path for CSP Violation on FireFox OS 1.1
-                            let proxy = () => {
-                                this.caret(next);
-                            };
-
-                            setTimeout(proxy, 0);
-                        } else {
-                            this.caret(next);
-                        }
-
-                        if (pos.begin <= this.lastRequiredNonMaskPos) {
-                            completed = this.isCompleted();
-                        }
-                    }
-                }
-
-                event.preventDefault();
-            }
-
-            this.updateModelValue(event.target.value);
-
-            if (completed) {
-                this.$emit('complete', event);
-            }
-
-            this.$emit('keypress', event);
-        },
-        onPaste(event) {
-            this.handleInputChange(event);
-
-            this.$emit('paste', event);
-        },
-        caret(first, last) {
-            let range, begin, end;
-
-            if (!this.$el.offsetParent || this.$el !== document.activeElement) {
-                return;
-            }
-
-            if (typeof first === 'number') {
-                begin = first;
-                end = typeof last === 'number' ? last : begin;
-
-                if (this.$el.setSelectionRange) {
-                    this.$el.setSelectionRange(begin, end);
-                } else if (this.$el['createTextRange']) {
-                    range = this.$el['createTextRange']();
-                    range.collapse(true);
-                    range.moveEnd('character', end);
-                    range.moveStart('character', begin);
-                    range.select();
-                }
-            } else {
-                if (this.$el.setSelectionRange) {
-                    begin = this.$el.selectionStart;
-                    end = this.$el.selectionEnd;
-                } else if (document['selection'] && document['selection'].createRange) {
-                    range = document['selection'].createRange();
-                    begin = 0 - range.duplicate().moveStart('character', -100000);
-                    end = begin + range.text.length;
-                }
-
-                return { begin: begin, end: end };
-            }
-        },
-        isCompleted() {
-            for (let i = this.firstNonMaskPos; i <= this.lastRequiredNonMaskPos; i++) {
-                if (this.tests[i] && this.buffer[i] === this.getPlaceholder(i)) {
-                    return false;
-                }
-            }
-
-            return true;
-        },
-        getPlaceholder(i) {
-            if (i < this.slotChar.length) {
-                return this.slotChar.charAt(i);
-            }
-
-            return this.slotChar.charAt(0);
-        },
-        seekNext(pos) {
-            while (++pos < this.len && !this.tests[pos]);
-
-            return pos;
-        },
-        seekPrev(pos) {
-            while (--pos >= 0 && !this.tests[pos]);
-
-            return pos;
-        },
-        shiftL(begin, end) {
-            let i, j;
-
-            if (begin < 0) {
-                return;
-            }
-
-            for (i = begin, j = this.seekNext(end); i < this.len; i++) {
-                if (this.tests[i]) {
-                    if (j < this.len && this.tests[i].test(this.buffer[j])) {
-                        this.buffer[i] = this.buffer[j];
-                        this.buffer[j] = this.getPlaceholder(j);
-                    } else {
-                        break;
-                    }
-
-                    j = this.seekNext(j);
-                }
-            }
-
-            this.writeBuffer();
-            this.caret(Math.max(this.firstNonMaskPos, begin));
-        },
-        shiftR(pos) {
-            let i, c, j, t;
-
-            for (i = pos, c = this.getPlaceholder(pos); i < this.len; i++) {
-                if (this.tests[i]) {
-                    j = this.seekNext(i);
-                    t = this.buffer[i];
-                    this.buffer[i] = c;
-
-                    if (j < this.len && this.tests[j].test(t)) {
-                        c = t;
-                    } else {
-                        break;
-                    }
-                }
-            }
-        },
-        handleAndroidInput(event) {
-            var curVal = this.$el.value;
-            var pos = this.caret();
-
-            if (this.oldVal && this.oldVal.length && this.oldVal.length > curVal.length) {
-                // a deletion or backspace happened
-                this.checkVal(true);
-                while (pos.begin > 0 && !this.tests[pos.begin - 1]) pos.begin--;
-
-                if (pos.begin === 0) {
-                    while (pos.begin < this.firstNonMaskPos && !this.tests[pos.begin]) pos.begin++;
-                }
-
-                this.caret(pos.begin, pos.begin);
-            } else {
-                this.checkVal(true);
-                while (pos.begin < this.len && !this.tests[pos.begin]) pos.begin++;
-
-                this.caret(pos.begin, pos.begin);
-            }
-
-            if (this.isCompleted()) {
-                this.$emit('complete', event);
-            }
-        },
-        clearBuffer(start, end) {
-            let i;
-
-            for (i = start; i < end && i < this.len; i++) {
-                if (this.tests[i]) {
-                    this.buffer[i] = this.getPlaceholder(i);
-                }
-            }
-        },
-        writeBuffer() {
-            this.$el.value = this.buffer.join('');
-        },
-        checkVal(allow) {
-            this.isValueChecked = true;
-            //try to place characters where they belong
-            let test = this.$el.value,
-                lastMatch = -1,
-                i,
-                c,
-                pos;
-
-            for (i = 0, pos = 0; i < this.len; i++) {
-                if (this.tests[i]) {
-                    this.buffer[i] = this.getPlaceholder(i);
-
-                    while (pos++ < test.length) {
-                        c = test.charAt(pos - 1);
-
-                        if (this.tests[i].test(c)) {
-                            this.buffer[i] = c;
-                            lastMatch = i;
-                            break;
-                        }
-                    }
-
-                    if (pos > test.length) {
-                        this.clearBuffer(i + 1, this.len);
-                        break;
-                    }
-                } else {
-                    if (this.buffer[i] === test.charAt(pos)) {
-                        pos++;
-                    }
-
-                    if (i < this.partialPosition) {
-                        lastMatch = i;
-                    }
-                }
-            }
-
-            if (allow) {
-                this.writeBuffer();
-            } else if (lastMatch + 1 < this.partialPosition) {
-                if (this.autoClear || this.buffer.join('') === this.defaultBuffer) {
-                    // Invalid value. Remove it and replace it with the
-                    // mask, which is the default behavior.
-                    if (this.$el.value) this.$el.value = '';
-                    this.clearBuffer(0, this.len);
-                } else {
-                    // Invalid value, but we opt to show the value to the
-                    // user and allow them to correct their mistake.
-                    this.writeBuffer();
-                }
-            } else {
-                this.writeBuffer();
-                this.$el.value = this.$el.value.substring(0, lastMatch + 1);
-            }
-
-            return this.partialPosition ? i : this.firstNonMaskPos;
-        },
-        handleInputChange(event) {
-            const isPasteEvent = event.type === 'paste';
-
-            if (this.readonly || isPasteEvent) {
-                return;
-            }
-
-            var pos = this.checkVal(true);
-
-            this.caret(pos);
-            this.updateModelValue(event.target.value);
-
-            if (this.isCompleted()) {
-                this.$emit('complete', event);
-            }
-        },
-        getUnmaskedValue() {
-            let unmaskedBuffer = [];
-
-            for (let i = 0; i < this.buffer.length; i++) {
-                let c = this.buffer[i];
-
-                if (this.tests[i] && c !== this.getPlaceholder(i)) {
-                    unmaskedBuffer.push(c);
-                }
-            }
-
-            return unmaskedBuffer.join('');
-        },
-        unmaskValue(value) {
-            let unmaskedBuffer = [];
-            let thisbuffer = value.split('');
-
-            for (let i = 0; i < thisbuffer.length; i++) {
-                let c = thisbuffer[i];
-
-                if (this.tests[i] && c !== this.getPlaceholder(i)) {
-                    unmaskedBuffer.push(c);
-                }
-            }
-
-            return unmaskedBuffer.join('');
-        },
-        updateModelValue(value) {
-            if (this.currentVal === value) return;
-            const val = this.unmask ? this.getUnmaskedValue() : value;
-
-            this.currentVal = value;
-
-            this.writeValue(this.defaultBuffer !== val ? val : '');
-        },
-        updateValue(updateModel = true) {
-            if (this.$el) {
-                if (this.d_value == null) {
-                    this.$el.value = '';
-                    this.clearBuffer(0, this.len);
-                    updateModel && this.updateModelValue('');
-                } else {
-                    this.$el.value = this.d_value;
-                    this.checkVal();
-
-                    setTimeout(() => {
-                        if (this.$el) {
-                            this.writeBuffer();
-                            this.checkVal();
-
-                            if (updateModel) this.updateModelValue(this.$el.value);
-                        }
-                    }, 10);
-                }
-
-                this.focusText = this.$el.value;
-            }
-        },
-        initMask() {
-            this.tests = [];
-            this.partialPosition = this.mask ? this.mask.length : 0;
-            this.len = this.mask ? this.mask.length : 0;
-            this.firstNonMaskPos = null;
-            this.defs = {
-                9: '[0-9]',
-                a: '[A-Za-z]',
-                '*': '[A-Za-z0-9]'
-            };
-
-            let ua = getUserAgent();
-
-            this.androidChrome = /chrome/i.test(ua) && /android/i.test(ua);
-
-            let maskTokens = this.mask ? this.mask.split('') : '';
-
-            for (let i = 0; i < maskTokens.length; i++) {
-                let c = maskTokens[i];
-
-                if (c === '?') {
-                    this.len--;
-                    this.partialPosition = i;
-                } else if (this.defs[c]) {
-                    this.tests.push(new RegExp(this.defs[c]));
-
-                    if (this.firstNonMaskPos === null) {
-                        this.firstNonMaskPos = this.tests.length - 1;
-                    }
-
-                    if (i < this.partialPosition) {
-                        this.lastRequiredNonMaskPos = this.tests.length - 1;
-                    }
-                } else {
-                    this.tests.push(null);
-                }
-            }
-
-            this.buffer = [];
-
-            for (let i = 0; i < maskTokens.length; i++) {
-                let c = maskTokens[i];
-
-                if (c !== '?') {
-                    if (this.defs[c]) this.buffer.push(this.getPlaceholder(i));
-                    else this.buffer.push(c);
-                }
-            }
-
-            this.defaultBuffer = this.buffer.join('');
-            this.updateValue(false);
-        },
-        isValueUpdated() {
-            return this.unmask ? this.d_value != this.getUnmaskedValue() : this.defaultBuffer !== this.$el.value && this.$el.value !== this.d_value;
-        }
-    },
-    computed: {
-        inputClass() {
-            return [this.cx('root'), this.class];
-        },
-        rootPTOptions() {
-            return {
-                root: mergeProps(this.ptm('pcInputText', this.ptmParams)['root'], this.ptmi('root', this.ptmParams))
-            };
-        },
-        ptmParams() {
-            return {
-                context: {
-                    filled: this.$filled
-                }
-            };
-        }
-    },
-    components: {
-        InputText
-    }
+import { computed, mergeProps, onMounted, onUpdated, reactive, toRefs, watch } from 'vue';
+import { inputMaskProps, inputMaskEmits } from './BaseInputMask.js';
+
+defineOptions({ name: 'InputMask', inheritAttrs: false, components: { InputText } });
+
+const props = defineProps(inputMaskProps);
+const $state = reactive({});
+const emit = defineEmits(inputMaskEmits);
+const $base = useComponent({ name: 'InputMask', props, state: $state, style: InputMaskStyle, provides: ['$pcInputMask'] });
+const { cx, ptm, ptmi, register, finishSetup } = $base;
+const { formField, $filled, writeValue, $fluid } = useInput($base, props, emit, null);
+Object.assign($state, {
+    currentVal: ''
+});
+const { currentVal } = toRefs($state);
+const $el = useRootElement();
+const $fields = {
+    focus: undefined,
+    focusText: undefined,
+    caretTimeoutId: undefined,
+    oldVal: undefined,
+    isValueChecked: undefined,
+    tests: undefined,
+    partialPosition: undefined,
+    len: undefined,
+    firstNonMaskPos: undefined,
+    defs: undefined,
+    androidChrome: undefined,
+    lastRequiredNonMaskPos: undefined,
+    buffer: undefined,
+    defaultBuffer: undefined
 };
+
+const inputClass = computed(() => {
+    return [cx('root'), props.class];
+});
+const rootPTOptions = computed(() => {
+    return {
+        root: mergeProps(ptm('pcInputText', ptmParams.value)['root'], ptmi('root', ptmParams.value))
+    };
+});
+const ptmParams = computed(() => {
+    return {
+        context: {
+            filled: $filled.value
+        }
+    };
+});
+
+function onInput(event) {
+    // Check if the event is part of a text composition process (e.g., for Asian languages).
+    // If event.isComposing is true, it means the user is still composing text and the input is not finalized.
+    if (!event.isComposing) {
+        if ($fields.androidChrome) handleAndroidInput(event);
+        else handleInputChange(event);
+
+        updateModelValue(event.target.value);
+    }
+}
+
+function onFocus(event) {
+    if (props.readonly) {
+        return;
+    }
+
+    $fields.focus = true;
+    $fields.focusText = $el.value.value;
+
+    if (!$el.value.value || $el.value.value === $fields.defaultBuffer) {
+        requestAnimationFrame(() => {
+            if ($el.value === document.activeElement) {
+                caret(0, 0);
+            }
+        });
+    } else {
+        let pos = checkVal();
+
+        $fields.caretTimeoutId = setTimeout(() => {
+            if ($el.value !== document.activeElement) {
+                return;
+            }
+
+            writeBuffer();
+
+            if (pos === props.mask.replace('?', '').length) {
+                caret(0, pos);
+            } else {
+                caret(pos);
+            }
+        }, 10);
+    }
+
+    emit('focus', event);
+}
+
+function onBlur(event) {
+    $fields.focus = false;
+    checkVal();
+    updateModelValue(event.target.value);
+
+    if ($el.value.value !== $fields.focusText) {
+        let e = document.createEvent('HTMLEvents');
+
+        e.initEvent('change', true, false);
+        $el.value.dispatchEvent(e);
+    }
+
+    emit('blur', event);
+    formField.value.onBlur?.(event);
+}
+
+function onKeyDown(event) {
+    if (props.readonly) {
+        return;
+    }
+
+    let k = event.code,
+        pos,
+        begin,
+        end;
+    let iPhone = /iphone/i.test(getUserAgent());
+
+    $fields.oldVal = $el.value.value;
+
+    //backspace, delete, and escape get special treatment
+    if (k === 'Backspace' || k === 'Delete' || (iPhone && k === 'Escape')) {
+        pos = caret();
+        begin = pos.begin;
+        end = pos.end;
+
+        if (end - begin === 0) {
+            begin = k !== 'Delete' ? seekPrev(begin) : (end = seekNext(begin - 1));
+            end = k === 'Delete' ? seekNext(end) : end;
+        }
+
+        clearBuffer(begin, end);
+        shiftL(begin, end - 1);
+        updateModelValue(event.target.value);
+
+        event.preventDefault();
+    } else if (k === 'Enter') {
+        // enter
+        $el.value.blur();
+        updateModelValue(event.target.value);
+    } else if (k === 'Escape') {
+        // escape
+        $el.value.value = $fields.focusText;
+        caret(0, checkVal());
+        updateModelValue(event.target.value);
+        event.preventDefault();
+    }
+
+    emit('keydown', event);
+}
+
+function onKeyPress(event) {
+    if (props.readonly) {
+        return;
+    }
+
+    var k = event.code,
+        pos = caret(),
+        p,
+        c,
+        next,
+        completed;
+
+    if (event.ctrlKey || event.altKey || event.metaKey || event.shiftKey || event.key === 'CapsLock' || event.key === 'Escape' || event.key === 'Tab') {
+        //Ignore
+        return;
+    } else if (k && k !== 'Enter') {
+        if (pos.end - pos.begin !== 0) {
+            clearBuffer(pos.begin, pos.end);
+            shiftL(pos.begin, pos.end - 1);
+        }
+
+        p = seekNext(pos.begin - 1);
+
+        if (p < $fields.len) {
+            c = event.key;
+
+            if ($fields.tests[p].test(c)) {
+                shiftR(p);
+
+                $fields.buffer[p] = c;
+                writeBuffer();
+                next = seekNext(p);
+
+                if (/android/i.test(getUserAgent())) {
+                    //Path for CSP Violation on FireFox OS 1.1
+                    let proxy = () => {
+                        caret(next);
+                    };
+
+                    setTimeout(proxy, 0);
+                } else {
+                    caret(next);
+                }
+
+                if (pos.begin <= $fields.lastRequiredNonMaskPos) {
+                    completed = isCompleted();
+                }
+            }
+        }
+
+        event.preventDefault();
+    }
+
+    updateModelValue(event.target.value);
+
+    if (completed) {
+        emit('complete', event);
+    }
+
+    emit('keypress', event);
+}
+
+function onPaste(event) {
+    handleInputChange(event);
+
+    emit('paste', event);
+}
+
+function caret(first, last) {
+    let range, begin, end;
+
+    if (!$el.value.offsetParent || $el.value !== document.activeElement) {
+        return;
+    }
+
+    if (typeof first === 'number') {
+        begin = first;
+        end = typeof last === 'number' ? last : begin;
+
+        if ($el.value.setSelectionRange) {
+            $el.value.setSelectionRange(begin, end);
+        } else if ($el.value['createTextRange']) {
+            range = $el.value['createTextRange']();
+            range.collapse(true);
+            range.moveEnd('character', end);
+            range.moveStart('character', begin);
+            range.select();
+        }
+    } else {
+        if ($el.value.setSelectionRange) {
+            begin = $el.value.selectionStart;
+            end = $el.value.selectionEnd;
+        } else if (document['selection'] && document['selection'].createRange) {
+            range = document['selection'].createRange();
+            begin = 0 - range.duplicate().moveStart('character', -100000);
+            end = begin + range.text.length;
+        }
+
+        return { begin: begin, end: end };
+    }
+}
+
+function isCompleted() {
+    for (let i = $fields.firstNonMaskPos; i <= $fields.lastRequiredNonMaskPos; i++) {
+        if ($fields.tests[i] && $fields.buffer[i] === getPlaceholder(i)) {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+function getPlaceholder(i) {
+    if (i < props.slotChar.length) {
+        return props.slotChar.charAt(i);
+    }
+
+    return props.slotChar.charAt(0);
+}
+
+function seekNext(pos) {
+    while (++pos < $fields.len && !$fields.tests[pos]);
+
+    return pos;
+}
+
+function seekPrev(pos) {
+    while (--pos >= 0 && !$fields.tests[pos]);
+
+    return pos;
+}
+
+function shiftL(begin, end) {
+    let i, j;
+
+    if (begin < 0) {
+        return;
+    }
+
+    for (i = begin, j = seekNext(end); i < $fields.len; i++) {
+        if ($fields.tests[i]) {
+            if (j < $fields.len && $fields.tests[i].test($fields.buffer[j])) {
+                $fields.buffer[i] = $fields.buffer[j];
+                $fields.buffer[j] = getPlaceholder(j);
+            } else {
+                break;
+            }
+
+            j = seekNext(j);
+        }
+    }
+
+    writeBuffer();
+    caret(Math.max($fields.firstNonMaskPos, begin));
+}
+
+function shiftR(pos) {
+    let i, c, j, t;
+
+    for (i = pos, c = getPlaceholder(pos); i < $fields.len; i++) {
+        if ($fields.tests[i]) {
+            j = seekNext(i);
+            t = $fields.buffer[i];
+            $fields.buffer[i] = c;
+
+            if (j < $fields.len && $fields.tests[j].test(t)) {
+                c = t;
+            } else {
+                break;
+            }
+        }
+    }
+}
+
+function handleAndroidInput(event) {
+    var curVal = $el.value.value;
+    var pos = caret();
+
+    if ($fields.oldVal && $fields.oldVal.length && $fields.oldVal.length > curVal.length) {
+        // a deletion or backspace happened
+        checkVal(true);
+        while (pos.begin > 0 && !$fields.tests[pos.begin - 1]) pos.begin--;
+
+        if (pos.begin === 0) {
+            while (pos.begin < $fields.firstNonMaskPos && !$fields.tests[pos.begin]) pos.begin++;
+        }
+
+        caret(pos.begin, pos.begin);
+    } else {
+        checkVal(true);
+        while (pos.begin < $fields.len && !$fields.tests[pos.begin]) pos.begin++;
+
+        caret(pos.begin, pos.begin);
+    }
+
+    if (isCompleted()) {
+        emit('complete', event);
+    }
+}
+
+function clearBuffer(start, end) {
+    let i;
+
+    for (i = start; i < end && i < $fields.len; i++) {
+        if ($fields.tests[i]) {
+            $fields.buffer[i] = getPlaceholder(i);
+        }
+    }
+}
+
+function writeBuffer() {
+    $el.value.value = $fields.buffer.join('');
+}
+
+function checkVal(allow) {
+    $fields.isValueChecked = true;
+    //try to place characters where they belong
+    let test = $el.value.value,
+        lastMatch = -1,
+        i,
+        c,
+        pos;
+
+    for (i = 0, pos = 0; i < $fields.len; i++) {
+        if ($fields.tests[i]) {
+            $fields.buffer[i] = getPlaceholder(i);
+
+            while (pos++ < test.length) {
+                c = test.charAt(pos - 1);
+
+                if ($fields.tests[i].test(c)) {
+                    $fields.buffer[i] = c;
+                    lastMatch = i;
+                    break;
+                }
+            }
+
+            if (pos > test.length) {
+                clearBuffer(i + 1, $fields.len);
+                break;
+            }
+        } else {
+            if ($fields.buffer[i] === test.charAt(pos)) {
+                pos++;
+            }
+
+            if (i < $fields.partialPosition) {
+                lastMatch = i;
+            }
+        }
+    }
+
+    if (allow) {
+        writeBuffer();
+    } else if (lastMatch + 1 < $fields.partialPosition) {
+        if (props.autoClear || $fields.buffer.join('') === $fields.defaultBuffer) {
+            // Invalid value. Remove it and replace it with the
+            // mask, which is the default behavior.
+            if ($el.value.value) $el.value.value = '';
+            clearBuffer(0, $fields.len);
+        } else {
+            // Invalid value, but we opt to show the value to the
+            // user and allow them to correct their mistake.
+            writeBuffer();
+        }
+    } else {
+        writeBuffer();
+        $el.value.value = $el.value.value.substring(0, lastMatch + 1);
+    }
+
+    return $fields.partialPosition ? i : $fields.firstNonMaskPos;
+}
+
+function handleInputChange(event) {
+    const isPasteEvent = event.type === 'paste';
+
+    if (props.readonly || isPasteEvent) {
+        return;
+    }
+
+    var pos = checkVal(true);
+
+    caret(pos);
+    updateModelValue(event.target.value);
+
+    if (isCompleted()) {
+        emit('complete', event);
+    }
+}
+
+function getUnmaskedValue() {
+    let unmaskedBuffer = [];
+
+    for (let i = 0; i < $fields.buffer.length; i++) {
+        let c = $fields.buffer[i];
+
+        if ($fields.tests[i] && c !== getPlaceholder(i)) {
+            unmaskedBuffer.push(c);
+        }
+    }
+
+    return unmaskedBuffer.join('');
+}
+
+function unmaskValue(value) {
+    let unmaskedBuffer = [];
+    let thisbuffer = value.split('');
+
+    for (let i = 0; i < thisbuffer.length; i++) {
+        let c = thisbuffer[i];
+
+        if ($fields.tests[i] && c !== getPlaceholder(i)) {
+            unmaskedBuffer.push(c);
+        }
+    }
+
+    return unmaskedBuffer.join('');
+}
+
+function updateModelValue(value) {
+    if ($state.currentVal === value) return;
+    const val = props.unmask ? getUnmaskedValue() : value;
+
+    $state.currentVal = value;
+
+    writeValue($fields.defaultBuffer !== val ? val : '');
+}
+
+function updateValue(updateModel = true) {
+    if ($el.value) {
+        if ($state.d_value == null) {
+            $el.value.value = '';
+            clearBuffer(0, $fields.len);
+            updateModel && updateModelValue('');
+        } else {
+            $el.value.value = $state.d_value;
+            checkVal();
+
+            setTimeout(() => {
+                if ($el.value) {
+                    writeBuffer();
+                    checkVal();
+
+                    if (updateModel) updateModelValue($el.value.value);
+                }
+            }, 10);
+        }
+
+        $fields.focusText = $el.value.value;
+    }
+}
+
+function initMask() {
+    $fields.tests = [];
+    $fields.partialPosition = props.mask ? props.mask.length : 0;
+    $fields.len = props.mask ? props.mask.length : 0;
+    $fields.firstNonMaskPos = null;
+    $fields.defs = {
+        9: '[0-9]',
+        a: '[A-Za-z]',
+        '*': '[A-Za-z0-9]'
+    };
+
+    let ua = getUserAgent();
+
+    $fields.androidChrome = /chrome/i.test(ua) && /android/i.test(ua);
+
+    let maskTokens = props.mask ? props.mask.split('') : '';
+
+    for (let i = 0; i < maskTokens.length; i++) {
+        let c = maskTokens[i];
+
+        if (c === '?') {
+            $fields.len--;
+            $fields.partialPosition = i;
+        } else if ($fields.defs[c]) {
+            $fields.tests.push(new RegExp($fields.defs[c]));
+
+            if ($fields.firstNonMaskPos === null) {
+                $fields.firstNonMaskPos = $fields.tests.length - 1;
+            }
+
+            if (i < $fields.partialPosition) {
+                $fields.lastRequiredNonMaskPos = $fields.tests.length - 1;
+            }
+        } else {
+            $fields.tests.push(null);
+        }
+    }
+
+    $fields.buffer = [];
+
+    for (let i = 0; i < maskTokens.length; i++) {
+        let c = maskTokens[i];
+
+        if (c !== '?') {
+            if ($fields.defs[c]) $fields.buffer.push(getPlaceholder(i));
+            else $fields.buffer.push(c);
+        }
+    }
+
+    $fields.defaultBuffer = $fields.buffer.join('');
+    updateValue(false);
+}
+
+function isValueUpdated() {
+    return props.unmask ? $state.d_value != getUnmaskedValue() : $fields.defaultBuffer !== $el.value.value && $el.value.value !== $state.d_value;
+}
+
+register({
+    inputClass,
+    rootPTOptions,
+    ptmParams,
+    onInput,
+    onFocus,
+    onBlur,
+    onKeyDown,
+    onKeyPress,
+    onPaste,
+    caret,
+    isCompleted,
+    getPlaceholder,
+    seekNext,
+    seekPrev,
+    shiftL,
+    shiftR,
+    handleAndroidInput,
+    clearBuffer,
+    writeBuffer,
+    checkVal,
+    handleInputChange,
+    getUnmaskedValue,
+    unmaskValue,
+    updateModelValue,
+    updateValue,
+    initMask,
+    isValueUpdated,
+    $fields
+});
+
+watch(
+    () => props.mask,
+    (newMask, oldMask) => {
+        if (oldMask !== newMask) {
+            initMask();
+        }
+    }
+);
+watch(
+    () => props.disabled,
+    (newValue, oldValue) => {
+        if (newValue !== oldValue) {
+            updateValue();
+        }
+    }
+);
+
+finishSetup();
+
+onMounted(() => {
+    initMask();
+});
+onUpdated(() => {
+    if (isValueUpdated()) {
+        updateValue();
+    }
+});
 </script>

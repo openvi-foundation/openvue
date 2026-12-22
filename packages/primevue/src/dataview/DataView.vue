@@ -100,109 +100,124 @@
     </div>
 </template>
 
-<script>
-import { localeComparator, resolveFieldData, sort } from '@openuxkit/utils/object';
+<script setup>
+import { localeComparator, resolveFieldData, sort as _sort } from '@openuxkit/utils/object';
+import { useComponent } from '@openvue/core/usecomponent';
+import DataViewStyle from 'openvue/dataview/style';
 import Paginator from 'openvue/paginator';
-import BaseDataView from './BaseDataView.vue';
+import { computed, reactive, toRefs, watch } from 'vue';
+import { dataViewProps, dataViewEmits } from './BaseDataView.js';
 
-export default {
-    name: 'DataView',
-    extends: BaseDataView,
-    inheritAttrs: false,
-    emits: ['update:first', 'update:rows', 'page'],
-    data() {
-        return {
-            d_first: this.first,
-            d_rows: this.rows
-        };
-    },
-    watch: {
-        first(newValue) {
-            this.d_first = newValue;
-        },
-        rows(newValue) {
-            this.d_rows = newValue;
-        },
-        sortField() {
-            this.resetPage();
-        },
-        sortOrder() {
-            this.resetPage();
+defineOptions({ name: 'DataView', inheritAttrs: false, components: { DVPaginator: Paginator } });
+
+const props = defineProps(dataViewProps);
+const $state = reactive({});
+const emit = defineEmits(dataViewEmits);
+const { cx, ptm, ptmi, getPrimeVue, register, finishSetup } = useComponent({ name: 'DataView', props, state: $state, style: DataViewStyle, provides: ['$pcDataView'] });
+Object.assign($state, {
+    d_first: props.first,
+    d_rows: props.rows
+});
+const { d_first, d_rows } = toRefs($state);
+
+const getTotalRecords = computed(() => {
+    if (props.totalRecords) return props.totalRecords;
+    else return props.value ? props.value.length : 0;
+});
+const empty = computed(() => {
+    return !props.value || props.value.length === 0;
+});
+const emptyMessageText = computed(() => {
+    return getPrimeVue().config?.locale?.emptyMessage || '';
+});
+const paginatorTop = computed(() => {
+    return props.paginator && (props.paginatorPosition !== 'bottom' || props.paginatorPosition === 'both');
+});
+const paginatorBottom = computed(() => {
+    return props.paginator && (props.paginatorPosition !== 'top' || props.paginatorPosition === 'both');
+});
+const items = computed(() => {
+    if (props.value && props.value.length) {
+        let data = props.value;
+
+        if (data && data.length && props.sortField) {
+            data = sort();
         }
-    },
-    methods: {
-        getKey(item, index) {
-            return this.dataKey ? resolveFieldData(item, this.dataKey) : index;
-        },
-        onPage(event) {
-            this.d_first = event.first;
-            this.d_rows = event.rows;
 
-            this.$emit('update:first', this.d_first);
-            this.$emit('update:rows', this.d_rows);
-            this.$emit('page', event);
-        },
-        sort() {
-            if (this.value) {
-                const value = [...this.value];
-                const comparer = localeComparator();
+        if (props.paginator) {
+            const first = props.lazy ? 0 : $state.d_first;
 
-                value.sort((data1, data2) => {
-                    let value1 = resolveFieldData(data1, this.sortField);
-                    let value2 = resolveFieldData(data2, this.sortField);
-
-                    return sort(value1, value2, this.sortOrder, comparer);
-                });
-
-                return value;
-            } else {
-                return null;
-            }
-        },
-        resetPage() {
-            this.d_first = 0;
-            this.$emit('update:first', this.d_first);
+            return data.slice(first, first + $state.d_rows);
+        } else {
+            return data;
         }
-    },
-    computed: {
-        getTotalRecords() {
-            if (this.totalRecords) return this.totalRecords;
-            else return this.value ? this.value.length : 0;
-        },
-        empty() {
-            return !this.value || this.value.length === 0;
-        },
-        emptyMessageText() {
-            return this.$primevue.config?.locale?.emptyMessage || '';
-        },
-        paginatorTop() {
-            return this.paginator && (this.paginatorPosition !== 'bottom' || this.paginatorPosition === 'both');
-        },
-        paginatorBottom() {
-            return this.paginator && (this.paginatorPosition !== 'top' || this.paginatorPosition === 'both');
-        },
-        items() {
-            if (this.value && this.value.length) {
-                let data = this.value;
-
-                if (data && data.length && this.sortField) {
-                    data = this.sort();
-                }
-
-                if (this.paginator) {
-                    const first = this.lazy ? 0 : this.d_first;
-
-                    return data.slice(first, first + this.d_rows);
-                } else {
-                    return data;
-                }
-            } else {
-                return null;
-            }
-        }
-    },
-    components: {
-        DVPaginator: Paginator
+    } else {
+        return null;
     }
-};
+});
+
+function getKey(item, index) {
+    return props.dataKey ? resolveFieldData(item, props.dataKey) : index;
+}
+
+function onPage(event) {
+    $state.d_first = event.first;
+    $state.d_rows = event.rows;
+
+    emit('update:first', $state.d_first);
+    emit('update:rows', $state.d_rows);
+    emit('page', event);
+}
+
+function sort() {
+    if (props.value) {
+        const value = [...props.value];
+        const comparer = localeComparator();
+
+        value.sort((data1, data2) => {
+            let value1 = resolveFieldData(data1, props.sortField);
+            let value2 = resolveFieldData(data2, props.sortField);
+
+            return _sort(value1, value2, props.sortOrder, comparer);
+        });
+
+        return value;
+    } else {
+        return null;
+    }
+}
+
+function resetPage() {
+    $state.d_first = 0;
+    emit('update:first', $state.d_first);
+}
+
+register({ getTotalRecords, empty, emptyMessageText, paginatorTop, paginatorBottom, items, getKey, onPage, sort, resetPage });
+
+watch(
+    () => props.first,
+    (newValue) => {
+        $state.d_first = newValue;
+    }
+);
+watch(
+    () => props.rows,
+    (newValue) => {
+        $state.d_rows = newValue;
+    }
+);
+watch(
+    () => props.sortField,
+    () => {
+        resetPage();
+    }
+);
+watch(
+    () => props.sortOrder,
+    () => {
+        resetPage();
+    }
+);
+
+finishSetup();
 </script>

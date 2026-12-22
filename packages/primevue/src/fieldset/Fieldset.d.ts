@@ -238,6 +238,10 @@ export interface FieldsetEmitsOptions {
 
 export declare type FieldsetEmits = EmitFn<FieldsetEmitsOptions>;
 
+export interface FieldsetMethods {
+    toggle(event: Event): void;
+}
+
 /**
  * **PrimeVue - Fieldset**
  *
@@ -250,11 +254,11 @@ export declare type FieldsetEmits = EmitFn<FieldsetEmitsOptions>;
  * @group Component
  *
  */
-declare const Fieldset: DefineComponent<FieldsetProps, FieldsetSlots, FieldsetEmits>;
+declare const Fieldset: DefineComponent<FieldsetProps, FieldsetSlots, FieldsetEmits, FieldsetMethods>;
 
 declare module 'vue' {
     export interface GlobalComponents {
-        Fieldset: DefineComponent<FieldsetProps, FieldsetSlots, FieldsetEmits>;
+        Fieldset: DefineComponent<FieldsetProps, FieldsetSlots, FieldsetEmits, FieldsetMethods>;
     }
 }
 

@@ -1,9 +1,10 @@
-import { Theme, ThemeService } from '@openuxkit/styled';
-import { getKeyValue, isArray, isEmpty, isFunction, isObject, isString, resolve, toCapitalCase, toFlatCase } from '@openuxkit/utils/object';
+import { Theme } from '@openuxkit/styled';
+import { getKeyValue, isArray, isFunction, isObject, isString, resolve, toCapitalCase, toFlatCase } from '@openuxkit/utils/object';
 import { uuid } from '@openuxkit/utils/uuid';
 import Base from '@openvue/core/base';
 import BaseStyle from '@openvue/core/base/style';
 import PrimeVueService from '@openvue/core/service';
+import { hasOwn } from '@openvue/core/utils';
 import { mergeProps } from 'vue';
 
 const BaseDirective = {
@@ -40,7 +41,7 @@ const BaseDirective = {
             return computedValue?.[_key] ?? computedValue;
         };
 
-        return pt && Object.hasOwn(pt, '_usept')
+        return pt && hasOwn(pt, '_usept')
             ? {
                   _usept: pt['_usept'],
                   originalValue: getValue(pt.originalValue),
@@ -51,7 +52,7 @@ const BaseDirective = {
     _usePT: (instance = {}, pt, callback, key, params) => {
         const fn = (value) => callback(value, key, params);
 
-        if (pt && Object.hasOwn(pt, '_usept')) {
+        if (pt && hasOwn(pt, '_usept')) {
             const { mergeSections = true, mergeProps: useMergeProps = false } = pt['_usept'] || instance.$primevueConfig?.ptOptions || {};
             const originalValue = fn(pt.originalValue);
             const value = fn(pt.value);
@@ -68,19 +69,28 @@ const BaseDirective = {
     _useDefaultPT: (instance = {}, defaultPT = {}, callback, key, params) => {
         return BaseDirective._usePT(instance, defaultPT, callback, key, params);
     },
-    _loadStyles: (instance = {}, binding, vnode) => {
-        const config = BaseDirective._getConfig(binding, vnode);
-        const useStyleOptions = { nonce: config?.csp?.nonce };
 
-        BaseDirective._loadCoreStyles(instance, useStyleOptions);
-        BaseDirective._loadThemeStyles(instance, useStyleOptions);
-        BaseDirective._loadScopedThemeStyles(instance, useStyleOptions);
+    _loadStyles(instance) {
+        const nonce = instance.$primevueConfig?.csp?.nonce;
+        const options = { nonce };
 
-        BaseDirective._removeThemeListeners(instance);
+        BaseDirective._loadCoreStyles(instance, options);
+        BaseDirective._loadThemeStyles(instance, options);
+        if (instance.preset()) BaseDirective._loadScopedThemeStyles(instance, options);
+        else instance.scopedStyleEl?.value?.remove();
+    },
+    _watchStyles(instance) {
+        instance.$stopStyle?.();
+        instance.$stopPreset?.();
+        instance.$stopStyle = instance.isUnstyled()
+            ? undefined
+            : Base.watchStyle('directive:' + instance.$style.name, () => {
+                  const options = { nonce: instance.$primevueConfig?.csp?.nonce };
 
-        instance.$loadStyles = () => BaseDirective._loadThemeStyles(instance, useStyleOptions);
-
-        BaseDirective._themeChangeListener(instance.$loadStyles);
+                  BaseDirective._loadCoreStyles(instance, options);
+                  BaseDirective._loadThemeStyles(instance, options);
+              });
+        instance.$stopPreset = instance.preset() ? Base.watchStyle(instance.$attrSelector, () => BaseDirective._loadScopedThemeStyles(instance, { nonce: instance.$primevueConfig?.csp?.nonce })) : undefined;
     },
     _loadCoreStyles(instance = {}, useStyleOptions) {
         if (!Base.isStyleNameLoaded(instance.$style?.name) && instance.$style?.name) {
@@ -134,17 +144,11 @@ const BaseDirective = {
             instance.scopedStyleEl = scopedStyle.el;
         }
     },
-    _themeChangeListener(callback = () => {}) {
-        Base.clearLoadedStyleNames();
-        ThemeService.on('theme:change', callback);
-    },
-    _removeThemeListeners(instance = {}) {
-        ThemeService.off('theme:change', instance.$loadStyles);
-        instance.$loadStyles = undefined;
-    },
     _hook: (directiveName, hookName, el, binding, vnode, prevVnode) => {
-        const name = `on${toCapitalCase(hookName)}`;
         const config = BaseDirective._getConfig(binding, vnode);
+
+        if (!binding?.value?.pt && !config?.pt?.directives?.[directiveName]) return;
+        const name = `on${toCapitalCase(hookName)}`;
         const instance = el?.$instance;
         const selfHook = BaseDirective._usePT(instance, BaseDirective._getPT(binding?.value?.pt, directiveName), BaseDirective._getOptionValue, `hooks.${name}`);
         const defaultHook = BaseDirective._useDefaultPT(instance, config?.pt?.directives?.[directiveName], BaseDirective._getOptionValue, `hooks.${name}`);
@@ -159,73 +163,69 @@ const BaseDirective = {
     },
     _extend: (name, options = {}) => {
         const handleHook = (hook, el, binding, vnode, prevVnode) => {
-            el._$instances = el._$instances || {};
-
+            el._$instances ||= {};
             const config = BaseDirective._getConfig(binding, vnode);
-            const $prevInstance = el._$instances[name] || {};
-            const $options = isEmpty($prevInstance) ? { ...options, ...options?.methods } : {};
+            let instance = el._$instances[name];
 
-            el._$instances[name] = {
-                ...$prevInstance,
-                /* new instance variables to pass in directive methods */
-                $name: name,
-                $host: el,
-                $binding: binding,
-                $modifiers: binding?.modifiers,
-                $value: binding?.value,
-                $el: $prevInstance['$el'] || el || undefined,
-                $style: { classes: undefined, inlineStyles: undefined, load: () => {}, loadCSS: () => {}, loadStyle: () => {}, ...options?.style },
-                $primevueConfig: config,
-                $attrSelector: el.$pd?.[name]?.attrSelector,
-                /* computed instance variables */
-                defaultPT: () => BaseDirective._getPT(config?.pt, undefined, (value) => value?.directives?.[name]),
-                isUnstyled: () => (el._$instances[name]?.$binding?.value?.unstyled !== undefined ? el._$instances[name]?.$binding?.value?.unstyled : config?.unstyled),
-                theme: () => el._$instances[name]?.$primevueConfig?.theme,
-                preset: () => el._$instances[name]?.$binding?.value?.dt,
-                /* instance's methods */
-                ptm: (key = '', params = {}) => BaseDirective._getPTValue(el._$instances[name], el._$instances[name]?.$binding?.value?.pt, key, { ...params }),
-                ptmo: (obj = {}, key = '', params = {}) => BaseDirective._getPTValue(el._$instances[name], obj, key, params, false),
-                cx: (key = '', params = {}) => (!el._$instances[name]?.isUnstyled() ? BaseDirective._getOptionValue(el._$instances[name]?.$style?.classes, key, { ...params }) : undefined),
-                sx: (key = '', when = true, params = {}) => (when ? BaseDirective._getOptionValue(el._$instances[name]?.$style?.inlineStyles, key, { ...params }) : undefined),
-                ...$options
-            };
+            if (!instance) {
+                instance = el._$instances[name] = {
+                    $name: name,
+                    $host: el,
+                    $el: el,
+                    $style: { classes: undefined, inlineStyles: undefined, load: () => {}, loadCSS: () => {}, loadStyle: () => {}, ...options.style },
+                    $attrSelector: el.$pd[name].attrSelector,
+                    defaultPT: () => BaseDirective._getPT(instance.$primevueConfig?.pt, undefined, (value) => value?.directives?.[name]),
+                    isUnstyled: () => (instance.$value?.unstyled !== undefined ? instance.$value.unstyled : instance.$primevueConfig?.unstyled),
+                    theme: () => instance.$primevueConfig?.theme,
+                    preset: () => instance.$value?.dt,
+                    ptm: (key = '', params = {}) => BaseDirective._getPTValue(instance, instance.$value?.pt, key, { ...params }),
+                    ptmo: (obj = {}, key = '', params = {}) => BaseDirective._getPTValue(instance, obj, key, params, false),
+                    cx: (key = '', params = {}) => (!instance.isUnstyled() ? BaseDirective._getOptionValue(instance.$style.classes, key, { ...params }) : undefined),
+                    sx: (key = '', when = true, params = {}) => (when ? BaseDirective._getOptionValue(instance.$style.inlineStyles, key, { ...params }) : undefined),
+                    ...options,
+                    ...options.methods
+                };
+            }
 
-            el.$instance = el._$instances[name]; // pass instance data to hooks
+            instance.$binding = binding;
+            instance.$modifiers = binding?.modifiers;
+            instance.$value = binding?.value;
+            instance.$primevueConfig = config;
+            el.$instance = instance;
             el.$instance[hook]?.(el, binding, vnode, prevVnode); // handle hook in directive implementation
             el[`$${name}`] = el.$instance; // expose all options with $<directive_name>
             BaseDirective._hook(name, hook, el, binding, vnode, prevVnode); // handle hooks during directive uses (global and self-definition)
 
-            el.$pd ||= {};
-            el.$pd[name] = { ...el.$pd?.[name], name, instance: el._$instances[name] };
+            el.$pd[name].instance = instance;
         };
 
         const handleWatchers = (el) => {
             const instance = el._$instances[name];
             const watchers = instance?.watch;
 
-            const handleWatchConfig = ({ newValue, oldValue }) => watchers?.['config']?.call(instance, newValue, oldValue);
+            if (!watchers) return;
+            instance.$watchersCallback = {};
 
-            const handleWatchConfigRipple = ({ newValue, oldValue }) => watchers?.['config.ripple']?.call(instance, newValue, oldValue);
+            for (const key of ['config', 'config.ripple']) {
+                if (!watchers[key]) continue;
+                const event = key === 'config' ? 'config:change' : 'config:ripple:change';
 
-            instance.$watchersCallback = { config: handleWatchConfig, 'config.ripple': handleWatchConfigRipple };
+                const handle = ({ newValue, oldValue, config }) => {
+                    if (!config || config === instance.$primevueConfig) watchers[key].call(instance, newValue, oldValue);
+                };
 
-            // for 'config'
-            watchers?.['config']?.call(instance, instance?.$primevueConfig);
-            PrimeVueService.on('config:change', handleWatchConfig);
-
-            // for 'config.ripple'
-            watchers?.['config.ripple']?.call(instance, instance?.$primevueConfig?.ripple);
-            PrimeVueService.on('config:ripple:change', handleWatchConfigRipple);
+                instance.$watchersCallback[event] = handle;
+                watchers[key].call(instance, key === 'config' ? instance.$primevueConfig : instance.$primevueConfig?.ripple);
+                PrimeVueService.on(event, handle);
+            }
         };
 
         const stopWatchers = (el) => {
-            const watchers = el._$instances[name].$watchersCallback;
+            const instance = el._$instances[name];
 
-            if (watchers) {
-                PrimeVueService.off('config:change', watchers.config);
-                PrimeVueService.off('config:ripple:change', watchers['config.ripple']);
-                el._$instances[name].$watchersCallback = undefined;
-            }
+            if (!instance.$watchersCallback) return;
+            for (const [event, handle] of Object.entries(instance.$watchersCallback)) PrimeVueService.off(event, handle);
+            instance.$watchersCallback = undefined;
         };
 
         return {
@@ -235,24 +235,35 @@ const BaseDirective = {
                 handleHook('created', el, binding, vnode, prevVnode);
             },
             beforeMount: (el, binding, vnode, prevVnode) => {
-                BaseDirective._loadStyles(el.$pd[name]?.instance, binding, vnode);
+                const instance = el.$pd[name].instance;
+
+                BaseDirective._loadStyles(instance);
+                BaseDirective._watchStyles(instance);
                 handleHook('beforeMount', el, binding, vnode, prevVnode);
                 handleWatchers(el);
             },
             mounted: (el, binding, vnode, prevVnode) => {
-                BaseDirective._loadStyles(el.$pd[name]?.instance, binding, vnode);
                 handleHook('mounted', el, binding, vnode, prevVnode);
             },
             beforeUpdate: (el, binding, vnode, prevVnode) => {
+                const instance = el.$pd[name].instance;
+                const preset = instance.preset();
+                const unstyled = instance.isUnstyled();
+
                 handleHook('beforeUpdate', el, binding, vnode, prevVnode);
+
+                if (preset !== instance.preset() || unstyled !== instance.isUnstyled()) {
+                    BaseDirective._loadStyles(instance);
+                    BaseDirective._watchStyles(instance);
+                }
             },
             updated: (el, binding, vnode, prevVnode) => {
-                BaseDirective._loadStyles(el.$pd[name]?.instance, binding, vnode);
                 handleHook('updated', el, binding, vnode, prevVnode);
             },
             beforeUnmount: (el, binding, vnode, prevVnode) => {
                 stopWatchers(el);
-                BaseDirective._removeThemeListeners(el.$pd[name]?.instance);
+                el.$pd[name].instance.$stopStyle?.();
+                el.$pd[name].instance.$stopPreset?.();
                 handleHook('beforeUnmount', el, binding, vnode, prevVnode);
             },
             unmounted: (el, binding, vnode, prevVnode) => {

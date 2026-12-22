@@ -130,10 +130,13 @@
     </div>
 </template>
 
-<script>
-import { absolutePosition, addStyle, find, findSingle, focus, getFirstFocusableElement, getFocusableElements, getLastFocusableElement, getOuterWidth, isTouchDevice, relativePosition } from '@openuxkit/utils/dom';
+<script setup>
+import { absolutePosition, addStyle, find, findSingle, focus as _focus, getFirstFocusableElement, getFocusableElements, getLastFocusableElement, getOuterWidth, isTouchDevice, relativePosition } from '@openuxkit/utils/dom';
 import { isEmpty, isNotEmpty } from '@openuxkit/utils/object';
 import { ZIndex } from '@openuxkit/utils/zindex';
+import { toPlatformDirective, useRootElement } from '@openvue/core/platform';
+import { useComponent, useTemplateRefs } from '@openvue/core/usecomponent';
+import { useInput } from '@openvue/core/useinput';
 import { ConnectedOverlayScrollHandler, OverlayRegistry } from '@openvue/core/utils';
 import ChevronDownIcon from '@openvue/icons/chevrondown';
 import TimesIcon from '@openvue/icons/times';
@@ -142,441 +145,540 @@ import OverlayEventBus from 'openvue/overlayeventbus';
 import Portal from 'openvue/portal';
 import Ripple from 'openvue/ripple';
 import Tree from 'openvue/tree';
-import BaseTreeSelect from './BaseTreeSelect.vue';
+import TreeSelectStyle from 'openvue/treeselect/style';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, toRef, toRefs, watch } from 'vue';
+import { treeSelectProps, treeSelectEmits } from './BaseTreeSelect.js';
 
-export default {
-    name: 'TreeSelect',
-    extends: BaseTreeSelect,
-    inheritAttrs: false,
-    emits: ['before-show', 'before-hide', 'change', 'show', 'hide', 'node-select', 'node-unselect', 'node-expand', 'node-collapse', 'filter', 'focus', 'blur', 'update:expandedKeys'],
-    inject: {
-        $pcFluid: { default: null }
-    },
-    data() {
-        return {
-            focused: false,
-            overlayVisible: false,
-            d_expandedKeys: this.expandedKeys || {}
-        };
-    },
-    watch: {
-        modelValue: {
-            handler: function () {
-                if (!this.selfChange) {
-                    this.updateTreeState();
-                }
+defineOptions({ name: 'TreeSelect', inheritAttrs: false, components: { TSTree: Tree, Chip, Portal, ChevronDownIcon, TimesIcon } });
 
-                this.selfChange = false;
-            },
-            immediate: true
-        },
-        options() {
-            this.updateTreeState();
-        },
-        expandedKeys(value) {
-            this.d_expandedKeys = value;
-        }
-    },
-    outsideClickListener: null,
-    resizeListener: null,
-    scrollHandler: null,
-    overlay: null,
-    selfChange: false,
-    beforeUnmount() {
-        this.unbindOutsideClickListener();
-        this.unbindResizeListener();
-
-        if (this.scrollHandler) {
-            this.scrollHandler.destroy();
-            this.scrollHandler = null;
-        }
-
-        if (this.overlay) {
-            OverlayRegistry.unregister(this.overlay);
-            ZIndex.clear(this.overlay);
-            this.overlay = null;
-        }
-    },
-    mounted() {
-        this.updateTreeState();
-    },
-    methods: {
-        show() {
-            this.$emit('before-show');
-            this.overlayVisible = true;
-        },
-        hide() {
-            this.$emit('before-hide');
-            this.overlayVisible = false;
-            this.$refs.focusInput.focus();
-        },
-        onFocus(event) {
-            this.focused = true;
-            this.$emit('focus', event);
-        },
-        onBlur(event) {
-            this.focused = false;
-            this.$emit('blur', event);
-            this.formField.onBlur?.();
-        },
-        onClick(event) {
-            if (this.disabled) {
-                return;
-            }
-
-            if (event.target.tagName === 'INPUT' || event.target.getAttribute('data-pc-section') === 'clearicon' || event.target.closest('[data-pc-section="clearicon"]')) {
-                return;
-            } else if (!this.overlay || !this.overlay.contains(event.target)) {
-                if (this.overlayVisible) this.hide();
-                else this.show();
-
-                focus(this.$refs.focusInput);
-            }
-        },
-        onClearClick() {
-            this.onSelectionChange(null);
-        },
-        onSelectionChange(keys) {
-            this.selfChange = true;
-            this.writeValue(keys);
-            this.$emit('change', keys);
-        },
-        onNodeSelect(node) {
-            this.$emit('node-select', node);
-
-            if (this.selectionMode === 'single') {
-                this.hide();
-            }
-        },
-        onNodeUnselect(node) {
-            this.$emit('node-unselect', node);
-        },
-        onNodeToggle(keys) {
-            this.d_expandedKeys = keys;
-
-            this.$emit('update:expandedKeys', this.d_expandedKeys);
-        },
-        getSelectedItemsLabel() {
-            let pattern = /{(.*?)}/;
-            const selectedItemsLabel = this.selectedItemsLabel || this.$primevue.config.locale.selectionMessage;
-
-            if (pattern.test(selectedItemsLabel)) {
-                return selectedItemsLabel.replace(selectedItemsLabel.match(pattern)[0], Object.keys(this.d_value).length + '');
-            }
-
-            return selectedItemsLabel;
-        },
-        onFirstHiddenFocus(event) {
-            const focusableEl = event.relatedTarget === this.$refs.focusInput ? getFirstFocusableElement(this.overlay, ':not([data-p-hidden-focusable="true"])') : this.$refs.focusInput;
-
-            focus(focusableEl);
-        },
-        onLastHiddenFocus(event) {
-            const focusableEl = event.relatedTarget === this.$refs.focusInput ? getLastFocusableElement(this.overlay, ':not([data-p-hidden-focusable="true"])') : this.$refs.focusInput;
-
-            focus(focusableEl);
-        },
-        onKeyDown(event) {
-            switch (event.code) {
-                case 'ArrowDown':
-                    this.onArrowDownKey(event);
-                    break;
-
-                case 'Space':
-                case 'Enter':
-                case 'NumpadEnter':
-                    this.onEnterKey(event);
-                    break;
-
-                case 'Escape':
-                    this.onEscapeKey(event);
-                    break;
-
-                case 'Tab':
-                    this.onTabKey(event);
-                    break;
-
-                default:
-                    break;
-            }
-        },
-        onArrowDownKey(event) {
-            if (this.overlayVisible) return;
-
-            this.show();
-
-            this.$nextTick(() => {
-                const treeNodeEl = find(this.$refs.tree.$el, '[data-pc-section="treeitem"]');
-                const focusedElement = [...treeNodeEl].find((item) => item.getAttribute('tabindex') === '0');
-
-                focus(focusedElement);
-            });
-
-            event.preventDefault();
-        },
-        onEnterKey(event) {
-            if (this.overlayVisible) {
-                this.hide();
-            } else {
-                this.onArrowDownKey(event);
-            }
-
-            event.preventDefault();
-        },
-        onEscapeKey(event) {
-            if (this.overlayVisible) {
-                this.hide();
-                event.preventDefault();
-            }
-        },
-        onTabKey(event, pressedInInputText = false) {
-            if (!pressedInInputText) {
-                if (this.overlayVisible && this.hasFocusableElements()) {
-                    focus(this.$refs.firstHiddenFocusableElementOnOverlay);
-
-                    event.preventDefault();
-                }
-            }
-        },
-        hasFocusableElements() {
-            return getFocusableElements(this.overlay, ':not([data-p-hidden-focusable="true"])').length > 0;
-        },
-        onOverlayEnter(el) {
-            ZIndex.set('overlay', el, this.$primevue.config.zIndex.overlay);
-
-            addStyle(el, { position: 'absolute', top: '0' });
-            this.alignOverlay();
-            this.focus();
-
-            // Issue: #7508
-            this.$attrSelector && el.setAttribute(this.$attrSelector, '');
-
-            OverlayRegistry.register(el, this.$el);
-        },
-        onOverlayAfterEnter() {
-            this.bindOutsideClickListener();
-            this.bindScrollListener();
-            this.bindResizeListener();
-            this.scrollValueInView();
-            this.$emit('show');
-        },
-        onOverlayLeave(el) {
-            OverlayRegistry.unregister(el);
-            this.unbindOutsideClickListener();
-            this.unbindScrollListener();
-            this.unbindResizeListener();
-            this.$emit('hide');
-            this.overlay = null;
-        },
-        onOverlayAfterLeave(el) {
-            ZIndex.clear(el);
-        },
-        focus() {
-            let focusableElements = getFocusableElements(this.overlay);
-
-            if (focusableElements && focusableElements.length > 0) {
-                focusableElements[0].focus();
-            }
-        },
-        alignOverlay() {
-            if (this.appendTo === 'self') {
-                relativePosition(this.overlay, this.$el);
-            } else {
-                this.overlay.style.minWidth = getOuterWidth(this.$el) + 'px';
-                absolutePosition(this.overlay, this.$el);
-            }
-        },
-        bindOutsideClickListener() {
-            if (!this.outsideClickListener) {
-                this.outsideClickListener = (event) => {
-                    if (this.overlayVisible && this.isOutsideClicked(event) && !OverlayRegistry.isInside(event, this.overlay) && !OverlayRegistry.hasNestedOverlay(this.overlay)) {
-                        this.hide();
-                    }
-                };
-
-                document.addEventListener('click', this.outsideClickListener, true);
-            }
-        },
-        unbindOutsideClickListener() {
-            if (this.outsideClickListener) {
-                document.removeEventListener('click', this.outsideClickListener, true);
-                this.outsideClickListener = null;
-            }
-        },
-        bindScrollListener() {
-            if (!this.scrollHandler) {
-                this.scrollHandler = new ConnectedOverlayScrollHandler(this.$refs.container, () => {
-                    if (this.overlayVisible) {
-                        this.hide();
-                    }
-                });
-            }
-
-            this.scrollHandler.bindScrollListener();
-        },
-        unbindScrollListener() {
-            if (this.scrollHandler) {
-                this.scrollHandler.unbindScrollListener();
-            }
-        },
-        bindResizeListener() {
-            if (!this.resizeListener) {
-                this.resizeListener = () => {
-                    if (this.overlayVisible && !isTouchDevice()) {
-                        this.hide();
-                    }
-                };
-
-                window.addEventListener('resize', this.resizeListener);
-            }
-        },
-        unbindResizeListener() {
-            if (this.resizeListener) {
-                window.removeEventListener('resize', this.resizeListener);
-                this.resizeListener = null;
-            }
-        },
-        isOutsideClicked(event) {
-            return !(this.$el.isSameNode(event.target) || this.$el.contains(event.target) || (this.overlay && this.overlay.contains(event.target)));
-        },
-        overlayRef(el) {
-            this.overlay = el;
-        },
-        onOverlayClick(event) {
-            OverlayEventBus.emit('overlay-click', {
-                originalEvent: event,
-                target: this.$el
-            });
-        },
-        onOverlayKeydown(event) {
-            if (event.code === 'Escape') this.hide();
-        },
-        fillNodeMap(node, nodeMap) {
-            nodeMap[node.key] = node;
-
-            if (node.children && node.children.length > 0) {
-                node.children.forEach((children) => this.fillNodeMap(children, nodeMap));
-            }
-        },
-        isSelected(node, keys) {
-            return this.selectionMode === 'checkbox' ? keys[node?.key] && keys[node?.key].checked : keys[node?.key];
-        },
-        updateTreeState() {
-            let keys = { ...this.d_value };
-
-            if (keys && this.options && this.options.length > 0) {
-                this.updateTreeBranchState(null, null, keys);
-            }
-        },
-        updateTreeBranchState(node, path, keys) {
-            if (node) {
-                if (this.isSelected(node, keys)) {
-                    this.expandPath(path);
-                    delete keys[node.key];
-                }
-
-                if (Object.keys(keys).length && node.children) {
-                    for (let childNode of node.children) {
-                        path.push(node.key);
-                        this.updateTreeBranchState(childNode, path, keys);
-                    }
-                }
-            } else {
-                for (let childNode of this.options) {
-                    this.updateTreeBranchState(childNode, [], keys);
-                }
-            }
-        },
-        expandPath(path) {
-            if (path.length > 0) {
-                for (let key of path) {
-                    this.d_expandedKeys[key] = true;
-                }
-
-                this.d_expandedKeys = { ...this.d_expandedKeys };
-                this.$emit('update:expandedKeys', this.d_expandedKeys);
-            }
-        },
-        scrollValueInView() {
-            if (this.overlay) {
-                let selectedItem = findSingle(this.overlay, '[data-p-selected="true"]');
-
-                if (selectedItem) {
-                    selectedItem.scrollIntoView({ block: 'nearest', inline: 'start' });
-                }
-            }
-        }
-    },
-    computed: {
-        nodeMap() {
-            const nodeMap = {};
-
-            this.options?.forEach((node) => this.fillNodeMap(node, nodeMap));
-
-            return nodeMap;
-        },
-        selectedNodes() {
-            let selectedNodes = [];
-
-            if (this.d_value && this.options && this.options.length > 0) {
-                Object.keys(this.d_value).forEach((key) => {
-                    const node = this.nodeMap[key];
-
-                    if (this.isSelected(node, this.d_value)) {
-                        selectedNodes.push(node);
-                    }
-                });
-            }
-
-            return selectedNodes;
-        },
-        label() {
-            let value = this.selectedNodes;
-            let label;
-
-            if (value.length) {
-                if (isNotEmpty(this.maxSelectedLabels) && value.length > this.maxSelectedLabels) {
-                    label = this.getSelectedItemsLabel();
-                } else {
-                    label = value.map((node) => node.label).join(', ');
-                }
-            } else {
-                label = this.placeholder;
-            }
-
-            return label;
-        },
-        chipSelectedItems() {
-            return isNotEmpty(this.maxSelectedLabels) && this.d_value && Object.keys(this.d_value).length > this.maxSelectedLabels;
-        },
-        emptyMessageText() {
-            return this.emptyMessage || this.$primevue.config.locale.emptyMessage;
-        },
-        emptyValue() {
-            return !this.$filled;
-        },
-        emptyOptions() {
-            return !this.options || this.options.length === 0;
-        },
-        listId() {
-            return this.$id + '_list';
-        },
-        hasFluid() {
-            return isEmpty(this.fluid) ? !!this.$pcFluid : this.fluid;
-        },
-        isClearIconVisible() {
-            return this.showClear && this.d_value != null && isNotEmpty(this.options) && !this.disabled && !this.loading;
-        }
-    },
-    components: {
-        TSTree: Tree,
-        Chip,
-        Portal,
-        ChevronDownIcon,
-        TimesIcon
-    },
-    directives: {
-        ripple: Ripple
-    }
+const props = defineProps(treeSelectProps);
+const $state = reactive({});
+const emit = defineEmits(treeSelectEmits);
+const $base = useComponent({ name: 'TreeSelect', props, state: $state, style: TreeSelectStyle, provides: ['$pcTreeSelect'] });
+const { cx, ptm, ptmi, sx, $id, $attrSelector, getPrimeVue, register, finishSetup } = $base;
+const { formField, $filled, writeValue, $pcFluid } = useInput($base, props, emit, null);
+Object.assign($state, {
+    focused: false,
+    overlayVisible: false,
+    d_expandedKeys: props.expandedKeys || {}
+});
+const { focused, overlayVisible, d_expandedKeys } = toRefs($state);
+const d_value = toRef($state, 'd_value');
+const $refs = useTemplateRefs(['container', 'focusInput', 'clearIcon', 'firstHiddenFocusableElementOnOverlay', 'tree', 'lastHiddenFocusableElementOnOverlay']);
+const $el = useRootElement();
+const $fields = {
+    outsideClickListener: undefined,
+    resizeListener: undefined,
+    scrollHandler: undefined,
+    overlay: undefined,
+    selfChange: undefined
 };
+const vRipple = toPlatformDirective(Ripple);
+
+const nodeMap = computed(() => {
+    const nodeMap = {};
+
+    props.options?.forEach((node) => fillNodeMap(node, nodeMap));
+
+    return nodeMap;
+});
+const selectedNodes = computed(() => {
+    let selectedNodes = [];
+
+    if ($state.d_value && props.options && props.options.length > 0) {
+        Object.keys($state.d_value).forEach((key) => {
+            const node = nodeMap.value[key];
+
+            if (isSelected(node, $state.d_value)) {
+                selectedNodes.push(node);
+            }
+        });
+    }
+
+    return selectedNodes;
+});
+const label = computed(() => {
+    let value = selectedNodes.value;
+    let label;
+
+    if (value.length) {
+        if (isNotEmpty(props.maxSelectedLabels) && value.length > props.maxSelectedLabels) {
+            label = getSelectedItemsLabel();
+        } else {
+            label = value.map((node) => node.label).join(', ');
+        }
+    } else {
+        label = props.placeholder;
+    }
+
+    return label;
+});
+const chipSelectedItems = computed(() => {
+    return isNotEmpty(props.maxSelectedLabels) && $state.d_value && Object.keys($state.d_value).length > props.maxSelectedLabels;
+});
+const emptyMessageText = computed(() => {
+    return props.emptyMessage || getPrimeVue().config.locale.emptyMessage;
+});
+const emptyValue = computed(() => {
+    return !$filled.value;
+});
+const emptyOptions = computed(() => {
+    return !props.options || props.options.length === 0;
+});
+const listId = computed(() => {
+    return $id.value + '_list';
+});
+const hasFluid = computed(() => {
+    return isEmpty(props.fluid) ? !!$pcFluid : props.fluid;
+});
+const isClearIconVisible = computed(() => {
+    return props.showClear && $state.d_value != null && isNotEmpty(props.options) && !props.disabled && !props.loading;
+});
+
+function show() {
+    emit('before-show');
+    $state.overlayVisible = true;
+}
+
+function hide() {
+    emit('before-hide');
+    $state.overlayVisible = false;
+    $refs.focusInput.focus();
+}
+
+function onFocus(event) {
+    $state.focused = true;
+    emit('focus', event);
+}
+
+function onBlur(event) {
+    $state.focused = false;
+    emit('blur', event);
+    formField.value.onBlur?.();
+}
+
+function onClick(event) {
+    if (props.disabled) {
+        return;
+    }
+
+    if (event.target.tagName === 'INPUT' || event.target.getAttribute('data-pc-section') === 'clearicon' || event.target.closest('[data-pc-section="clearicon"]')) {
+        return;
+    } else if (!$fields.overlay || !$fields.overlay.contains(event.target)) {
+        if ($state.overlayVisible) hide();
+        else show();
+
+        _focus($refs.focusInput);
+    }
+}
+
+function onClearClick() {
+    onSelectionChange(null);
+}
+
+function onSelectionChange(keys) {
+    $fields.selfChange = true;
+    writeValue(keys);
+    emit('change', keys);
+}
+
+function onNodeSelect(node) {
+    emit('node-select', node);
+
+    if (props.selectionMode === 'single') {
+        hide();
+    }
+}
+
+function onNodeUnselect(node) {
+    emit('node-unselect', node);
+}
+
+function onNodeToggle(keys) {
+    $state.d_expandedKeys = keys;
+
+    emit('update:expandedKeys', $state.d_expandedKeys);
+}
+
+function getSelectedItemsLabel() {
+    let pattern = /{(.*?)}/;
+    const selectedItemsLabel = props.selectedItemsLabel || getPrimeVue().config.locale.selectionMessage;
+
+    if (pattern.test(selectedItemsLabel)) {
+        return selectedItemsLabel.replace(selectedItemsLabel.match(pattern)[0], Object.keys($state.d_value).length + '');
+    }
+
+    return selectedItemsLabel;
+}
+
+function onFirstHiddenFocus(event) {
+    const focusableEl = event.relatedTarget === $refs.focusInput ? getFirstFocusableElement($fields.overlay, ':not([data-p-hidden-focusable="true"])') : $refs.focusInput;
+
+    _focus(focusableEl);
+}
+
+function onLastHiddenFocus(event) {
+    const focusableEl = event.relatedTarget === $refs.focusInput ? getLastFocusableElement($fields.overlay, ':not([data-p-hidden-focusable="true"])') : $refs.focusInput;
+
+    _focus(focusableEl);
+}
+
+function onKeyDown(event) {
+    switch (event.code) {
+        case 'ArrowDown':
+            onArrowDownKey(event);
+            break;
+
+        case 'Space':
+        case 'Enter':
+        case 'NumpadEnter':
+            onEnterKey(event);
+            break;
+
+        case 'Escape':
+            onEscapeKey(event);
+            break;
+
+        case 'Tab':
+            onTabKey(event);
+            break;
+
+        default:
+            break;
+    }
+}
+
+function onArrowDownKey(event) {
+    if ($state.overlayVisible) return;
+
+    show();
+
+    nextTick(() => {
+        const treeNodeEl = find($refs.tree.$el, '[data-pc-section="treeitem"]');
+        const focusedElement = [...treeNodeEl].find((item) => item.getAttribute('tabindex') === '0');
+
+        _focus(focusedElement);
+    });
+
+    event.preventDefault();
+}
+
+function onEnterKey(event) {
+    if ($state.overlayVisible) {
+        hide();
+    } else {
+        onArrowDownKey(event);
+    }
+
+    event.preventDefault();
+}
+
+function onEscapeKey(event) {
+    if ($state.overlayVisible) {
+        hide();
+        event.preventDefault();
+    }
+}
+
+function onTabKey(event, pressedInInputText = false) {
+    if (!pressedInInputText) {
+        if ($state.overlayVisible && hasFocusableElements()) {
+            _focus($refs.firstHiddenFocusableElementOnOverlay);
+
+            event.preventDefault();
+        }
+    }
+}
+
+function hasFocusableElements() {
+    return getFocusableElements($fields.overlay, ':not([data-p-hidden-focusable="true"])').length > 0;
+}
+
+function onOverlayEnter(el) {
+    ZIndex.set('overlay', el, getPrimeVue().config.zIndex.overlay);
+
+    addStyle(el, { position: 'absolute', top: '0' });
+    alignOverlay();
+    focus();
+
+    // Issue: #7508
+    $attrSelector && el.setAttribute($attrSelector, '');
+
+    OverlayRegistry.register(el, $el.value);
+}
+
+function onOverlayAfterEnter() {
+    bindOutsideClickListener();
+    bindScrollListener();
+    bindResizeListener();
+    scrollValueInView();
+    emit('show');
+}
+
+function onOverlayLeave(el) {
+    OverlayRegistry.unregister(el);
+    unbindOutsideClickListener();
+    unbindScrollListener();
+    unbindResizeListener();
+    emit('hide');
+    $fields.overlay = null;
+}
+
+function onOverlayAfterLeave(el) {
+    ZIndex.clear(el);
+}
+
+function focus() {
+    let focusableElements = getFocusableElements($fields.overlay);
+
+    if (focusableElements && focusableElements.length > 0) {
+        focusableElements[0].focus();
+    }
+}
+
+function alignOverlay() {
+    if (props.appendTo === 'self') {
+        relativePosition($fields.overlay, $el.value);
+    } else {
+        $fields.overlay.style.minWidth = getOuterWidth($el.value) + 'px';
+        absolutePosition($fields.overlay, $el.value);
+    }
+}
+
+function bindOutsideClickListener() {
+    if (!$fields.outsideClickListener) {
+        $fields.outsideClickListener = (event) => {
+            if ($state.overlayVisible && isOutsideClicked(event) && !OverlayRegistry.isInside(event, $fields.overlay) && !OverlayRegistry.hasNestedOverlay($fields.overlay)) {
+                hide();
+            }
+        };
+
+        document.addEventListener('click', $fields.outsideClickListener, true);
+    }
+}
+
+function unbindOutsideClickListener() {
+    if ($fields.outsideClickListener) {
+        document.removeEventListener('click', $fields.outsideClickListener, true);
+        $fields.outsideClickListener = null;
+    }
+}
+
+function bindScrollListener() {
+    if (!$fields.scrollHandler) {
+        $fields.scrollHandler = new ConnectedOverlayScrollHandler($refs.container, () => {
+            if ($state.overlayVisible) {
+                hide();
+            }
+        });
+    }
+
+    $fields.scrollHandler.bindScrollListener();
+}
+
+function unbindScrollListener() {
+    if ($fields.scrollHandler) {
+        $fields.scrollHandler.unbindScrollListener();
+    }
+}
+
+function bindResizeListener() {
+    if (!$fields.resizeListener) {
+        $fields.resizeListener = () => {
+            if ($state.overlayVisible && !isTouchDevice()) {
+                hide();
+            }
+        };
+
+        window.addEventListener('resize', $fields.resizeListener);
+    }
+}
+
+function unbindResizeListener() {
+    if ($fields.resizeListener) {
+        window.removeEventListener('resize', $fields.resizeListener);
+        $fields.resizeListener = null;
+    }
+}
+
+function isOutsideClicked(event) {
+    return !($el.value.isSameNode(event.target) || $el.value.contains(event.target) || ($fields.overlay && $fields.overlay.contains(event.target)));
+}
+
+function overlayRef(el) {
+    $fields.overlay = el;
+}
+
+function onOverlayClick(event) {
+    OverlayEventBus.emit('overlay-click', {
+        originalEvent: event,
+        target: $el.value
+    });
+}
+
+function onOverlayKeydown(event) {
+    if (event.code === 'Escape') hide();
+}
+
+function fillNodeMap(node, nodeMap) {
+    nodeMap[node.key] = node;
+
+    if (node.children && node.children.length > 0) {
+        node.children.forEach((children) => fillNodeMap(children, nodeMap));
+    }
+}
+
+function isSelected(node, keys) {
+    return props.selectionMode === 'checkbox' ? keys[node?.key] && keys[node?.key].checked : keys[node?.key];
+}
+
+function updateTreeState() {
+    let keys = { ...$state.d_value };
+
+    if (keys && props.options && props.options.length > 0) {
+        updateTreeBranchState(null, null, keys);
+    }
+}
+
+function updateTreeBranchState(node, path, keys) {
+    if (node) {
+        if (isSelected(node, keys)) {
+            expandPath(path);
+            delete keys[node.key];
+        }
+
+        if (Object.keys(keys).length && node.children) {
+            for (let childNode of node.children) {
+                path.push(node.key);
+                updateTreeBranchState(childNode, path, keys);
+            }
+        }
+    } else {
+        for (let childNode of props.options) {
+            updateTreeBranchState(childNode, [], keys);
+        }
+    }
+}
+
+function expandPath(path) {
+    if (path.length > 0) {
+        for (let key of path) {
+            $state.d_expandedKeys[key] = true;
+        }
+
+        $state.d_expandedKeys = { ...$state.d_expandedKeys };
+        emit('update:expandedKeys', $state.d_expandedKeys);
+    }
+}
+
+function scrollValueInView() {
+    if ($fields.overlay) {
+        let selectedItem = findSingle($fields.overlay, '[data-p-selected="true"]');
+
+        if (selectedItem) {
+            selectedItem.scrollIntoView({ block: 'nearest', inline: 'start' });
+        }
+    }
+}
+
+register({
+    nodeMap,
+    selectedNodes,
+    label,
+    chipSelectedItems,
+    emptyMessageText,
+    emptyValue,
+    emptyOptions,
+    listId,
+    hasFluid,
+    isClearIconVisible,
+    show,
+    hide,
+    onFocus,
+    onBlur,
+    onClick,
+    onClearClick,
+    onSelectionChange,
+    onNodeSelect,
+    onNodeUnselect,
+    onNodeToggle,
+    getSelectedItemsLabel,
+    onFirstHiddenFocus,
+    onLastHiddenFocus,
+    onKeyDown,
+    onArrowDownKey,
+    onEnterKey,
+    onEscapeKey,
+    onTabKey,
+    hasFocusableElements,
+    onOverlayEnter,
+    onOverlayAfterEnter,
+    onOverlayLeave,
+    onOverlayAfterLeave,
+    focus,
+    alignOverlay,
+    bindOutsideClickListener,
+    unbindOutsideClickListener,
+    bindScrollListener,
+    unbindScrollListener,
+    bindResizeListener,
+    unbindResizeListener,
+    isOutsideClicked,
+    overlayRef,
+    onOverlayClick,
+    onOverlayKeydown,
+    fillNodeMap,
+    isSelected,
+    updateTreeState,
+    updateTreeBranchState,
+    expandPath,
+    scrollValueInView,
+    $fields
+});
+
+watch(
+    () => props.modelValue,
+    () => {
+        if (!$fields.selfChange) {
+            updateTreeState();
+        }
+
+        $fields.selfChange = false;
+    },
+    { immediate: true }
+);
+watch(
+    () => props.options,
+    () => {
+        updateTreeState();
+    }
+);
+watch(
+    () => props.expandedKeys,
+    (value) => {
+        $state.d_expandedKeys = value;
+    }
+);
+
+finishSetup();
+
+onMounted(() => {
+    updateTreeState();
+});
+onBeforeUnmount(() => {
+    unbindOutsideClickListener();
+    unbindResizeListener();
+
+    if ($fields.scrollHandler) {
+        $fields.scrollHandler.destroy();
+        $fields.scrollHandler = null;
+    }
+
+    if ($fields.overlay) {
+        OverlayRegistry.unregister($fields.overlay);
+        ZIndex.clear($fields.overlay);
+        $fields.overlay = null;
+    }
+});
+defineExpose({ show, hide });
 </script>

@@ -6,11 +6,11 @@
         />
     </svg>
 </template>
-<script>
-import BaseIcon from '@openvue/icons/baseicon';
+<script setup>
+import { baseIconProps, useIcon } from '@openvue/icons/useicon';
 
-export default {
-    name: 'ChevronLeftIcon',
-    extends: BaseIcon
-};
+defineOptions({ name: 'ChevronLeftIcon' });
+
+const props = defineProps(baseIconProps);
+const { pti } = useIcon({ name: 'ChevronLeftIcon', props });
 </script>

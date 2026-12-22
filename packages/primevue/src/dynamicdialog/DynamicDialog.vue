@@ -12,67 +12,72 @@
     </template>
 </template>
 
-<script>
+<script setup>
 import { uuid } from '@openuxkit/utils';
+import { useComponent } from '@openvue/core/usecomponent';
 import Dialog from 'openvue/dialog';
+import DynamicDialogStyle from 'openvue/dynamicdialog/style';
 import DynamicDialogEventBus from 'openvue/dynamicdialogeventbus';
-import BaseDynamicDialog from './BaseDynamicDialog.vue';
+import { onBeforeUnmount, onMounted, reactive, toRefs } from 'vue';
+import { dynamicDialogProps } from './BaseDynamicDialog.js';
 
-export default {
-    name: 'DynamicDialog',
-    extends: BaseDynamicDialog,
-    inheritAttrs: false,
-    data() {
-        return {
-            instanceMap: {}
-        };
-    },
-    openListener: null,
-    closeListener: null,
-    currentInstance: null,
-    mounted() {
-        this.openListener = ({ instance }) => {
-            const key = uuid() + '_dynamic_dialog';
+defineOptions({ name: 'DynamicDialog', inheritAttrs: false, components: { DDialog: Dialog } });
 
-            instance.visible = true;
-            instance.key = key;
-            this.instanceMap[key] = instance;
-        };
-
-        this.closeListener = ({ instance, params }) => {
-            const key = instance.key;
-            const currentInstance = this.instanceMap[key];
-
-            if (currentInstance) {
-                currentInstance.visible = false;
-                currentInstance.options.onClose && currentInstance.options.onClose({ data: params, type: 'config-close' });
-
-                this.currentInstance = currentInstance;
-            }
-        };
-
-        DynamicDialogEventBus.on('open', this.openListener);
-        DynamicDialogEventBus.on('close', this.closeListener);
-    },
-    beforeUnmount() {
-        DynamicDialogEventBus.off('open', this.openListener);
-        DynamicDialogEventBus.off('close', this.closeListener);
-    },
-    methods: {
-        onDialogHide(instance) {
-            !this.currentInstance && instance.options.onClose && instance.options.onClose({ type: 'dialog-close' });
-        },
-        onDialogAfterHide(instance) {
-            this.currentInstance && delete this.currentInstance;
-            this.currentInstance = null;
-            delete this.instanceMap[instance.key];
-        },
-        getTemplateItems(template) {
-            return Array.isArray(template) ? template : [template];
-        }
-    },
-    components: {
-        DDialog: Dialog
-    }
+const props = defineProps(dynamicDialogProps);
+const $state = reactive({});
+const { finishSetup } = useComponent({ name: 'DynamicDialog', props, state: $state, style: DynamicDialogStyle, provides: ['$pcDynamicDialog'] });
+Object.assign($state, {
+    instanceMap: {}
+});
+const { instanceMap } = toRefs($state);
+const $fields = {
+    openListener: undefined,
+    closeListener: undefined,
+    currentInstance: undefined
 };
+
+function onDialogHide(instance) {
+    !$fields.currentInstance && instance.options.onClose && instance.options.onClose({ type: 'dialog-close' });
+}
+
+function onDialogAfterHide(instance) {
+    $fields.currentInstance && delete $fields.currentInstance;
+    $fields.currentInstance = null;
+    delete $state.instanceMap[instance.key];
+}
+
+function getTemplateItems(template) {
+    return Array.isArray(template) ? template : [template];
+}
+
+finishSetup({ onDialogHide, onDialogAfterHide, getTemplateItems, $fields });
+
+onMounted(() => {
+    $fields.openListener = ({ instance }) => {
+        const key = uuid() + '_dynamic_dialog';
+
+        instance.visible = true;
+        instance.key = key;
+        $state.instanceMap[key] = instance;
+    };
+
+    $fields.closeListener = ({ instance, params }) => {
+        const key = instance.key;
+        const currentInstance = $state.instanceMap[key];
+
+        if (currentInstance) {
+            currentInstance.visible = false;
+            currentInstance.options.onClose && currentInstance.options.onClose({ data: params, type: 'config-close' });
+
+            $fields.currentInstance = currentInstance;
+        }
+    };
+
+    DynamicDialogEventBus.on('open', $fields.openListener);
+    DynamicDialogEventBus.on('close', $fields.closeListener);
+});
+onBeforeUnmount(() => {
+    DynamicDialogEventBus.off('open', $fields.openListener);
+    DynamicDialogEventBus.off('close', $fields.closeListener);
+});
 </script>

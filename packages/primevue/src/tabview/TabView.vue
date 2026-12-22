@@ -90,282 +90,338 @@
     </div>
 </template>
 
-<script>
+<script setup>
 import { findSingle, focus, getAttribute, getOffset, getWidth } from '@openuxkit/utils/dom';
+import { toPlatformDirective } from '@openvue/core/platform';
+import { useComponent, useTemplateRefs } from '@openvue/core/usecomponent';
 import ChevronLeftIcon from '@openvue/icons/chevronleft';
 import ChevronRightIcon from '@openvue/icons/chevronright';
 import Ripple from 'openvue/ripple';
-import { mergeProps } from 'vue';
-import BaseTabView from './BaseTabView.vue';
+import TabViewStyle from 'openvue/tabview/style';
+import { computed, mergeProps, onMounted, onUpdated, provide, reactive, toRefs, watch } from 'vue';
+import { tabViewProps, tabViewEmits } from './BaseTabView.js';
 
-export default {
-    name: 'TabView',
-    extends: BaseTabView,
-    inheritAttrs: false,
-    emits: ['update:activeIndex', 'tab-change', 'tab-click'],
-    data() {
-        return {
-            d_activeIndex: this.activeIndex,
-            isPrevButtonDisabled: true,
-            isNextButtonDisabled: false
-        };
-    },
-    watch: {
-        activeIndex(newValue) {
-            this.d_activeIndex = newValue;
+defineOptions({ name: 'TabView', inheritAttrs: false, components: { ChevronLeftIcon, ChevronRightIcon } });
 
-            this.scrollInView({ index: newValue });
-        }
-    },
-    mounted() {
-        console.warn('Deprecated since v4. Use Tabs component instead.');
+const props = defineProps(tabViewProps);
+const $state = reactive({});
+const emit = defineEmits(tabViewEmits);
+const { cx, ptm, ptmi, ptmo, $id, instance, $slots, getPrimeVue, register, finishSetup } = useComponent({ name: 'TabView', props, state: $state, style: TabViewStyle, provides: ['$pcTabView'] });
+Object.assign($state, {
+    d_activeIndex: props.activeIndex,
+    isPrevButtonDisabled: true,
+    isNextButtonDisabled: false
+});
+const { d_activeIndex, isPrevButtonDisabled, isNextButtonDisabled } = toRefs($state);
+const $refs = useTemplateRefs(['prevBtn', 'content', 'nav', 'inkbar', 'nextBtn']);
+const vRipple = toPlatformDirective(Ripple);
 
-        this.updateInkBar();
-        this.scrollable && this.updateButtonState();
-    },
-    updated() {
-        this.updateInkBar();
-        this.scrollable && this.updateButtonState();
-    },
-    methods: {
-        isTabPanel(child) {
-            return child.type.name === 'TabPanel';
-        },
-        isTabActive(index) {
-            return this.d_activeIndex === index;
-        },
-        getTabProp(tab, name) {
-            return tab.props ? tab.props[name] : undefined;
-        },
-        getKey(tab, index) {
-            return this.getTabProp(tab, 'header') || index;
-        },
-        getTabHeaderActionId(index) {
-            return `${this.$id}_${index}_header_action`;
-        },
-        getTabContentId(index) {
-            return `${this.$id}_${index}_content`;
-        },
-        getTabPT(tab, key, index) {
-            const count = this.tabs.length;
-            const tabMetaData = {
-                props: tab.props,
-                parent: {
-                    instance: this,
-                    props: this.$props,
-                    state: this.$data
-                },
-                context: {
-                    index,
-                    count,
-                    first: index === 0,
-                    last: index === count - 1,
-                    active: this.isTabActive(index)
+const tabs = computed(() => {
+    return ($slots.default?.() ?? []).reduce((tabs, child) => {
+        if (isTabPanel(child)) {
+            tabs.push(child);
+        } else if (child.children && child.children instanceof Array) {
+            child.children.forEach((nestedChild) => {
+                if (isTabPanel(nestedChild)) {
+                    tabs.push(nestedChild);
                 }
-            };
-
-            return mergeProps(this.ptm(`tabpanel.${key}`, { tabpanel: tabMetaData }), this.ptm(`tabpanel.${key}`, tabMetaData), this.ptmo(this.getTabProp(tab, 'pt'), key, tabMetaData));
-        },
-        onScroll(event) {
-            this.scrollable && this.updateButtonState();
-
-            event.preventDefault();
-        },
-        onPrevButtonClick() {
-            const content = this.$refs.content;
-            const width = getWidth(content);
-            const pos = content.scrollLeft - width;
-
-            content.scrollLeft = pos <= 0 ? 0 : pos;
-        },
-        onNextButtonClick() {
-            const content = this.$refs.content;
-            const width = getWidth(content) - this.getVisibleButtonWidths();
-            const pos = content.scrollLeft + width;
-            const lastPos = content.scrollWidth - width;
-
-            content.scrollLeft = pos >= lastPos ? lastPos : pos;
-        },
-        onTabClick(event, tab, index) {
-            this.changeActiveIndex(event, tab, index);
-            this.$emit('tab-click', { originalEvent: event, index });
-        },
-        onTabKeyDown(event, tab, index) {
-            switch (event.code) {
-                case 'ArrowLeft':
-                    this.onTabArrowLeftKey(event);
-                    break;
-
-                case 'ArrowRight':
-                    this.onTabArrowRightKey(event);
-                    break;
-
-                case 'Home':
-                    this.onTabHomeKey(event);
-                    break;
-
-                case 'End':
-                    this.onTabEndKey(event);
-                    break;
-
-                case 'PageDown':
-                    this.onPageDownKey(event);
-                    break;
-
-                case 'PageUp':
-                    this.onPageUpKey(event);
-                    break;
-
-                case 'Enter':
-                case 'NumpadEnter':
-                case 'Space':
-                    this.onTabEnterKey(event, tab, index);
-                    break;
-
-                default:
-                    break;
-            }
-        },
-        onTabArrowRightKey(event) {
-            const nextHeaderAction = this.findNextHeaderAction(event.target.parentElement);
-
-            nextHeaderAction ? this.changeFocusedTab(event, nextHeaderAction) : this.onTabHomeKey(event);
-            event.preventDefault();
-        },
-        onTabArrowLeftKey(event) {
-            const prevHeaderAction = this.findPrevHeaderAction(event.target.parentElement);
-
-            prevHeaderAction ? this.changeFocusedTab(event, prevHeaderAction) : this.onTabEndKey(event);
-            event.preventDefault();
-        },
-        onTabHomeKey(event) {
-            const firstHeaderAction = this.findFirstHeaderAction();
-
-            this.changeFocusedTab(event, firstHeaderAction);
-            event.preventDefault();
-        },
-        onTabEndKey(event) {
-            const lastHeaderAction = this.findLastHeaderAction();
-
-            this.changeFocusedTab(event, lastHeaderAction);
-            event.preventDefault();
-        },
-        onPageDownKey(event) {
-            this.scrollInView({ index: this.$refs.nav.children.length - 2 });
-            event.preventDefault();
-        },
-        onPageUpKey(event) {
-            this.scrollInView({ index: 0 });
-            event.preventDefault();
-        },
-        onTabEnterKey(event, tab, index) {
-            this.changeActiveIndex(event, tab, index);
-
-            event.preventDefault();
-        },
-        findNextHeaderAction(tabElement, selfCheck = false) {
-            const headerElement = selfCheck ? tabElement : tabElement.nextElementSibling;
-
-            return headerElement
-                ? getAttribute(headerElement, 'data-p-disabled') || getAttribute(headerElement, 'data-pc-section') === 'inkbar'
-                    ? this.findNextHeaderAction(headerElement)
-                    : findSingle(headerElement, '[data-pc-section="headeraction"]')
-                : null;
-        },
-        findPrevHeaderAction(tabElement, selfCheck = false) {
-            const headerElement = selfCheck ? tabElement : tabElement.previousElementSibling;
-
-            return headerElement
-                ? getAttribute(headerElement, 'data-p-disabled') || getAttribute(headerElement, 'data-pc-section') === 'inkbar'
-                    ? this.findPrevHeaderAction(headerElement)
-                    : findSingle(headerElement, '[data-pc-section="headeraction"]')
-                : null;
-        },
-        findFirstHeaderAction() {
-            return this.findNextHeaderAction(this.$refs.nav.firstElementChild, true);
-        },
-        findLastHeaderAction() {
-            return this.findPrevHeaderAction(this.$refs.nav.lastElementChild, true);
-        },
-        changeActiveIndex(event, tab, index) {
-            if (!this.getTabProp(tab, 'disabled') && this.d_activeIndex !== index) {
-                this.d_activeIndex = index;
-
-                this.$emit('update:activeIndex', index);
-                this.$emit('tab-change', { originalEvent: event, index });
-
-                this.scrollInView({ index });
-            }
-        },
-        changeFocusedTab(event, element) {
-            if (element) {
-                focus(element);
-                this.scrollInView({ element });
-
-                if (this.selectOnFocus) {
-                    const index = parseInt(element.parentElement.dataset.pcIndex, 10);
-                    const tab = this.tabs[index];
-
-                    this.changeActiveIndex(event, tab, index);
-                }
-            }
-        },
-        scrollInView({ element, index = -1 }) {
-            const currentElement = element || this.$refs.nav.children[index];
-
-            if (currentElement) {
-                currentElement.scrollIntoView && currentElement.scrollIntoView({ block: 'nearest' });
-            }
-        },
-        updateInkBar() {
-            let tabHeader = this.$refs.nav.children[this.d_activeIndex];
-
-            this.$refs.inkbar.style.width = getWidth(tabHeader) + 'px';
-            this.$refs.inkbar.style.left = getOffset(tabHeader).left - getOffset(this.$refs.nav).left + 'px';
-        },
-        updateButtonState() {
-            const content = this.$refs.content;
-            const { scrollLeft, scrollWidth } = content;
-            const width = getWidth(content);
-
-            this.isPrevButtonDisabled = scrollLeft === 0;
-            this.isNextButtonDisabled = parseInt(scrollLeft) === scrollWidth - width;
-        },
-        getVisibleButtonWidths() {
-            const { prevBtn, nextBtn } = this.$refs;
-
-            return [prevBtn, nextBtn].reduce((acc, el) => (el ? acc + getWidth(el) : acc), 0);
+            });
         }
-    },
-    computed: {
-        tabs() {
-            return this.$slots.default().reduce((tabs, child) => {
-                if (this.isTabPanel(child)) {
-                    tabs.push(child);
-                } else if (child.children && child.children instanceof Array) {
-                    child.children.forEach((nestedChild) => {
-                        if (this.isTabPanel(nestedChild)) {
-                            tabs.push(nestedChild);
-                        }
-                    });
-                }
 
-                return tabs;
-            }, []);
+        return tabs;
+    }, []);
+});
+const prevButtonAriaLabel = computed(() => {
+    return getPrimeVue().config.locale.aria ? getPrimeVue().config.locale.aria.previous : undefined;
+});
+const nextButtonAriaLabel = computed(() => {
+    return getPrimeVue().config.locale.aria ? getPrimeVue().config.locale.aria.next : undefined;
+});
+
+function isTabPanel(child) {
+    return child.type.name === 'TabPanel';
+}
+
+function isTabActive(index) {
+    return $state.d_activeIndex === index;
+}
+
+function getTabProp(tab, name) {
+    return tab.props ? tab.props[name] : undefined;
+}
+
+function getKey(tab, index) {
+    return getTabProp(tab, 'header') || index;
+}
+
+function getTabHeaderActionId(index) {
+    return `${$id.value}_${index}_header_action`;
+}
+
+function getTabContentId(index) {
+    return `${$id.value}_${index}_content`;
+}
+
+function getTabPT(tab, key, index) {
+    const count = tabs.value.length;
+    const tabMetaData = {
+        props: tab.props,
+        parent: {
+            instance: instance,
+            props: props,
+            state: $state
         },
-        prevButtonAriaLabel() {
-            return this.$primevue.config.locale.aria ? this.$primevue.config.locale.aria.previous : undefined;
-        },
-        nextButtonAriaLabel() {
-            return this.$primevue.config.locale.aria ? this.$primevue.config.locale.aria.next : undefined;
+        context: {
+            index,
+            count,
+            first: index === 0,
+            last: index === count - 1,
+            active: isTabActive(index)
         }
-    },
-    directives: {
-        ripple: Ripple
-    },
-    components: {
-        ChevronLeftIcon,
-        ChevronRightIcon
+    };
+
+    return mergeProps(ptm(`tabpanel.${key}`, { tabpanel: tabMetaData }), ptm(`tabpanel.${key}`, tabMetaData), ptmo(getTabProp(tab, 'pt'), key, tabMetaData));
+}
+
+function onScroll(event) {
+    props.scrollable && updateButtonState();
+
+    event.preventDefault();
+}
+
+function onPrevButtonClick() {
+    const content = $refs.content;
+    const width = getWidth(content);
+    const pos = content.scrollLeft - width;
+
+    content.scrollLeft = pos <= 0 ? 0 : pos;
+}
+
+function onNextButtonClick() {
+    const content = $refs.content;
+    const width = getWidth(content) - getVisibleButtonWidths();
+    const pos = content.scrollLeft + width;
+    const lastPos = content.scrollWidth - width;
+
+    content.scrollLeft = pos >= lastPos ? lastPos : pos;
+}
+
+function onTabClick(event, tab, index) {
+    changeActiveIndex(event, tab, index);
+    emit('tab-click', { originalEvent: event, index });
+}
+
+function onTabKeyDown(event, tab, index) {
+    switch (event.code) {
+        case 'ArrowLeft':
+            onTabArrowLeftKey(event);
+            break;
+
+        case 'ArrowRight':
+            onTabArrowRightKey(event);
+            break;
+
+        case 'Home':
+            onTabHomeKey(event);
+            break;
+
+        case 'End':
+            onTabEndKey(event);
+            break;
+
+        case 'PageDown':
+            onPageDownKey(event);
+            break;
+
+        case 'PageUp':
+            onPageUpKey(event);
+            break;
+
+        case 'Enter':
+        case 'NumpadEnter':
+        case 'Space':
+            onTabEnterKey(event, tab, index);
+            break;
+
+        default:
+            break;
     }
-};
+}
+
+function onTabArrowRightKey(event) {
+    const nextHeaderAction = findNextHeaderAction(event.target.parentElement);
+
+    nextHeaderAction ? changeFocusedTab(event, nextHeaderAction) : onTabHomeKey(event);
+    event.preventDefault();
+}
+
+function onTabArrowLeftKey(event) {
+    const prevHeaderAction = findPrevHeaderAction(event.target.parentElement);
+
+    prevHeaderAction ? changeFocusedTab(event, prevHeaderAction) : onTabEndKey(event);
+    event.preventDefault();
+}
+
+function onTabHomeKey(event) {
+    const firstHeaderAction = findFirstHeaderAction();
+
+    changeFocusedTab(event, firstHeaderAction);
+    event.preventDefault();
+}
+
+function onTabEndKey(event) {
+    const lastHeaderAction = findLastHeaderAction();
+
+    changeFocusedTab(event, lastHeaderAction);
+    event.preventDefault();
+}
+
+function onPageDownKey(event) {
+    scrollInView({ index: $refs.nav.children.length - 2 });
+    event.preventDefault();
+}
+
+function onPageUpKey(event) {
+    scrollInView({ index: 0 });
+    event.preventDefault();
+}
+
+function onTabEnterKey(event, tab, index) {
+    changeActiveIndex(event, tab, index);
+
+    event.preventDefault();
+}
+
+function findNextHeaderAction(tabElement, selfCheck = false) {
+    const headerElement = selfCheck ? tabElement : tabElement.nextElementSibling;
+
+    return headerElement ? (getAttribute(headerElement, 'data-p-disabled') || getAttribute(headerElement, 'data-pc-section') === 'inkbar' ? findNextHeaderAction(headerElement) : findSingle(headerElement, '[data-pc-section="headeraction"]')) : null;
+}
+
+function findPrevHeaderAction(tabElement, selfCheck = false) {
+    const headerElement = selfCheck ? tabElement : tabElement.previousElementSibling;
+
+    return headerElement ? (getAttribute(headerElement, 'data-p-disabled') || getAttribute(headerElement, 'data-pc-section') === 'inkbar' ? findPrevHeaderAction(headerElement) : findSingle(headerElement, '[data-pc-section="headeraction"]')) : null;
+}
+
+function findFirstHeaderAction() {
+    return findNextHeaderAction($refs.nav.firstElementChild, true);
+}
+
+function findLastHeaderAction() {
+    return findPrevHeaderAction($refs.nav.lastElementChild, true);
+}
+
+function changeActiveIndex(event, tab, index) {
+    if (!getTabProp(tab, 'disabled') && $state.d_activeIndex !== index) {
+        $state.d_activeIndex = index;
+
+        emit('update:activeIndex', index);
+        emit('tab-change', { originalEvent: event, index });
+
+        scrollInView({ index });
+    }
+}
+
+function changeFocusedTab(event, element) {
+    if (element) {
+        focus(element);
+        scrollInView({ element });
+
+        if (props.selectOnFocus) {
+            const index = parseInt(element.parentElement.dataset.pcIndex, 10);
+            const tab = tabs.value[index];
+
+            changeActiveIndex(event, tab, index);
+        }
+    }
+}
+
+function scrollInView({ element, index = -1 }) {
+    const currentElement = element || $refs.nav.children[index];
+
+    if (currentElement) {
+        currentElement.scrollIntoView && currentElement.scrollIntoView({ block: 'nearest' });
+    }
+}
+
+function updateInkBar() {
+    let tabHeader = $refs.nav.children[$state.d_activeIndex];
+
+    $refs.inkbar.style.width = getWidth(tabHeader) + 'px';
+    $refs.inkbar.style.left = getOffset(tabHeader).left - getOffset($refs.nav).left + 'px';
+}
+
+function updateButtonState() {
+    const content = $refs.content;
+    const { scrollLeft, scrollWidth } = content;
+    const width = getWidth(content);
+
+    $state.isPrevButtonDisabled = scrollLeft === 0;
+    $state.isNextButtonDisabled = parseInt(scrollLeft) === scrollWidth - width;
+}
+
+function getVisibleButtonWidths() {
+    const { prevBtn, nextBtn } = $refs;
+
+    return [prevBtn, nextBtn].reduce((acc, el) => (el ? acc + getWidth(el) : acc), 0);
+}
+
+register({
+    tabs,
+    prevButtonAriaLabel,
+    nextButtonAriaLabel,
+    isTabPanel,
+    isTabActive,
+    getTabProp,
+    getKey,
+    getTabHeaderActionId,
+    getTabContentId,
+    getTabPT,
+    onScroll,
+    onPrevButtonClick,
+    onNextButtonClick,
+    onTabClick,
+    onTabKeyDown,
+    onTabArrowRightKey,
+    onTabArrowLeftKey,
+    onTabHomeKey,
+    onTabEndKey,
+    onPageDownKey,
+    onPageUpKey,
+    onTabEnterKey,
+    findNextHeaderAction,
+    findPrevHeaderAction,
+    findFirstHeaderAction,
+    findLastHeaderAction,
+    changeActiveIndex,
+    changeFocusedTab,
+    scrollInView,
+    updateInkBar,
+    updateButtonState,
+    getVisibleButtonWidths
+});
+
+provide('$pcTabs', undefined);
+watch(
+    () => props.activeIndex,
+    (newValue) => {
+        $state.d_activeIndex = newValue;
+
+        scrollInView({ index: newValue });
+    }
+);
+
+finishSetup();
+
+onMounted(() => {
+    console.warn('Deprecated since v4. Use Tabs component instead.');
+
+    updateInkBar();
+    props.scrollable && updateButtonState();
+});
+onUpdated(() => {
+    updateInkBar();
+    props.scrollable && updateButtonState();
+});
 </script>

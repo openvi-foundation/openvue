@@ -9,11 +9,11 @@
     </svg>
 </template>
 
-<script>
-import BaseIcon from '@openvue/icons/baseicon';
+<script setup>
+import { baseIconProps, useIcon } from '@openvue/icons/useicon';
 
-export default {
-    name: 'UndoIcon',
-    extends: BaseIcon
-};
+defineOptions({ name: 'UndoIcon' });
+
+const props = defineProps(baseIconProps);
+const { pti } = useIcon({ name: 'UndoIcon', props });
 </script>

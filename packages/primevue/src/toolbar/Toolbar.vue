@@ -12,12 +12,15 @@
     </div>
 </template>
 
-<script>
-import BaseToolbar from './BaseToolbar.vue';
+<script setup>
+import { useComponent } from '@openvue/core/usecomponent';
+import ToolbarStyle from 'openvue/toolbar/style';
+import { toolbarProps } from './BaseToolbar.js';
 
-export default {
-    name: 'Toolbar',
-    extends: BaseToolbar,
-    inheritAttrs: false
-};
+defineOptions({ name: 'Toolbar', inheritAttrs: false });
+
+const props = defineProps(toolbarProps);
+const { cx, ptm, ptmi, finishSetup } = useComponent({ name: 'Toolbar', props, style: ToolbarStyle, provides: ['$pcToolbar'] });
+
+finishSetup();
 </script>

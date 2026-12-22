@@ -638,6 +638,11 @@ export interface CascadeSelectEmitsOptions {
 
 export declare type CascadeSelectEmits = EmitFn<CascadeSelectEmitsOptions>;
 
+export interface CascadeSelectMethods {
+    show(isFocus?: boolean): void;
+    hide(isFocus?: boolean): void;
+}
+
 /**
  * **PrimeVue - CascadeSelect**
  *
@@ -650,11 +655,11 @@ export declare type CascadeSelectEmits = EmitFn<CascadeSelectEmitsOptions>;
  * @group Component
  *
  */
-declare const CascadeSelect: DefineComponent<CascadeSelectProps, CascadeSelectSlots, CascadeSelectEmits>;
+declare const CascadeSelect: DefineComponent<CascadeSelectProps, CascadeSelectSlots, CascadeSelectEmits, CascadeSelectMethods>;
 
 declare module 'vue' {
     export interface GlobalComponents {
-        CascadeSelect: DefineComponent<CascadeSelectProps, CascadeSelectSlots, CascadeSelectEmits>;
+        CascadeSelect: DefineComponent<CascadeSelectProps, CascadeSelectSlots, CascadeSelectEmits, CascadeSelectMethods>;
     }
 }
 

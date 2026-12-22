@@ -110,6 +110,6 @@
         "@openuxkit/themes": "catalog:"
     },
     "engines": {
-        "node": ">=12.11.0"
+        "node": ">=18.0.0"
     }
 }

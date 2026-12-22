@@ -4,12 +4,15 @@
     </div>
 </template>
 
-<script>
-import BaseStepPanels from './BaseStepPanels.vue';
+<script setup>
+import { useComponent } from '@openvue/core/usecomponent';
+import StepPanelsStyle from 'openvue/steppanels/style';
+import { stepPanelsProps } from './BaseStepPanels.js';
 
-export default {
-    name: 'StepPanels',
-    extends: BaseStepPanels,
-    inheritAttrs: false
-};
+defineOptions({ name: 'StepPanels', inheritAttrs: false });
+
+const props = defineProps(stepPanelsProps);
+const { cx, ptmi, finishSetup } = useComponent({ name: 'StepPanels', props, style: StepPanelsStyle, provides: ['$pcStepPanels'] });
+
+finishSetup();
 </script>

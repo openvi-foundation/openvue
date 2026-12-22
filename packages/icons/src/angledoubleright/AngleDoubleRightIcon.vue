@@ -8,11 +8,11 @@
         />
     </svg>
 </template>
-<script>
-import BaseIcon from '@openvue/icons/baseicon';
+<script setup>
+import { baseIconProps, useIcon } from '@openvue/icons/useicon';
 
-export default {
-    name: 'AngleDoubleRightIcon',
-    extends: BaseIcon
-};
+defineOptions({ name: 'AngleDoubleRightIcon' });
+
+const props = defineProps(baseIconProps);
+const { pti } = useIcon({ name: 'AngleDoubleRightIcon', props });
 </script>

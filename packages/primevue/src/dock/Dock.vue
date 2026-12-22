@@ -4,57 +4,61 @@
     </div>
 </template>
 
-<script>
-import BaseDock from './BaseDock.vue';
+<script setup>
+import { useComponent } from '@openvue/core/usecomponent';
+import DockStyle from 'openvue/dock/style';
+import { computed, onBeforeUnmount, onMounted, reactive, toRefs } from 'vue';
+import { dockProps } from './BaseDock.js';
 import DockSub from './DockSub.vue';
 
-export default {
-    name: 'Dock',
-    extends: BaseDock,
-    inheritAttrs: false,
-    matchMediaListener: null,
-    data() {
-        return {
-            query: null,
-            queryMatches: false
-        };
-    },
-    mounted() {
-        this.bindMatchMediaListener();
-    },
-    beforeUnmount() {
-        this.unbindMatchMediaListener();
-    },
-    methods: {
-        bindMatchMediaListener() {
-            if (!this.matchMediaListener) {
-                const query = matchMedia(`(max-width: ${this.breakpoint})`);
+defineOptions({ name: 'Dock', inheritAttrs: false, components: { DockSub } });
 
-                this.query = query;
-                this.queryMatches = query.matches;
-
-                this.matchMediaListener = () => {
-                    this.queryMatches = query.matches;
-                    this.mobileActive = false;
-                };
-
-                this.query.addEventListener('change', this.matchMediaListener);
-            }
-        },
-        unbindMatchMediaListener() {
-            if (this.matchMediaListener) {
-                this.query.removeEventListener('change', this.matchMediaListener);
-                this.matchMediaListener = null;
-            }
-        }
-    },
-    computed: {
-        containerClass() {
-            return [this.class, this.cx('root')];
-        }
-    },
-    components: {
-        DockSub
-    }
+const props = defineProps(dockProps);
+const $state = reactive({});
+const { cx, ptmi, finishSetup } = useComponent({ name: 'Dock', props, state: $state, style: DockStyle, provides: ['$pcDock'] });
+Object.assign($state, {
+    query: null,
+    queryMatches: false
+});
+const { query, queryMatches } = toRefs($state);
+const $fields = {
+    matchMediaListener: undefined,
+    mobileActive: undefined
 };
+
+const containerClass = computed(() => {
+    return [props.class, cx('root')];
+});
+
+function bindMatchMediaListener() {
+    if (!$fields.matchMediaListener) {
+        const query = matchMedia(`(max-width: ${props.breakpoint})`);
+
+        $state.query = query;
+        $state.queryMatches = query.matches;
+
+        $fields.matchMediaListener = () => {
+            $state.queryMatches = query.matches;
+            $fields.mobileActive = false;
+        };
+
+        $state.query.addEventListener('change', $fields.matchMediaListener);
+    }
+}
+
+function unbindMatchMediaListener() {
+    if ($fields.matchMediaListener) {
+        $state.query.removeEventListener('change', $fields.matchMediaListener);
+        $fields.matchMediaListener = null;
+    }
+}
+
+finishSetup({ containerClass, bindMatchMediaListener, unbindMatchMediaListener, $fields });
+
+onMounted(() => {
+    bindMatchMediaListener();
+});
+onBeforeUnmount(() => {
+    unbindMatchMediaListener();
+});
 </script>

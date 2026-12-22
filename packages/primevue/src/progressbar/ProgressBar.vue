@@ -9,33 +9,36 @@
     </div>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
-import BaseProgressBar from './BaseProgressBar.vue';
+import { useComponent } from '@openvue/core/usecomponent';
+import ProgressBarStyle from 'openvue/progressbar/style';
+import { computed } from 'vue';
+import { progressBarProps } from './BaseProgressBar.js';
 
-export default {
-    name: 'ProgressBar',
-    extends: BaseProgressBar,
-    inheritAttrs: false,
-    computed: {
-        progressStyle() {
-            return {
-                width: this.value + '%',
-                display: 'flex'
-            };
-        },
-        indeterminate() {
-            return this.mode === 'indeterminate';
-        },
-        determinate() {
-            return this.mode === 'determinate';
-        },
-        dataP() {
-            return cn({
-                determinate: this.determinate,
-                indeterminate: this.indeterminate
-            });
-        }
-    }
-};
+defineOptions({ name: 'ProgressBar', inheritAttrs: false });
+
+const props = defineProps(progressBarProps);
+const { cx, ptm, ptmi, finishSetup } = useComponent({ name: 'ProgressBar', props, style: ProgressBarStyle, provides: ['$pcProgressBar'] });
+
+const progressStyle = computed(() => {
+    return {
+        width: props.value + '%',
+        display: 'flex'
+    };
+});
+const indeterminate = computed(() => {
+    return props.mode === 'indeterminate';
+});
+const determinate = computed(() => {
+    return props.mode === 'determinate';
+});
+const dataP = computed(() => {
+    return cn({
+        determinate: determinate.value,
+        indeterminate: indeterminate.value
+    });
+});
+
+finishSetup({ progressStyle, indeterminate, determinate, dataP });
 </script>

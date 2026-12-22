@@ -1,5 +1,7 @@
 export * from '@openuxkit/utils';
 
+export declare function hasOwn(obj: object, key: PropertyKey): boolean;
+
 export declare class ConnectedOverlayScrollHandler {
     constructor(element: any, listener?: () => void);
     bindScrollListener(): void;

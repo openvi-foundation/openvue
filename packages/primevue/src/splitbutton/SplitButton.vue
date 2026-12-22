@@ -33,7 +33,7 @@
             :disabled="disabled"
             aria-haspopup="true"
             :aria-expanded="isExpanded"
-            :aria-controls="isExpanded ?  $id + '_overlay' : undefined"
+            :aria-controls="isExpanded ? $id + '_overlay' : undefined"
             @click="onDropdownButtonClick"
             @keydown="onDropdownKeydown"
             :severity="severity"
@@ -62,66 +62,70 @@
     </div>
 </template>
 
-<script>
+<script setup>
 import { isEmpty } from '@openuxkit/utils/object';
+import { useRootElement } from '@openvue/core/platform';
+import { useComponent, useTemplateRefs } from '@openvue/core/usecomponent';
 import ChevronDownIcon from '@openvue/icons/chevrondown';
 import Button from 'openvue/button';
+import SplitButtonStyle from 'openvue/splitbutton/style';
 import TieredMenu from 'openvue/tieredmenu';
-import BaseSplitButton from './BaseSplitButton.vue';
+import { computed, inject, reactive, toRefs, watch } from 'vue';
+import { splitButtonProps, splitButtonEmits } from './BaseSplitButton.js';
 
-export default {
-    name: 'SplitButton',
-    extends: BaseSplitButton,
-    inheritAttrs: false,
-    emits: ['click'],
-    inject: {
-        $pcFluid: { default: null }
-    },
-    data() {
-        return {
-            isExpanded: false
-        };
-    },
-    mounted() {
-        this.$watch('$refs.menu.visible', (newValue) => {
-            this.isExpanded = newValue;
-        });
-    },
-    methods: {
-        onDropdownButtonClick(event) {
-            if (event) {
-                event.preventDefault();
-            }
+defineOptions({ name: 'SplitButton', inheritAttrs: false, components: { PVSButton: Button, PVSMenu: TieredMenu, ChevronDownIcon } });
 
-            this.$refs.menu.toggle({ currentTarget: this.$el, relatedTarget: this.$refs.button.$el });
-            this.isExpanded = this.$refs.menu.visible;
-        },
-        onDropdownKeydown(event) {
-            if (event.code === 'ArrowDown' || event.code === 'ArrowUp') {
-                this.onDropdownButtonClick();
-                event.preventDefault();
-            }
-        },
-        onDefaultButtonClick(event) {
-            if (this.isExpanded) {
-                this.$refs.menu.hide(event);
-            }
+const props = defineProps(splitButtonProps);
+const $state = reactive({});
+const emit = defineEmits(splitButtonEmits);
+const { cx, ptm, ptmi, $id, register, finishSetup } = useComponent({ name: 'SplitButton', props, state: $state, style: SplitButtonStyle, provides: ['$pcSplitButton'] });
+Object.assign($state, {
+    isExpanded: false
+});
+const { isExpanded } = toRefs($state);
+const $refs = useTemplateRefs(['button', 'menu']);
+const $el = useRootElement();
+const $pcFluid = inject('$pcFluid', null);
 
-            this.$emit('click', event);
-        }
-    },
-    computed: {
-        containerClass() {
-            return [this.cx('root'), this.class];
-        },
-        hasFluid() {
-            return isEmpty(this.fluid) ? !!this.$pcFluid : this.fluid;
-        }
-    },
-    components: {
-        PVSButton: Button,
-        PVSMenu: TieredMenu,
-        ChevronDownIcon: ChevronDownIcon
+const containerClass = computed(() => {
+    return [cx('root'), props.class];
+});
+const hasFluid = computed(() => {
+    return isEmpty(props.fluid) ? !!$pcFluid : props.fluid;
+});
+
+function onDropdownButtonClick(event) {
+    if (event) {
+        event.preventDefault();
     }
-};
+
+    $refs.menu.toggle({ currentTarget: $el.value, relatedTarget: $refs.button.$el });
+    $state.isExpanded = $refs.menu.visible;
+}
+
+function onDropdownKeydown(event) {
+    if (event.code === 'ArrowDown' || event.code === 'ArrowUp') {
+        onDropdownButtonClick();
+        event.preventDefault();
+    }
+}
+
+function onDefaultButtonClick(event) {
+    if ($state.isExpanded) {
+        $refs.menu.hide(event);
+    }
+
+    emit('click', event);
+}
+
+register({ $pcFluid, containerClass, hasFluid, onDropdownButtonClick, onDropdownKeydown, onDefaultButtonClick });
+
+watch(
+    () => $refs.menu?.visible,
+    (newValue) => {
+        $state.isExpanded = newValue;
+    }
+);
+
+finishSetup();
 </script>

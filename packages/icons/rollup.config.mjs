@@ -53,8 +53,7 @@ const BABEL_PLUGIN_OPTIONS = {
     exclude: 'node_modules/**',
     presets: ['@babel/preset-env'],
     plugins: [],
-    skipPreflightCheck: true,
-    babelHelpers: 'runtime',
+    babelHelpers: 'bundled',
     babelrc: false
 };
 
@@ -77,7 +76,8 @@ const TERSER_PLUGIN_OPTIONS = {
     }
 };
 
-const PLUGINS = [vue(), postcss(POSTCSS_PLUGIN_OPTIONS), babel(BABEL_PLUGIN_OPTIONS)];
+const ESM_PLUGINS = [vue(), postcss(POSTCSS_PLUGIN_OPTIONS)];
+const PLUGINS = [...ESM_PLUGINS, babel(BABEL_PLUGIN_OPTIONS)];
 
 const ENTRY = {
     entries: [],
@@ -116,7 +116,7 @@ const ENTRY = {
             ENTRY.entries.push({
                 onwarn: ENTRY.onwarn,
                 input,
-                plugins: [...PLUGINS, minify && terser(TERSER_PLUGIN_OPTIONS)],
+                plugins: [...ESM_PLUGINS, minify && terser(TERSER_PLUGIN_OPTIONS)],
                 external: EXTERNALS,
                 inlineDynamicImports: true,
                 output: [

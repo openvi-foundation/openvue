@@ -10,8 +10,7 @@
                     <div v-if="$slots.default" :class="cx('text')" :data-p="dataP" v-bind="ptm('text')">
                         <slot></slot>
                     </div>
-                    <button v-if="closable" v-ripple :class="cx('closeButton')" :aria-label="closeAriaLabel" type="button" @click="close($event)" :data-p="dataP"
-                        v-bind="{ ...closeButtonProps, ...ptm('closeButton') }">
+                    <button v-if="closable" v-ripple :class="cx('closeButton')" :aria-label="closeAriaLabel" type="button" @click="close($event)" :data-p="dataP" v-bind="{ ...closeButtonProps, ...ptm('closeButton') }">
                         <slot name="closeicon">
                             <i v-if="closeIcon" :class="[cx('closeIcon'), closeIcon]" :data-p="dataP" v-bind="ptm('closeIcon')" />
                             <TimesIcon v-else :class="[cx('closeIcon'), closeIcon]" :data-p="dataP" v-bind="ptm('closeIcon')" />
@@ -23,55 +22,56 @@
     </transition>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
+import { toPlatformDirective } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
 import TimesIcon from '@openvue/icons/times';
+import MessageStyle from 'openvue/message/style';
 import Ripple from 'openvue/ripple';
-import BaseMessage from './BaseMessage.vue';
+import { computed, onMounted, reactive, toRefs } from 'vue';
+import { messageProps, messageEmits } from './BaseMessage.js';
 
-export default {
-    name: 'Message',
-    extends: BaseMessage,
-    inheritAttrs: false,
-    emits: ['close', 'life-end'],
-    timeout: null,
-    data() {
-        return {
-            visible: true
-        };
-    },
-    mounted() {
-        if (this.life) {
-            setTimeout(() => {
-                this.visible = false;
-                this.$emit('life-end');
-            }, this.life);
-        }
-    },
-    methods: {
-        close(event) {
-            this.visible = false;
-            this.$emit('close', event);
-        }
-    },
-    computed: {
-        closeAriaLabel() {
-            return this.$primevue.config.locale.aria ? this.$primevue.config.locale.aria.close : undefined;
-        },
-        dataP() {
-            return cn({
-                outlined: this.variant === 'outlined',
-                simple: this.variant === 'simple',
-                [this.severity]: this.severity,
-                [this.size]: this.size
-            });
-        }
-    },
-    directives: {
-        ripple: Ripple
-    },
-    components: {
-        TimesIcon
-    }
+defineOptions({ name: 'Message', inheritAttrs: false, components: { TimesIcon } });
+
+const props = defineProps(messageProps);
+const $state = reactive({});
+const emit = defineEmits(messageEmits);
+const { cx, ptm, ptmi, getPrimeVue, finishSetup } = useComponent({ name: 'Message', props, state: $state, style: MessageStyle, provides: ['$pcMessage'] });
+Object.assign($state, {
+    visible: true
+});
+const { visible } = toRefs($state);
+const $fields = {
+    timeout: undefined
 };
+const vRipple = toPlatformDirective(Ripple);
+
+const closeAriaLabel = computed(() => {
+    return getPrimeVue().config.locale.aria ? getPrimeVue().config.locale.aria.close : undefined;
+});
+const dataP = computed(() => {
+    return cn({
+        outlined: props.variant === 'outlined',
+        simple: props.variant === 'simple',
+        [props.severity]: props.severity,
+        [props.size]: props.size
+    });
+});
+
+function close(event) {
+    $state.visible = false;
+    emit('close', event);
+}
+
+finishSetup({ closeAriaLabel, dataP, close, $fields });
+
+onMounted(() => {
+    if (props.life) {
+        setTimeout(() => {
+            $state.visible = false;
+            emit('life-end');
+        }, props.life);
+    }
+});
 </script>

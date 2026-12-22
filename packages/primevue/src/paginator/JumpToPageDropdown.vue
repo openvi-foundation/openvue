@@ -17,39 +17,31 @@
     </JTPSelect>
 </template>
 
-<script>
-import BaseComponent from '@openvue/core/basecomponent';
+<script setup>
+import { useComponent } from '@openvue/core/usecomponent';
 import Select from 'openvue/select';
+import { computed } from 'vue';
+import { jumpToPageDropdownProps, jumpToPageDropdownEmits } from './BaseJumpToPageDropdown.js';
 
-export default {
-    name: 'JumpToPageDropdown',
-    hostName: 'Paginator',
-    extends: BaseComponent,
-    emits: ['page-change'],
-    props: {
-        page: Number,
-        pageCount: Number,
-        disabled: Boolean,
-        templates: null
-    },
-    methods: {
-        onChange(value) {
-            this.$emit('page-change', value);
-        }
-    },
-    computed: {
-        pageOptions() {
-            let opts = [];
+defineOptions({ name: 'JumpToPageDropdown', components: { JTPSelect: Select } });
 
-            for (let i = 0; i < this.pageCount; i++) {
-                opts.push({ label: String(i + 1), value: i });
-            }
+const props = defineProps(jumpToPageDropdownProps);
+const emit = defineEmits(jumpToPageDropdownEmits);
+const { cx, ptm, finishSetup } = useComponent({ name: 'JumpToPageDropdown', props, hostName: 'Paginator' });
 
-            return opts;
-        }
-    },
-    components: {
-        JTPSelect: Select
+const pageOptions = computed(() => {
+    let opts = [];
+
+    for (let i = 0; i < props.pageCount; i++) {
+        opts.push({ label: String(i + 1), value: i });
     }
-};
+
+    return opts;
+});
+
+function onChange(value) {
+    emit('page-change', value);
+}
+
+finishSetup({ pageOptions, onChange });
 </script>

@@ -22,101 +22,108 @@
     </div>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
 import { equals, resolveFieldData } from '@openuxkit/utils/object';
+import { toPlatformDirective } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
+import { useEditableHolder } from '@openvue/core/useeditableholder';
 import Ripple from 'openvue/ripple';
+import SelectButtonStyle from 'openvue/selectbutton/style';
 import ToggleButton from 'openvue/togglebutton';
-import BaseSelectButton from './BaseSelectButton.vue';
+import { computed } from 'vue';
+import { selectButtonProps, selectButtonEmits } from './BaseSelectButton.js';
 
-export default {
-    name: 'SelectButton',
-    extends: BaseSelectButton,
-    inheritAttrs: false,
-    emits: ['change'],
-    methods: {
-        getOptionLabel(option) {
-            return this.optionLabel ? resolveFieldData(option, this.optionLabel) : option;
-        },
-        getOptionValue(option) {
-            return this.optionValue ? resolveFieldData(option, this.optionValue) : option;
-        },
-        getOptionRenderKey(option) {
-            return this.dataKey ? resolveFieldData(option, this.dataKey) : this.getOptionLabel(option);
-        },
-        isOptionDisabled(option) {
-            return this.optionDisabled ? resolveFieldData(option, this.optionDisabled) : false;
-        },
-        isOptionReadonly(option) {
-            if (this.allowEmpty) return false;
+defineOptions({ name: 'SelectButton', inheritAttrs: false, components: { ToggleButton } });
 
-            let selected = this.isSelected(option);
+const props = defineProps(selectButtonProps);
+const emit = defineEmits(selectButtonEmits);
+const $base = useComponent({ name: 'SelectButton', props, style: SelectButtonStyle, provides: ['$pcSelectButton'] });
+const { cx, ptm, ptmi, finishSetup, state: $state } = $base;
+const { $invalid, writeValue } = useEditableHolder($base, props, emit);
+const vRipple = toPlatformDirective(Ripple);
 
-            if (this.multiple) {
-                return selected && this.d_value.length === 1;
-            } else {
-                return selected;
-            }
-        },
-        onOptionSelect(event, option, index) {
-            if (this.disabled || this.isOptionDisabled(option) || this.isOptionReadonly(option)) {
-                return;
-            }
+const equalityKey = computed(() => {
+    return props.optionValue ? null : props.dataKey;
+});
+const dataP = computed(() => {
+    return cn({
+        invalid: $invalid.value
+    });
+});
 
-            let selected = this.isSelected(option);
-            let optionValue = this.getOptionValue(option);
-            let newValue;
+function getOptionLabel(option) {
+    return props.optionLabel ? resolveFieldData(option, props.optionLabel) : option;
+}
 
-            if (this.multiple) {
-                if (selected) {
-                    newValue = this.d_value.filter((val) => !equals(val, optionValue, this.equalityKey));
-                    if (!this.allowEmpty && newValue.length === 0) return;
-                } else {
-                    newValue = this.d_value ? [...this.d_value, optionValue] : [optionValue];
-                }
-            } else {
-                if (selected && !this.allowEmpty) return;
-                newValue = selected ? null : optionValue;
-            }
+function getOptionValue(option) {
+    return props.optionValue ? resolveFieldData(option, props.optionValue) : option;
+}
 
-            this.writeValue(newValue, event);
-            this.$emit('change', { originalEvent: event, value: newValue });
-        },
-        isSelected(option) {
-            let selected = false;
-            let optionValue = this.getOptionValue(option);
+function getOptionRenderKey(option) {
+    return props.dataKey ? resolveFieldData(option, props.dataKey) : getOptionLabel(option);
+}
 
-            if (this.multiple) {
-                if (this.d_value) {
-                    for (let val of this.d_value) {
-                        if (equals(val, optionValue, this.equalityKey)) {
-                            selected = true;
-                            break;
-                        }
-                    }
-                }
-            } else {
-                selected = equals(this.d_value, optionValue, this.equalityKey);
-            }
+function isOptionDisabled(option) {
+    return props.optionDisabled ? resolveFieldData(option, props.optionDisabled) : false;
+}
 
-            return selected;
-        }
-    },
-    computed: {
-        equalityKey() {
-            return this.optionValue ? null : this.dataKey;
-        },
-        dataP() {
-            return cn({
-                invalid: this.$invalid
-            });
-        }
-    },
-    directives: {
-        ripple: Ripple
-    },
-    components: {
-        ToggleButton
+function isOptionReadonly(option) {
+    if (props.allowEmpty) return false;
+
+    let selected = isSelected(option);
+
+    if (props.multiple) {
+        return selected && $state.d_value.length === 1;
+    } else {
+        return selected;
     }
-};
+}
+
+function onOptionSelect(event, option, index) {
+    if (props.disabled || isOptionDisabled(option) || isOptionReadonly(option)) {
+        return;
+    }
+
+    let selected = isSelected(option);
+    let optionValue = getOptionValue(option);
+    let newValue;
+
+    if (props.multiple) {
+        if (selected) {
+            newValue = $state.d_value.filter((val) => !equals(val, optionValue, equalityKey.value));
+            if (!props.allowEmpty && newValue.length === 0) return;
+        } else {
+            newValue = $state.d_value ? [...$state.d_value, optionValue] : [optionValue];
+        }
+    } else {
+        if (selected && !props.allowEmpty) return;
+        newValue = selected ? null : optionValue;
+    }
+
+    writeValue(newValue, event);
+    emit('change', { originalEvent: event, value: newValue });
+}
+
+function isSelected(option) {
+    let selected = false;
+    let optionValue = getOptionValue(option);
+
+    if (props.multiple) {
+        if ($state.d_value) {
+            for (let val of $state.d_value) {
+                if (equals(val, optionValue, equalityKey.value)) {
+                    selected = true;
+                    break;
+                }
+            }
+        }
+    } else {
+        selected = equals($state.d_value, optionValue, equalityKey.value);
+    }
+
+    return selected;
+}
+
+finishSetup({ equalityKey, dataP, getOptionLabel, getOptionValue, getOptionRenderKey, isOptionDisabled, isOptionReadonly, onOptionSelect, isSelected });
 </script>

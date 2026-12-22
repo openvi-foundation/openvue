@@ -40,10 +40,11 @@
     </td>
 </template>
 
-<script>
+<script setup>
 import { getNextElementSibling, getOuterWidth, getPreviousElementSibling } from '@openuxkit/utils/dom';
-import { resolveFieldData } from '@openuxkit/utils/object';
-import BaseComponent from '@openvue/core/basecomponent';
+import { resolveFieldData as _resolveFieldData } from '@openuxkit/utils/object';
+import { toPlatformDirective, useRenderParent, useRootElement } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
 import { getVNodeProp } from '@openvue/core/utils';
 import CheckIcon from '@openvue/icons/check';
 import ChevronDownIcon from '@openvue/icons/chevrondown';
@@ -52,189 +53,140 @@ import MinusIcon from '@openvue/icons/minus';
 import SpinnerIcon from '@openvue/icons/spinner';
 import Checkbox from 'openvue/checkbox';
 import Ripple from 'openvue/ripple';
-import { mergeProps } from 'vue';
+import { computed, mergeProps, onMounted, onUpdated, reactive, toRefs } from 'vue';
+import { bodyCellProps, bodyCellEmits } from './BaseBodyCell.js';
 
-export default {
-    name: 'BodyCell',
-    hostName: 'TreeTable',
-    extends: BaseComponent,
-    emits: ['node-toggle', 'checkbox-toggle'],
-    props: {
-        node: {
-            type: Object,
-            default: null
+defineOptions({ name: 'BodyCell', components: { Checkbox, ChevronRightIcon, ChevronDownIcon, CheckIcon, MinusIcon, SpinnerIcon } });
+
+const props = defineProps(bodyCellProps);
+const $state = reactive({});
+const emit = defineEmits(bodyCellEmits);
+const { cx, ptm, ptmo, $parentInstance, instance, finishSetup } = useComponent({ name: 'BodyCell', props, state: $state, hostName: 'TreeTable' });
+Object.assign($state, {
+    styleObject: {}
+});
+const { styleObject } = toRefs($state);
+const $el = useRootElement();
+const vRipple = toPlatformDirective(Ripple);
+
+const containerClass = computed(() => {
+    return [columnProp('bodyClass'), columnProp('class'), cx('bodyCell')];
+});
+const containerStyle = computed(() => {
+    let bodyStyle = columnProp('bodyStyle');
+    let columnStyle = columnProp('style');
+
+    return columnProp('frozen') ? [columnStyle, bodyStyle, $state.styleObject] : [columnStyle, bodyStyle];
+});
+const togglerStyle = computed(() => {
+    return {
+        marginLeft: props.level * props.indentation + 'rem',
+        visibility: props.leaf ? 'hidden' : 'visible'
+    };
+});
+const checkboxSelectionMode = computed(() => {
+    return props.selectionMode === 'checkbox';
+});
+
+function toggle() {
+    emit('node-toggle', props.node);
+}
+
+function columnProp(prop) {
+    return getVNodeProp(props.column, prop);
+}
+
+const renderParent = useRenderParent();
+
+function getColumnPT(key) {
+    const columnMetaData = {
+        props: props.column.props,
+        parent: {
+            instance: instance,
+            props: props,
+            state: $state
         },
-        column: {
-            type: Object,
-            default: null
-        },
-        level: {
-            type: Number,
-            default: 0
-        },
-        indentation: {
-            type: Number,
-            default: 1
-        },
-        leaf: {
-            type: Boolean,
-            default: false
-        },
-        expanded: {
-            type: Boolean,
-            default: false
-        },
-        selectionMode: {
-            type: String,
-            default: null
-        },
-        checked: {
-            type: Boolean,
-            default: false
-        },
-        partialChecked: {
-            type: Boolean,
-            default: false
-        },
-        templates: {
-            type: Object,
-            default: null
-        },
-        index: {
-            type: Number,
-            default: null
-        },
-        loadingMode: {
-            type: String,
-            default: 'mask'
+        context: {
+            index: props.index,
+            selectable: $parentInstance.rowHover || $parentInstance.rowSelectionMode,
+            selected: renderParent()?.selected,
+            frozen: columnProp('frozen'),
+            scrollable: $parentInstance.scrollable,
+            showGridlines: $parentInstance.showGridlines,
+            size: $parentInstance?.size,
+            node: props.node
         }
-    },
-    data() {
-        return {
-            styleObject: {}
-        };
-    },
-    mounted() {
-        if (this.columnProp('frozen')) {
-            this.updateStickyPosition();
+    };
+
+    return mergeProps(ptm(`column.${key}`, { column: columnMetaData }), ptm(`column.${key}`, columnMetaData), ptmo(getColumnProp(), key, columnMetaData));
+}
+
+function getColumnProp() {
+    return props.column.props && props.column.props.pt ? props.column.props.pt : undefined; //@todo
+}
+
+function getColumnCheckboxPT(key) {
+    const columnMetaData = {
+        props: props.column.props,
+        parent: {
+            instance: instance,
+            props: props,
+            state: $state
+        },
+        context: {
+            checked: props.checked,
+            partialChecked: props.partialChecked,
+            node: props.node
         }
-    },
-    updated() {
-        if (this.columnProp('frozen')) {
-            this.updateStickyPosition();
-        }
-    },
-    methods: {
-        toggle() {
-            this.$emit('node-toggle', this.node);
-        },
-        columnProp(prop) {
-            return getVNodeProp(this.column, prop);
-        },
-        getColumnPT(key) {
-            const columnMetaData = {
-                props: this.column.props,
-                parent: {
-                    instance: this,
-                    props: this.$props,
-                    state: this.$data
-                },
-                context: {
-                    index: this.index,
-                    selectable: this.$parentInstance.rowHover || this.$parentInstance.rowSelectionMode,
-                    selected: this.$parent.selected,
-                    frozen: this.columnProp('frozen'),
-                    scrollable: this.$parentInstance.scrollable,
-                    showGridlines: this.$parentInstance.showGridlines,
-                    size: this.$parentInstance?.size,
-                    node: this.node
-                }
-            };
+    };
 
-            return mergeProps(this.ptm(`column.${key}`, { column: columnMetaData }), this.ptm(`column.${key}`, columnMetaData), this.ptmo(this.getColumnProp(), key, columnMetaData));
-        },
-        getColumnProp() {
-            return this.column.props && this.column.props.pt ? this.column.props.pt : undefined; //@todo
-        },
-        getColumnCheckboxPT(key) {
-            const columnMetaData = {
-                props: this.column.props,
-                parent: {
-                    instance: this,
-                    props: this.$props,
-                    state: this.$data
-                },
-                context: {
-                    checked: this.checked,
-                    partialChecked: this.partialChecked,
-                    node: this.node
-                }
-            };
+    return mergeProps(ptm(`column.${key}`, { column: columnMetaData }), ptm(`column.${key}`, columnMetaData), ptmo(getColumnProp(), key, columnMetaData));
+}
 
-            return mergeProps(this.ptm(`column.${key}`, { column: columnMetaData }), this.ptm(`column.${key}`, columnMetaData), this.ptmo(this.getColumnProp(), key, columnMetaData));
-        },
-        updateStickyPosition() {
-            if (this.columnProp('frozen')) {
-                let align = this.columnProp('alignFrozen');
+function updateStickyPosition() {
+    if (columnProp('frozen')) {
+        let align = columnProp('alignFrozen');
 
-                if (align === 'right') {
-                    let pos = 0;
-                    let next = getNextElementSibling(this.$el, '[data-p-frozen-column="true"]');
+        if (align === 'right') {
+            let pos = 0;
+            let next = getNextElementSibling($el.value, '[data-p-frozen-column="true"]');
 
-                    if (next) {
-                        pos = getOuterWidth(next) + parseFloat(next.style['inset-inline-end'] || 0);
-                    }
-
-                    this.styleObject.insetInlineEnd = pos + 'px';
-                } else {
-                    let pos = 0;
-                    let prev = getPreviousElementSibling(this.$el, '[data-p-frozen-column="true"]');
-
-                    if (prev) {
-                        pos = getOuterWidth(prev) + parseFloat(prev.style['inset-inline-start'] || 0);
-                    }
-
-                    this.styleObject.insetInlineStart = pos + 'px';
-                }
+            if (next) {
+                pos = getOuterWidth(next) + parseFloat(next.style['inset-inline-end'] || 0);
             }
-        },
-        resolveFieldData(rowData, field) {
-            return resolveFieldData(rowData, field);
-        },
-        toggleCheckbox() {
-            this.$emit('checkbox-toggle');
-        }
-    },
-    computed: {
-        containerClass() {
-            return [this.columnProp('bodyClass'), this.columnProp('class'), this.cx('bodyCell')];
-        },
-        containerStyle() {
-            let bodyStyle = this.columnProp('bodyStyle');
-            let columnStyle = this.columnProp('style');
 
-            return this.columnProp('frozen') ? [columnStyle, bodyStyle, this.styleObject] : [columnStyle, bodyStyle];
-        },
-        togglerStyle() {
-            return {
-                marginLeft: this.level * this.indentation + 'rem',
-                visibility: this.leaf ? 'hidden' : 'visible'
-            };
-        },
-        checkboxSelectionMode() {
-            return this.selectionMode === 'checkbox';
+            $state.styleObject.insetInlineEnd = pos + 'px';
+        } else {
+            let pos = 0;
+            let prev = getPreviousElementSibling($el.value, '[data-p-frozen-column="true"]');
+
+            if (prev) {
+                pos = getOuterWidth(prev) + parseFloat(prev.style['inset-inline-start'] || 0);
+            }
+
+            $state.styleObject.insetInlineStart = pos + 'px';
         }
-    },
-    components: {
-        Checkbox,
-        ChevronRightIcon,
-        ChevronDownIcon,
-        CheckIcon,
-        MinusIcon,
-        SpinnerIcon
-    },
-    directives: {
-        ripple: Ripple
     }
-};
+}
+
+function resolveFieldData(rowData, field) {
+    return _resolveFieldData(rowData, field);
+}
+
+function toggleCheckbox() {
+    emit('checkbox-toggle');
+}
+
+finishSetup({ containerClass, containerStyle, togglerStyle, checkboxSelectionMode, toggle, columnProp, getColumnPT, getColumnProp, getColumnCheckboxPT, updateStickyPosition, resolveFieldData, toggleCheckbox });
+
+onMounted(() => {
+    if (columnProp('frozen')) {
+        updateStickyPosition();
+    }
+});
+onUpdated(() => {
+    if (columnProp('frozen')) {
+        updateStickyPosition();
+    }
+});
 </script>

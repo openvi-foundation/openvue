@@ -1,8 +1,15 @@
+import { equals as compareValues } from '@openuxkit/utils/object';
 import { OverlayRegistry } from '@openvue/core/utils';
 import { mount } from '@vue/test-utils';
 import PrimeVue from 'openvue/config';
 import { nextTick, reactive, toRaw } from 'vue';
 import MultiSelect from './MultiSelect.vue';
+
+vi.mock('@openuxkit/utils/object', async () => {
+    const utils = await vi.importActual('@openuxkit/utils/object');
+
+    return { ...utils, equals: vi.fn(utils.equals) };
+});
 
 window.ResizeObserver = class {
     observe() {}
@@ -41,8 +48,8 @@ const groupedCities = () => [
     }
 ];
 
-const mountMultiSelect = (props = {}, component = MultiSelect) =>
-    mount(component, {
+const mountMultiSelect = (props = {}) =>
+    mount(MultiSelect, {
         global: { plugins: [PrimeVue], stubs: { teleport: true } },
         props: { options: cities(), optionLabel: 'name', placeholder: 'Select Cities', ...props }
     });
@@ -188,16 +195,15 @@ describe('MultiSelect.vue', () => {
             showToggleAll: false
         });
 
+        // overlay state set directly: the overlay is not rendered yet, so it has no focusable elements and Tab closes it
         wrapper.vm.overlayVisible = true;
         wrapper.vm.focusedOptionIndex = 0;
-        vi.spyOn(wrapper.vm, 'hasFocusableElements').mockReturnValue(false);
-
-        const hideSpy = vi.spyOn(wrapper.vm, 'hide');
 
         wrapper.vm.onTabKey({ shiftKey: false, preventDefault: vi.fn() });
+        await new Promise((resolve) => setTimeout(resolve)); // hide() closes the overlay on the next macrotask
 
         expect(wrapper.emitted('update:modelValue')).toBeUndefined();
-        expect(hideSpy).toHaveBeenCalledWith(wrapper.vm.filter);
+        expect(wrapper.vm.overlayVisible).toBe(false);
     });
 
     it('should not toggle the first option when tabbing past a closed MultiSelect', async () => {
@@ -250,7 +256,7 @@ describe('MultiSelect.vue', () => {
         beforeEach(async () => {
             vi.useFakeTimers();
             await wrapper.vm.$refs.container.click();
-            overlay = wrapper.vm.overlay;
+            overlay = wrapper.vm.$fields.overlay;
             wrapper.vm.onOverlayEnter(overlay);
             wrapper.vm.onOverlayAfterEnter();
 
@@ -715,7 +721,7 @@ describe('MultiSelect.vue', () => {
         it('should not compare each option against every selected value while rendering', async () => {
             // Guards #64: the rows, the select-all checkbox and the focused option on open each scanned the whole selection.
             const wrapper = mountMultiSelect({ optionValue: 'code', modelValue: ['RM'] });
-            const isEquals = vi.spyOn(wrapper.vm, 'isEquals');
+            const isEquals = compareValues.mockClear();
 
             await openOverlay(wrapper);
             await wrapper.setProps({ modelValue: ['RM', 'PRS'] });
@@ -948,7 +954,8 @@ describe('MultiSelect.vue', () => {
 
             // jsdom has no layout, so the scroller can't work out its viewport. Set the rendered range by hand,
             // far down the list, as if the user had scrolled there.
-            const scroller = wrapper.vm.virtualScroller;
+            // the VirtualScroller is a closed <script setup> instance: set its range through its setup state
+            const scroller = wrapper.vm.$fields.virtualScroller.$.setupState;
 
             scroller.first = 900;
             scroller.last = 920;
@@ -1077,21 +1084,22 @@ describe('MultiSelect.vue', () => {
         });
     });
 
-    describe('overridden isEquals', () => {
-        // A component that extends MultiSelect with its own equality rule, here case-insensitive codes.
-        const CaseInsensitiveMultiSelect = {
-            extends: MultiSelect,
-            render: MultiSelect.render,
-            methods: {
-                isEquals(value1, value2) {
-                    return String(value1).toLowerCase() === String(value2).toLowerCase();
-                }
-            }
-        };
+    describe('selectionEquals', () => {
+        const selectionEquals = (value, candidate) => String(value).toLowerCase() === String(candidate).toLowerCase();
+        const mountCaseInsensitive = (props) => mountMultiSelect({ optionValue: 'code', selectionEquals, ...props });
 
-        const mountCaseInsensitive = (props) => mountMultiSelect({ optionValue: 'code', ...props }, CaseInsensitiveMultiSelect);
+        it('removes the matching selected value and reacts to comparator changes', async () => {
+            const wrapper = mountCaseInsensitive({ modelValue: ['rm', 'prs'] });
 
-        it('should use the overridden isEquals to show selected options', async () => {
+            await openOverlay(wrapper);
+            expect(wrapper.get('.p-multiselect-label').text()).toContain('Rome');
+            await wrapper.findAll('li.p-multiselect-option')[1].trigger('click');
+            expect(lastEmittedValue(wrapper)).toEqual(['prs']);
+            await wrapper.setProps({ selectionEquals: undefined });
+            expect(selectedLabels(wrapper)).toEqual([]);
+        });
+
+        it('should use selectionEquals to show selected options', async () => {
             const wrapper = mountCaseInsensitive({ modelValue: ['rm', 'prs'] });
 
             await openOverlay(wrapper);
@@ -1099,7 +1107,7 @@ describe('MultiSelect.vue', () => {
             expect(selectedLabels(wrapper)).toEqual(['Rome', 'Paris']);
         });
 
-        it('should use the overridden isEquals for the select-all checkbox', async () => {
+        it('should use selectionEquals for the select-all checkbox', async () => {
             const wrapper = mountCaseInsensitive({ modelValue: ['ny', 'rm', 'ldn', 'ist', 'prs'] });
 
             await openOverlay(wrapper);
@@ -1107,7 +1115,7 @@ describe('MultiSelect.vue', () => {
             expect(headerCheckbox(wrapper).element.checked).toBe(true);
         });
 
-        it('should use the overridden isEquals in findSelectedOptionIndex', () => {
+        it('should use selectionEquals in findSelectedOptionIndex', () => {
             const wrapper = mountCaseInsensitive({ modelValue: ['ny', 'prs'] });
 
             expect(wrapper.vm.findSelectedOptionIndex()).toBe(4);

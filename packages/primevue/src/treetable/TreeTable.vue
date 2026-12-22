@@ -229,840 +229,953 @@
     </div>
 </template>
 
-<script>
+<script setup>
 import { cn } from '@openuxkit/utils';
 import { addStyle, clearSelection, find, getAttribute, getIndex, getOffset, getOuterWidth, isClickable, isRTL, setAttribute } from '@openuxkit/utils/dom';
 import { localeComparator, resolveFieldData, sort } from '@openuxkit/utils/object';
 import { FilterMatchMode, FilterOperator, FilterService } from '@openvue/core/api';
+import { useRootElement } from '@openvue/core/platform';
+import { useComponent, useTemplateRefs } from '@openvue/core/usecomponent';
 import { getVNodeProp, HelperSet } from '@openvue/core/utils';
 import SpinnerIcon from '@openvue/icons/spinner';
 import Paginator from 'openvue/paginator';
-import BaseTreeTable from './BaseTreeTable.vue';
+import TreeTableStyle from 'openvue/treetable/style';
+import { computed, onBeforeUnmount, provide, reactive, toRefs, watch } from 'vue';
+import { treeTableProps, treeTableEmits } from './BaseTreeTable.js';
 import FilterHeaderCell from './FilterHeaderCell.vue';
 import FooterCell from './FooterCell.vue';
 import HeaderCell from './HeaderCell.vue';
 import TreeTableRow from './TreeTableRow.vue';
 
-export default {
-    name: 'TreeTable',
-    extends: BaseTreeTable,
-    inheritAttrs: false,
-    emits: [
-        'node-expand',
-        'node-collapse',
-        'update:expandedKeys',
-        'update:selectionKeys',
-        'node-select',
-        'node-unselect',
-        'update:first',
-        'update:rows',
-        'page',
-        'update:sortField',
-        'update:sortOrder',
-        'update:multiSortMeta',
-        'sort',
-        'filter',
-        'update:filters',
-        'column-resize-end',
-        'update:contextMenuSelection',
-        'row-contextmenu'
-    ],
-    provide() {
-        return {
-            $columns: this.d_columns
-        };
-    },
-    data() {
-        return {
-            d_expandedKeys: this.expandedKeys || {},
-            d_first: this.first,
-            d_rows: this.rows,
-            d_sortField: this.sortField,
-            d_sortOrder: this.sortOrder,
-            d_multiSortMeta: this.multiSortMeta ? [...this.multiSortMeta] : [],
-            d_filters: this.cloneFilters(this.filters),
-            hasASelectedNode: false,
-            d_columns: new HelperSet({ type: 'Column' })
-        };
-    },
-    documentColumnResizeListener: null,
-    documentColumnResizeEndListener: null,
-    lastResizeHelperX: null,
-    resizeColumnElement: null,
-    watch: {
-        expandedKeys(newValue) {
-            this.d_expandedKeys = newValue;
+defineOptions({ name: 'TreeTable', inheritAttrs: false, components: { TTRow: TreeTableRow, TTPaginator: Paginator, TTHeaderCell: HeaderCell, TTFilterHeaderCell: FilterHeaderCell, TTFooterCell: FooterCell, SpinnerIcon } });
+
+const props = defineProps(treeTableProps);
+const $state = reactive({});
+const emit = defineEmits(treeTableEmits);
+const { cx, ptm, ptmi, sx, isUnstyled, $attrSelector, instance, getPrimeVue, register, finishSetup } = useComponent({ name: 'TreeTable', props, state: $state, style: TreeTableStyle, provides: ['$pcTreeTable'] });
+Object.assign($state, {
+    d_expandedKeys: props.expandedKeys || {},
+    d_first: props.first,
+    d_rows: props.rows,
+    d_sortField: props.sortField,
+    d_sortOrder: props.sortOrder,
+    d_multiSortMeta: props.multiSortMeta ? [...props.multiSortMeta] : [],
+    d_filters: cloneFilters(props.filters),
+    hasASelectedNode: false,
+    d_columns: new HelperSet({ type: 'Column' })
+});
+const { d_expandedKeys, d_first, d_rows, d_sortField, d_sortOrder, d_multiSortMeta, d_filters, hasASelectedNode, d_columns } = toRefs($state);
+const $refs = useTemplateRefs(['table', 'resizeHelper']);
+const $el = useRootElement();
+const $fields = {
+    documentColumnResizeListener: undefined,
+    documentColumnResizeEndListener: undefined,
+    lastResizeHelperX: undefined,
+    resizeColumnElement: undefined,
+    columnResizing: undefined,
+    resizeColumn: undefined,
+    styleElement: undefined
+};
+
+const columns = computed(() => {
+    return $state.d_columns.get(instance);
+});
+const headerFilterButtonProps = computed(() => {
+    return {
+        filter: { severity: 'secondary', text: true, rounded: true },
+        ...props.filterButtonProps,
+        inline: {
+            clear: { severity: 'secondary', text: true, rounded: true },
+            ...props.filterButtonProps.inline
         },
-        first(newValue) {
-            this.d_first = newValue;
-        },
-        rows(newValue) {
-            this.d_rows = newValue;
-        },
-        sortField(newValue) {
-            this.d_sortField = newValue;
-        },
-        sortOrder(newValue) {
-            this.d_sortOrder = newValue;
-        },
-        multiSortMeta(newValue) {
-            this.d_multiSortMeta = newValue;
-        },
-        filters: {
-            deep: true,
-            handler: function (newValue) {
-                this.d_filters = this.cloneFilters(newValue);
+        popover: {
+            addRule: { severity: 'info', text: true, size: 'small' },
+            removeRule: { severity: 'danger', text: true, size: 'small' },
+            apply: { size: 'small' },
+            clear: { outlined: true, size: 'small' },
+            ...props.filterButtonProps.popover
+        }
+    };
+});
+const processedData = computed(() => {
+    if (props.lazy) {
+        return props.value;
+    } else {
+        if (props.value && props.value.length) {
+            let data = props.value;
+
+            if (sorted.value) {
+                if (props.sortMode === 'single') data = sortSingle(data);
+                else if (props.sortMode === 'multiple') data = sortMultiple(data);
+            }
+
+            if (hasFilters()) {
+                data = filter(data);
+            }
+
+            return data;
+        } else {
+            return null;
+        }
+    }
+});
+const dataToRender = computed(() => {
+    const data = processedData.value;
+
+    if (props.paginator) {
+        const first = props.lazy ? 0 : $state.d_first;
+
+        return data.slice(first, first + $state.d_rows);
+    } else {
+        return data;
+    }
+});
+const empty = computed(() => {
+    const data = processedData.value;
+
+    return !data || data.length === 0;
+});
+const sorted = computed(() => {
+    return $state.d_sortField || ($state.d_multiSortMeta && $state.d_multiSortMeta.length > 0);
+});
+const hasFooter = computed(() => {
+    let hasFooter = false;
+
+    for (let col of columns.value) {
+        if (columnProp(col, 'footer') || (col.children && col.children.footer)) {
+            hasFooter = true;
+            break;
+        }
+    }
+
+    return hasFooter;
+});
+const paginatorTop = computed(() => {
+    return props.paginator && (props.paginatorPosition !== 'bottom' || props.paginatorPosition === 'both');
+});
+const paginatorBottom = computed(() => {
+    return props.paginator && (props.paginatorPosition !== 'top' || props.paginatorPosition === 'both');
+});
+const singleSelectionMode = computed(() => {
+    return props.selectionMode && props.selectionMode === 'single';
+});
+const multipleSelectionMode = computed(() => {
+    return props.selectionMode && props.selectionMode === 'multiple';
+});
+const rowSelectionMode = computed(() => {
+    return singleSelectionMode.value || multipleSelectionMode.value;
+});
+const totalRecordsLength = computed(() => {
+    if (props.lazy) {
+        return props.totalRecords;
+    } else {
+        const data = processedData.value;
+
+        return data ? data.length : 0;
+    }
+});
+const dataP = computed(() => {
+    return cn({
+        scrollable: props.scrollable,
+        'flex-scrollable': props.scrollable && props.scrollHeight === 'flex',
+        [props.size]: props.size,
+        loading: props.loading,
+        empty: empty.value
+    });
+});
+
+function columnProp(col, prop) {
+    return getVNodeProp(col, prop);
+}
+
+function ptHeaderCellOptions(column) {
+    return {
+        context: {
+            frozen: columnProp(column, 'frozen')
+        }
+    };
+}
+
+function onNodeToggle(node) {
+    const key = nodeKey(node);
+
+    if ($state.d_expandedKeys[key]) {
+        delete $state.d_expandedKeys[key];
+        emit('node-collapse', node);
+    } else {
+        $state.d_expandedKeys[key] = true;
+        emit('node-expand', node);
+    }
+
+    $state.d_expandedKeys = { ...$state.d_expandedKeys };
+    emit('update:expandedKeys', $state.d_expandedKeys);
+}
+
+function onNodeClick(event) {
+    if (rowSelectionMode.value && event.node.selectable !== false) {
+        const metaSelection = event.nodeTouched ? false : props.metaKeySelection;
+        const _selectionKeys = metaSelection ? handleSelectionWithMetaKey(event) : handleSelectionWithoutMetaKey(event);
+
+        emit('update:selectionKeys', _selectionKeys);
+    }
+}
+
+function nodeKey(node) {
+    return resolveFieldData(node, props.dataKey);
+}
+
+function handleSelectionWithMetaKey(event) {
+    const originalEvent = event.originalEvent;
+    const node = event.node;
+    const localNodeKey = nodeKey(node);
+    const metaKey = originalEvent.metaKey || originalEvent.ctrlKey;
+    const selected = isNodeSelected(node);
+    let _selectionKeys;
+
+    if (selected && metaKey) {
+        if (isSingleSelectionMode()) {
+            _selectionKeys = {};
+        } else {
+            _selectionKeys = { ...props.selectionKeys };
+            delete _selectionKeys[localNodeKey];
+        }
+
+        emit('node-unselect', node);
+    } else {
+        if (isSingleSelectionMode()) {
+            _selectionKeys = {};
+        } else if (isMultipleSelectionMode()) {
+            _selectionKeys = !metaKey ? {} : props.selectionKeys ? { ...props.selectionKeys } : {};
+        }
+
+        _selectionKeys[localNodeKey] = true;
+        emit('node-select', node);
+    }
+
+    return _selectionKeys;
+}
+
+function handleSelectionWithoutMetaKey(event) {
+    const node = event.node;
+    const localNodeKey = nodeKey(node);
+    const selected = isNodeSelected(node);
+    let _selectionKeys;
+
+    if (isSingleSelectionMode()) {
+        if (selected) {
+            _selectionKeys = {};
+            emit('node-unselect', node);
+        } else {
+            _selectionKeys = {};
+            _selectionKeys[localNodeKey] = true;
+            emit('node-select', node);
+        }
+    } else {
+        if (selected) {
+            _selectionKeys = { ...props.selectionKeys };
+            delete _selectionKeys[localNodeKey];
+
+            emit('node-unselect', node);
+        } else {
+            _selectionKeys = props.selectionKeys ? { ...props.selectionKeys } : {};
+            _selectionKeys[localNodeKey] = true;
+
+            emit('node-select', node);
+        }
+    }
+
+    return _selectionKeys;
+}
+
+function onCheckboxChange(event) {
+    emit('update:selectionKeys', event.selectionKeys);
+
+    if (event.check) emit('node-select', event.node);
+    else emit('node-unselect', event.node);
+}
+
+function onRowRightClick(event) {
+    if (props.contextMenu) {
+        clearSelection();
+        event.originalEvent.target.focus();
+    }
+
+    emit('update:contextMenuSelection', event.node);
+    emit('row-contextmenu', event);
+}
+
+function isSingleSelectionMode() {
+    return props.selectionMode === 'single';
+}
+
+function isMultipleSelectionMode() {
+    return props.selectionMode === 'multiple';
+}
+
+function onPage(event) {
+    $state.d_first = event.first;
+    $state.d_rows = event.rows;
+
+    let pageEvent = createLazyLoadEvent(event);
+
+    pageEvent.pageCount = event.pageCount;
+    pageEvent.page = event.page;
+
+    $state.d_expandedKeys = {};
+    emit('update:expandedKeys', $state.d_expandedKeys);
+    emit('update:first', $state.d_first);
+    emit('update:rows', $state.d_rows);
+    emit('page', pageEvent);
+}
+
+function resetPage() {
+    $state.d_first = 0;
+    emit('update:first', $state.d_first);
+}
+
+function getFilterColumnHeaderClass(column) {
+    return [cx('headerCell', { column }), columnProp(column, 'filterHeaderClass')];
+}
+
+function onColumnHeaderClick(e) {
+    let event = e.originalEvent;
+    let column = e.column;
+
+    if (columnProp(column, 'sortable')) {
+        const targetNode = event.target;
+        const columnField = columnProp(column, 'sortField') || columnProp(column, 'field');
+
+        if (
+            getAttribute(targetNode, 'data-p-sortable-column') === true ||
+            getAttribute(targetNode, 'data-pc-section') === 'columntitle' ||
+            getAttribute(targetNode, 'data-pc-section') === 'columnheadercontent' ||
+            getAttribute(targetNode, 'data-pc-section') === 'sorticon' ||
+            getAttribute(targetNode.parentElement, 'data-pc-section') === 'sorticon' ||
+            getAttribute(targetNode.parentElement.parentElement, 'data-pc-section') === 'sorticon' ||
+            (targetNode.closest('[data-p-sortable-column="true"]') && !targetNode.closest('[data-pc-section="columnfilterbutton"]') && !isClickable(event.target))
+        ) {
+            clearSelection();
+
+            if (props.sortMode === 'single') {
+                if ($state.d_sortField === columnField) {
+                    if (props.removableSort && $state.d_sortOrder * -1 === props.defaultSortOrder) {
+                        $state.d_sortOrder = null;
+                        $state.d_sortField = null;
+                    } else {
+                        $state.d_sortOrder = $state.d_sortOrder * -1;
+                    }
+                } else {
+                    $state.d_sortOrder = props.defaultSortOrder;
+                    $state.d_sortField = columnField;
+                }
+
+                emit('update:sortField', $state.d_sortField);
+                emit('update:sortOrder', $state.d_sortOrder);
+                resetPage();
+            } else if (props.sortMode === 'multiple') {
+                let metaKey = event.metaKey || event.ctrlKey;
+
+                if (!metaKey) {
+                    $state.d_multiSortMeta = $state.d_multiSortMeta.filter((meta) => meta.field === columnField);
+                }
+
+                addMultiSortField(columnField);
+                emit('update:multiSortMeta', $state.d_multiSortMeta);
+            }
+
+            emit('sort', createLazyLoadEvent(event));
+        }
+    }
+}
+
+function addMultiSortField(field) {
+    let index = $state.d_multiSortMeta.findIndex((meta) => meta.field === field);
+
+    if (index >= 0) {
+        if (props.removableSort && $state.d_multiSortMeta[index].order * -1 === props.defaultSortOrder) $state.d_multiSortMeta.splice(index, 1);
+        else $state.d_multiSortMeta[index] = { field: field, order: $state.d_multiSortMeta[index].order * -1 };
+    } else {
+        $state.d_multiSortMeta.push({ field: field, order: props.defaultSortOrder });
+    }
+
+    $state.d_multiSortMeta = [...$state.d_multiSortMeta];
+}
+
+function sortSingle(nodes) {
+    return sortNodesSingle(nodes);
+}
+
+function sortNodesSingle(nodes) {
+    const comparer = localeComparator();
+
+    return [...nodes]
+        .sort((node1, node2) => {
+            const value1 = resolveFieldData(node1.data, $state.d_sortField);
+            const value2 = resolveFieldData(node2.data, $state.d_sortField);
+
+            return sort(value1, value2, $state.d_sortOrder, comparer);
+        })
+        .map((node) => (node.children && node.children.length ? { ...node, children: sortNodesSingle(node.children) } : node));
+}
+
+function sortMultiple(nodes) {
+    return sortNodesMultiple(nodes);
+}
+
+function sortNodesMultiple(nodes) {
+    return [...nodes]
+        .sort((node1, node2) => {
+            return multisortField(node1, node2, 0);
+        })
+        .map((node) => (node.children && node.children.length ? { ...node, children: sortNodesMultiple(node.children) } : node));
+}
+
+function multisortField(node1, node2, index) {
+    const value1 = resolveFieldData(node1.data, $state.d_multiSortMeta[index].field);
+    const value2 = resolveFieldData(node2.data, $state.d_multiSortMeta[index].field);
+    const comparer = localeComparator();
+
+    if (value1 === value2) {
+        return $state.d_multiSortMeta.length - 1 > index ? multisortField(node1, node2, index + 1) : 0;
+    }
+
+    return sort(value1, value2, $state.d_multiSortMeta[index].order, comparer);
+}
+
+function filter(value) {
+    const strict = props.filterMode === 'strict';
+    const activeFilters = getActiveFilters(props.filters);
+    const hasGlobalFilter = Object.prototype.hasOwnProperty.call(activeFilters, 'global');
+    let filteredNodes = value;
+
+    if (Object.keys(activeFilters).length > 0) {
+        const globalFilterFields = hasGlobalFilter ? props.globalFilterFields || columns.value.map((col) => columnProp(col, 'filterField') || columnProp(col, 'field')) : [];
+
+        filteredNodes = [];
+
+        for (let node of value) {
+            let copyNode = { ...node };
+            let localMatch = true;
+            let globalMatch = false;
+
+            //local
+            for (let j = 0; j < columns.value.length; j++) {
+                let col = columns.value[j];
+                let filterField = columnProp(col, 'filterField') || columnProp(col, 'field');
+
+                if (Object.prototype.hasOwnProperty.call(activeFilters, filterField)) {
+                    localMatch = isColumnFilterMatched(copyNode, col, filterField, activeFilters[filterField], strict);
+                }
+
+                if (!localMatch) {
+                    break;
+                }
+            }
+
+            //global
+            if (localMatch && hasGlobalFilter) {
+                const globalFilterMeta = activeFilters['global'];
+                const filterValue = isFilterMetaObject(globalFilterMeta) ? globalFilterMeta.value : globalFilterMeta;
+                const filterConstraint = resolveFilterConstraint(isFilterMetaObject(globalFilterMeta) ? globalFilterMeta.matchMode || FilterMatchMode.CONTAINS : FilterMatchMode.CONTAINS);
+
+                for (let filterField of globalFilterFields) {
+                    let copyNodeForGlobal = { ...copyNode };
+
+                    if (isNodeFilterMatched(copyNodeForGlobal, { filterField, filterValue, filterConstraint, strict })) {
+                        globalMatch = true;
+                        copyNode = copyNodeForGlobal;
+                        break;
+                    }
+                }
+            }
+
+            if (hasGlobalFilter ? localMatch && globalMatch : localMatch) {
+                filteredNodes.push(copyNode);
             }
         }
-    },
-    beforeUnmount() {
-        this.destroyStyleElement();
-        this.d_columns.clear();
-    },
-    methods: {
-        columnProp(col, prop) {
-            return getVNodeProp(col, prop);
-        },
-        ptHeaderCellOptions(column) {
-            return {
-                context: {
-                    frozen: this.columnProp(column, 'frozen')
-                }
-            };
-        },
-        onNodeToggle(node) {
-            const key = this.nodeKey(node);
+    }
 
-            if (this.d_expandedKeys[key]) {
-                delete this.d_expandedKeys[key];
-                this.$emit('node-collapse', node);
+    let filterEvent = createLazyLoadEvent();
+
+    filterEvent.filteredValue = filteredNodes;
+    emit('filter', filterEvent);
+
+    return filteredNodes;
+}
+
+function isFilterMetaObject(filterMeta) {
+    return filterMeta !== null && typeof filterMeta === 'object';
+}
+
+function resolveFilterConstraint(matchMode) {
+    return FilterService.filters[matchMode || FilterMatchMode.STARTS_WITH];
+}
+
+function isColumnFilterMatched(node, col, filterField, filterMeta, strict) {
+    if (!isFilterMetaObject(filterMeta)) {
+        // legacy flat value, the match mode comes from the column
+        return isNodeFilterMatched(node, { filterField, filterValue: filterMeta, filterConstraint: resolveFilterConstraint(columnProp(col, 'filterMatchMode')), strict });
+    }
+
+    if (filterMeta.operator) {
+        const constraints = filterMeta.constraints;
+
+        if (filterMeta.operator === FilterOperator.OR) {
+            // single pass with a combined predicate, keeps every branch matching any constraint
+            const filterConstraint = (dataFieldValue, filterValue, filterLocale) => constraints.some((constraint) => resolveFilterConstraint(constraint.matchMode)(dataFieldValue, constraint.value, filterLocale));
+
+            return isNodeFilterMatched(node, { filterField, filterValue: null, filterConstraint, strict });
+        }
+
+        // each constraint prunes the subtree left by the previous one
+        return constraints.every((constraint) => isNodeFilterMatched(node, { filterField, filterValue: constraint.value, filterConstraint: resolveFilterConstraint(constraint.matchMode), strict }));
+    }
+
+    return isNodeFilterMatched(node, { filterField, filterValue: filterMeta.value, filterConstraint: resolveFilterConstraint(filterMeta.matchMode || columnProp(col, 'filterMatchMode')), strict });
+}
+
+function isNodeFilterMatched(node, paramsWithoutNode) {
+    // evaluation order matters, findFilteredNodes prunes the children of the node copy
+    return paramsWithoutNode.strict ? !!(findFilteredNodes(node, paramsWithoutNode) || isFilterMatched(node, paramsWithoutNode)) : !!(isFilterMatched(node, paramsWithoutNode) || findFilteredNodes(node, paramsWithoutNode));
+}
+
+function getActiveFilters(filters) {
+    const removeEmptyFilters = ([key, value]) => {
+        if (!isFilterMetaObject(value)) {
+            return [key, value];
+        }
+
+        if (value.constraints) {
+            const filteredConstraints = value.constraints.filter((constraint) => constraint.value !== null);
+
+            if (filteredConstraints.length > 0) {
+                return [key, { ...value, constraints: filteredConstraints }];
+            }
+        } else if (value.value !== null) {
+            return [key, value];
+        }
+
+        return undefined;
+    };
+
+    const filterValidEntries = (entry) => entry !== undefined;
+    const entries = Object.entries(filters || {})
+        .map(removeEmptyFilters)
+        .filter(filterValidEntries);
+
+    return Object.fromEntries(entries);
+}
+
+function cloneFilters(filters) {
+    let cloned = {};
+
+    if (filters) {
+        Object.entries(filters).forEach(([prop, value]) => {
+            if (!isFilterMetaObject(value)) {
+                cloned[prop] = value;
+            } else if (value.operator) {
+                cloned[prop] = {
+                    operator: value.operator,
+                    constraints: value.constraints.map((constraint) => {
+                        return { ...constraint };
+                    })
+                };
             } else {
-                this.d_expandedKeys[key] = true;
-                this.$emit('node-expand', node);
+                cloned[prop] = { ...value };
             }
+        });
+    }
 
-            this.d_expandedKeys = { ...this.d_expandedKeys };
-            this.$emit('update:expandedKeys', this.d_expandedKeys);
-        },
-        onNodeClick(event) {
-            if (this.rowSelectionMode && event.node.selectable !== false) {
-                const metaSelection = event.nodeTouched ? false : this.metaKeySelection;
-                const _selectionKeys = metaSelection ? this.handleSelectionWithMetaKey(event) : this.handleSelectionWithoutMetaKey(event);
+    return cloned;
+}
 
-                this.$emit('update:selectionKeys', _selectionKeys);
-            }
-        },
-        nodeKey(node) {
-            return resolveFieldData(node, this.dataKey);
-        },
-        handleSelectionWithMetaKey(event) {
-            const originalEvent = event.originalEvent;
-            const node = event.node;
-            const nodeKey = this.nodeKey(node);
-            const metaKey = originalEvent.metaKey || originalEvent.ctrlKey;
-            const selected = this.isNodeSelected(node);
-            let _selectionKeys;
+function onFilterChange(filters) {
+    $state.d_filters = filters;
+}
 
-            if (selected && metaKey) {
-                if (this.isSingleSelectionMode()) {
-                    _selectionKeys = {};
-                } else {
-                    _selectionKeys = { ...this.selectionKeys };
-                    delete _selectionKeys[nodeKey];
-                }
+function onFilterApply() {
+    $state.d_first = 0;
+    emit('update:first', $state.d_first);
+    emit('update:filters', $state.d_filters);
 
-                this.$emit('node-unselect', node);
-            } else {
-                if (this.isSingleSelectionMode()) {
-                    _selectionKeys = {};
-                } else if (this.isMultipleSelectionMode()) {
-                    _selectionKeys = !metaKey ? {} : this.selectionKeys ? { ...this.selectionKeys } : {};
-                }
+    if (props.lazy) {
+        const filterEvent = createLazyLoadEvent();
 
-                _selectionKeys[nodeKey] = true;
-                this.$emit('node-select', node);
-            }
+        filterEvent.filters = $state.d_filters;
+        emit('filter', filterEvent);
+    }
+}
 
-            return _selectionKeys;
-        },
-        handleSelectionWithoutMetaKey(event) {
-            const node = event.node;
-            const nodeKey = this.nodeKey(node);
-            const selected = this.isNodeSelected(node);
-            let _selectionKeys;
+function findFilteredNodes(node, paramsWithoutNode) {
+    if (node) {
+        let matched = false;
 
-            if (this.isSingleSelectionMode()) {
-                if (selected) {
-                    _selectionKeys = {};
-                    this.$emit('node-unselect', node);
-                } else {
-                    _selectionKeys = {};
-                    _selectionKeys[nodeKey] = true;
-                    this.$emit('node-select', node);
-                }
-            } else {
-                if (selected) {
-                    _selectionKeys = { ...this.selectionKeys };
-                    delete _selectionKeys[nodeKey];
+        if (node.children) {
+            let childNodes = [...node.children];
 
-                    this.$emit('node-unselect', node);
-                } else {
-                    _selectionKeys = this.selectionKeys ? { ...this.selectionKeys } : {};
-                    _selectionKeys[nodeKey] = true;
+            node.children = [];
 
-                    this.$emit('node-select', node);
+            for (let childNode of childNodes) {
+                let copyChildNode = { ...childNode };
+
+                if (isFilterMatched(copyChildNode, paramsWithoutNode)) {
+                    matched = true;
+                    node.children.push(copyChildNode);
                 }
             }
+        }
 
-            return _selectionKeys;
-        },
-        onCheckboxChange(event) {
-            this.$emit('update:selectionKeys', event.selectionKeys);
+        if (matched) {
+            return true;
+        }
+    }
+}
 
-            if (event.check) this.$emit('node-select', event.node);
-            else this.$emit('node-unselect', event.node);
-        },
-        onRowRightClick(event) {
-            if (this.contextMenu) {
-                clearSelection();
-                event.originalEvent.target.focus();
+function isFilterMatched(node, { filterField, filterValue, filterConstraint, strict }) {
+    let matched = false;
+    let dataFieldValue = resolveFieldData(node.data, filterField);
+
+    if (filterConstraint(dataFieldValue, filterValue, props.filterLocale)) {
+        matched = true;
+    }
+
+    if (!matched || (strict && !isNodeLeaf(node))) {
+        matched = findFilteredNodes(node, { filterField, filterValue, filterConstraint, strict }) || matched;
+    }
+
+    return matched;
+}
+
+function isNodeSelected(node) {
+    return props.selectionMode && props.selectionKeys ? props.selectionKeys[nodeKey(node)] === true : false;
+}
+
+function isNodeLeaf(node) {
+    return node.leaf === false ? false : !(node.children && node.children.length);
+}
+
+function createLazyLoadEvent(event) {
+    let filterMatchModes;
+
+    if (hasFilters()) {
+        filterMatchModes = {};
+        columns.value.forEach((col) => {
+            if (columnProp(col, 'field')) {
+                filterMatchModes[col.props.field] = columnProp(col, 'filterMatchMode');
             }
+        });
+    }
 
-            this.$emit('update:contextMenuSelection', event.node);
-            this.$emit('row-contextmenu', event);
-        },
-        isSingleSelectionMode() {
-            return this.selectionMode === 'single';
-        },
-        isMultipleSelectionMode() {
-            return this.selectionMode === 'multiple';
-        },
-        onPage(event) {
-            this.d_first = event.first;
-            this.d_rows = event.rows;
+    return {
+        originalEvent: event,
+        first: $state.d_first,
+        rows: $state.d_rows,
+        sortField: $state.d_sortField,
+        sortOrder: $state.d_sortOrder,
+        multiSortMeta: $state.d_multiSortMeta,
+        filters: props.filters,
+        filterMatchModes: filterMatchModes
+    };
+}
 
-            let pageEvent = this.createLazyLoadEvent(event);
+function onColumnResizeStart(event) {
+    let containerLeft = getOffset($el.value).left;
 
-            pageEvent.pageCount = event.pageCount;
-            pageEvent.page = event.page;
+    $fields.resizeColumnElement = event.target.parentElement;
+    $fields.columnResizing = true;
+    $fields.lastResizeHelperX = event.pageX - containerLeft + $el.value.scrollLeft;
 
-            this.d_expandedKeys = {};
-            this.$emit('update:expandedKeys', this.d_expandedKeys);
-            this.$emit('update:first', this.d_first);
-            this.$emit('update:rows', this.d_rows);
-            this.$emit('page', pageEvent);
-        },
-        resetPage() {
-            this.d_first = 0;
-            this.$emit('update:first', this.d_first);
-        },
-        getFilterColumnHeaderClass(column) {
-            return [this.cx('headerCell', { column }), this.columnProp(column, 'filterHeaderClass')];
-        },
-        onColumnHeaderClick(e) {
-            let event = e.originalEvent;
-            let column = e.column;
+    bindColumnResizeEvents();
+}
 
-            if (this.columnProp(column, 'sortable')) {
-                const targetNode = event.target;
-                const columnField = this.columnProp(column, 'sortField') || this.columnProp(column, 'field');
+function onColumnResize(event) {
+    let containerLeft = getOffset($el.value).left;
 
-                if (
-                    getAttribute(targetNode, 'data-p-sortable-column') === true ||
-                    getAttribute(targetNode, 'data-pc-section') === 'columntitle' ||
-                    getAttribute(targetNode, 'data-pc-section') === 'columnheadercontent' ||
-                    getAttribute(targetNode, 'data-pc-section') === 'sorticon' ||
-                    getAttribute(targetNode.parentElement, 'data-pc-section') === 'sorticon' ||
-                    getAttribute(targetNode.parentElement.parentElement, 'data-pc-section') === 'sorticon' ||
-                    (targetNode.closest('[data-p-sortable-column="true"]') && !targetNode.closest('[data-pc-section="columnfilterbutton"]') && !isClickable(event.target))
-                ) {
-                    clearSelection();
+    $el.value.setAttribute('data-p-unselectable-text', 'true');
+    !isUnstyled.value && addStyle($el.value, { 'user-select': 'none' });
+    $refs.resizeHelper.style.height = $el.value.offsetHeight + 'px';
+    $refs.resizeHelper.style.top = 0 + 'px';
+    $refs.resizeHelper.style.left = event.pageX - containerLeft + $el.value.scrollLeft + 'px';
 
-                    if (this.sortMode === 'single') {
-                        if (this.d_sortField === columnField) {
-                            if (this.removableSort && this.d_sortOrder * -1 === this.defaultSortOrder) {
-                                this.d_sortOrder = null;
-                                this.d_sortField = null;
-                            } else {
-                                this.d_sortOrder = this.d_sortOrder * -1;
-                            }
-                        } else {
-                            this.d_sortOrder = this.defaultSortOrder;
-                            this.d_sortField = columnField;
-                        }
+    $refs.resizeHelper.style.display = 'block';
+}
 
-                        this.$emit('update:sortField', this.d_sortField);
-                        this.$emit('update:sortOrder', this.d_sortOrder);
-                        this.resetPage();
-                    } else if (this.sortMode === 'multiple') {
-                        let metaKey = event.metaKey || event.ctrlKey;
+function onColumnResizeEnd() {
+    let delta = isRTL($el.value) ? $fields.lastResizeHelperX - $refs.resizeHelper.offsetLeft : $refs.resizeHelper.offsetLeft - $fields.lastResizeHelperX;
+    let columnWidth = $fields.resizeColumnElement.offsetWidth;
+    let newColumnWidth = columnWidth + delta;
+    let minWidth = $fields.resizeColumnElement.style.minWidth || 15;
 
-                        if (!metaKey) {
-                            this.d_multiSortMeta = this.d_multiSortMeta.filter((meta) => meta.field === columnField);
-                        }
+    if (columnWidth + delta > parseInt(minWidth, 10)) {
+        if (props.columnResizeMode === 'fit') {
+            let nextColumn = $fields.resizeColumnElement.nextElementSibling;
+            let nextColumnWidth = nextColumn.offsetWidth - delta;
 
-                        this.addMultiSortField(columnField);
-                        this.$emit('update:multiSortMeta', this.d_multiSortMeta);
-                    }
-
-                    this.$emit('sort', this.createLazyLoadEvent(event));
-                }
+            if (newColumnWidth > 15 && nextColumnWidth > 15) {
+                resizeTableCells(newColumnWidth, nextColumnWidth);
             }
-        },
-        addMultiSortField(field) {
-            let index = this.d_multiSortMeta.findIndex((meta) => meta.field === field);
+        } else if (props.columnResizeMode === 'expand') {
+            const tableWidth = $refs.table.offsetWidth + delta + 'px';
 
-            if (index >= 0) {
-                if (this.removableSort && this.d_multiSortMeta[index].order * -1 === this.defaultSortOrder) this.d_multiSortMeta.splice(index, 1);
-                else this.d_multiSortMeta[index] = { field: field, order: this.d_multiSortMeta[index].order * -1 };
-            } else {
-                this.d_multiSortMeta.push({ field: field, order: this.defaultSortOrder });
-            }
-
-            this.d_multiSortMeta = [...this.d_multiSortMeta];
-        },
-        sortSingle(nodes) {
-            return this.sortNodesSingle(nodes);
-        },
-        sortNodesSingle(nodes) {
-            const comparer = localeComparator();
-
-            return [...nodes]
-                .sort((node1, node2) => {
-                    const value1 = resolveFieldData(node1.data, this.d_sortField);
-                    const value2 = resolveFieldData(node2.data, this.d_sortField);
-
-                    return sort(value1, value2, this.d_sortOrder, comparer);
-                })
-                .map((node) => (node.children && node.children.length ? { ...node, children: this.sortNodesSingle(node.children) } : node));
-        },
-        sortMultiple(nodes) {
-            return this.sortNodesMultiple(nodes);
-        },
-        sortNodesMultiple(nodes) {
-            return [...nodes]
-                .sort((node1, node2) => {
-                    return this.multisortField(node1, node2, 0);
-                })
-                .map((node) => (node.children && node.children.length ? { ...node, children: this.sortNodesMultiple(node.children) } : node));
-        },
-        multisortField(node1, node2, index) {
-            const value1 = resolveFieldData(node1.data, this.d_multiSortMeta[index].field);
-            const value2 = resolveFieldData(node2.data, this.d_multiSortMeta[index].field);
-            const comparer = localeComparator();
-
-            if (value1 === value2) {
-                return this.d_multiSortMeta.length - 1 > index ? this.multisortField(node1, node2, index + 1) : 0;
-            }
-
-            return sort(value1, value2, this.d_multiSortMeta[index].order, comparer);
-        },
-        filter(value) {
-            const strict = this.filterMode === 'strict';
-            const activeFilters = this.getActiveFilters(this.filters);
-            const hasGlobalFilter = Object.prototype.hasOwnProperty.call(activeFilters, 'global');
-            let filteredNodes = value;
-
-            if (Object.keys(activeFilters).length > 0) {
-                const globalFilterFields = hasGlobalFilter ? this.globalFilterFields || this.columns.map((col) => this.columnProp(col, 'filterField') || this.columnProp(col, 'field')) : [];
-
-                filteredNodes = [];
-
-                for (let node of value) {
-                    let copyNode = { ...node };
-                    let localMatch = true;
-                    let globalMatch = false;
-
-                    //local
-                    for (let j = 0; j < this.columns.length; j++) {
-                        let col = this.columns[j];
-                        let filterField = this.columnProp(col, 'filterField') || this.columnProp(col, 'field');
-
-                        if (Object.prototype.hasOwnProperty.call(activeFilters, filterField)) {
-                            localMatch = this.isColumnFilterMatched(copyNode, col, filterField, activeFilters[filterField], strict);
-                        }
-
-                        if (!localMatch) {
-                            break;
-                        }
-                    }
-
-                    //global
-                    if (localMatch && hasGlobalFilter) {
-                        const globalFilterMeta = activeFilters['global'];
-                        const filterValue = this.isFilterMetaObject(globalFilterMeta) ? globalFilterMeta.value : globalFilterMeta;
-                        const filterConstraint = this.resolveFilterConstraint(this.isFilterMetaObject(globalFilterMeta) ? globalFilterMeta.matchMode || FilterMatchMode.CONTAINS : FilterMatchMode.CONTAINS);
-
-                        for (let filterField of globalFilterFields) {
-                            let copyNodeForGlobal = { ...copyNode };
-
-                            if (this.isNodeFilterMatched(copyNodeForGlobal, { filterField, filterValue, filterConstraint, strict })) {
-                                globalMatch = true;
-                                copyNode = copyNodeForGlobal;
-                                break;
-                            }
-                        }
-                    }
-
-                    if (hasGlobalFilter ? localMatch && globalMatch : localMatch) {
-                        filteredNodes.push(copyNode);
-                    }
-                }
-            }
-
-            let filterEvent = this.createLazyLoadEvent();
-
-            filterEvent.filteredValue = filteredNodes;
-            this.$emit('filter', filterEvent);
-
-            return filteredNodes;
-        },
-        isFilterMetaObject(filterMeta) {
-            return filterMeta !== null && typeof filterMeta === 'object';
-        },
-        resolveFilterConstraint(matchMode) {
-            return FilterService.filters[matchMode || FilterMatchMode.STARTS_WITH];
-        },
-        isColumnFilterMatched(node, col, filterField, filterMeta, strict) {
-            if (!this.isFilterMetaObject(filterMeta)) {
-                // legacy flat value, the match mode comes from the column
-                return this.isNodeFilterMatched(node, { filterField, filterValue: filterMeta, filterConstraint: this.resolveFilterConstraint(this.columnProp(col, 'filterMatchMode')), strict });
-            }
-
-            if (filterMeta.operator) {
-                const constraints = filterMeta.constraints;
-
-                if (filterMeta.operator === FilterOperator.OR) {
-                    // single pass with a combined predicate, keeps every branch matching any constraint
-                    const filterConstraint = (dataFieldValue, filterValue, filterLocale) => constraints.some((constraint) => this.resolveFilterConstraint(constraint.matchMode)(dataFieldValue, constraint.value, filterLocale));
-
-                    return this.isNodeFilterMatched(node, { filterField, filterValue: null, filterConstraint, strict });
-                }
-
-                // each constraint prunes the subtree left by the previous one
-                return constraints.every((constraint) => this.isNodeFilterMatched(node, { filterField, filterValue: constraint.value, filterConstraint: this.resolveFilterConstraint(constraint.matchMode), strict }));
-            }
-
-            return this.isNodeFilterMatched(node, { filterField, filterValue: filterMeta.value, filterConstraint: this.resolveFilterConstraint(filterMeta.matchMode || this.columnProp(col, 'filterMatchMode')), strict });
-        },
-        isNodeFilterMatched(node, paramsWithoutNode) {
-            // evaluation order matters, findFilteredNodes prunes the children of the node copy
-            return paramsWithoutNode.strict ? !!(this.findFilteredNodes(node, paramsWithoutNode) || this.isFilterMatched(node, paramsWithoutNode)) : !!(this.isFilterMatched(node, paramsWithoutNode) || this.findFilteredNodes(node, paramsWithoutNode));
-        },
-        getActiveFilters(filters) {
-            const removeEmptyFilters = ([key, value]) => {
-                if (!this.isFilterMetaObject(value)) {
-                    return [key, value];
-                }
-
-                if (value.constraints) {
-                    const filteredConstraints = value.constraints.filter((constraint) => constraint.value !== null);
-
-                    if (filteredConstraints.length > 0) {
-                        return [key, { ...value, constraints: filteredConstraints }];
-                    }
-                } else if (value.value !== null) {
-                    return [key, value];
-                }
-
-                return undefined;
+            const updateTableWidth = (el) => {
+                !!el && (el.style.width = el.style.minWidth = tableWidth);
             };
 
-            const filterValidEntries = (entry) => entry !== undefined;
-            const entries = Object.entries(filters || {})
-                .map(removeEmptyFilters)
-                .filter(filterValidEntries);
+            // Reasoning: resize table cells before updating the table width so that it can use existing computed cell widths and adjust only the one column.
+            resizeTableCells(newColumnWidth);
+            updateTableWidth($refs.table);
+        }
 
-            return Object.fromEntries(entries);
-        },
-        cloneFilters(filters) {
-            let cloned = {};
+        emit('column-resize-end', {
+            element: $fields.resizeColumnElement,
+            delta: delta
+        });
+    }
 
-            if (filters) {
-                Object.entries(filters).forEach(([prop, value]) => {
-                    if (!this.isFilterMetaObject(value)) {
-                        cloned[prop] = value;
-                    } else if (value.operator) {
-                        cloned[prop] = {
-                            operator: value.operator,
-                            constraints: value.constraints.map((constraint) => {
-                                return { ...constraint };
-                            })
-                        };
-                    } else {
-                        cloned[prop] = { ...value };
-                    }
-                });
-            }
+    $refs.resizeHelper.style.display = 'none';
+    $fields.resizeColumn = null;
+    $el.value.removeAttribute('data-p-unselectable-text');
+    !isUnstyled.value && ($el.value.style['user-select'] = '');
 
-            return cloned;
-        },
-        onFilterChange(filters) {
-            this.d_filters = filters;
-        },
-        onFilterApply() {
-            this.d_first = 0;
-            this.$emit('update:first', this.d_first);
-            this.$emit('update:filters', this.d_filters);
+    unbindColumnResizeEvents();
+}
 
-            if (this.lazy) {
-                const filterEvent = this.createLazyLoadEvent();
+function resizeTableCells(newColumnWidth, nextColumnWidth) {
+    let colIndex = getIndex($fields.resizeColumnElement);
+    let widths = [];
+    let headers = find($refs.table, 'thead[data-pc-section="thead"] > tr > th');
 
-                filterEvent.filters = this.d_filters;
-                this.$emit('filter', filterEvent);
-            }
-        },
-        findFilteredNodes(node, paramsWithoutNode) {
-            if (node) {
-                let matched = false;
+    headers.forEach((header) => widths.push(getOuterWidth(header)));
 
-                if (node.children) {
-                    let childNodes = [...node.children];
+    destroyStyleElement();
+    createStyleElement();
 
-                    node.children = [];
+    let innerHTML = '';
+    let selector = `[data-pc-name="treetable"][${$attrSelector}] > [data-pc-section="tablecontainer"] > table[data-pc-section="table"]`;
 
-                    for (let childNode of childNodes) {
-                        let copyChildNode = { ...childNode };
+    widths.forEach((width, index) => {
+        let colWidth = index === colIndex ? newColumnWidth : nextColumnWidth && index === colIndex + 1 ? nextColumnWidth : width;
+        let style = `width: ${colWidth}px !important; max-width: ${colWidth}px !important`;
 
-                        if (this.isFilterMatched(copyChildNode, paramsWithoutNode)) {
-                            matched = true;
-                            node.children.push(copyChildNode);
-                        }
-                    }
-                }
-
-                if (matched) {
-                    return true;
-                }
-            }
-        },
-        isFilterMatched(node, { filterField, filterValue, filterConstraint, strict }) {
-            let matched = false;
-            let dataFieldValue = resolveFieldData(node.data, filterField);
-
-            if (filterConstraint(dataFieldValue, filterValue, this.filterLocale)) {
-                matched = true;
-            }
-
-            if (!matched || (strict && !this.isNodeLeaf(node))) {
-                matched = this.findFilteredNodes(node, { filterField, filterValue, filterConstraint, strict }) || matched;
-            }
-
-            return matched;
-        },
-        isNodeSelected(node) {
-            return this.selectionMode && this.selectionKeys ? this.selectionKeys[this.nodeKey(node)] === true : false;
-        },
-        isNodeLeaf(node) {
-            return node.leaf === false ? false : !(node.children && node.children.length);
-        },
-        createLazyLoadEvent(event) {
-            let filterMatchModes;
-
-            if (this.hasFilters()) {
-                filterMatchModes = {};
-                this.columns.forEach((col) => {
-                    if (this.columnProp(col, 'field')) {
-                        filterMatchModes[col.props.field] = this.columnProp(col, 'filterMatchMode');
-                    }
-                });
-            }
-
-            return {
-                originalEvent: event,
-                first: this.d_first,
-                rows: this.d_rows,
-                sortField: this.d_sortField,
-                sortOrder: this.d_sortOrder,
-                multiSortMeta: this.d_multiSortMeta,
-                filters: this.filters,
-                filterMatchModes: filterMatchModes
-            };
-        },
-        onColumnResizeStart(event) {
-            let containerLeft = getOffset(this.$el).left;
-
-            this.resizeColumnElement = event.target.parentElement;
-            this.columnResizing = true;
-            this.lastResizeHelperX = event.pageX - containerLeft + this.$el.scrollLeft;
-
-            this.bindColumnResizeEvents();
-        },
-        onColumnResize(event) {
-            let containerLeft = getOffset(this.$el).left;
-
-            this.$el.setAttribute('data-p-unselectable-text', 'true');
-            !this.isUnstyled && addStyle(this.$el, { 'user-select': 'none' });
-            this.$refs.resizeHelper.style.height = this.$el.offsetHeight + 'px';
-            this.$refs.resizeHelper.style.top = 0 + 'px';
-            this.$refs.resizeHelper.style.left = event.pageX - containerLeft + this.$el.scrollLeft + 'px';
-
-            this.$refs.resizeHelper.style.display = 'block';
-        },
-        onColumnResizeEnd() {
-            let delta = isRTL(this.$el) ? this.lastResizeHelperX - this.$refs.resizeHelper.offsetLeft : this.$refs.resizeHelper.offsetLeft - this.lastResizeHelperX;
-            let columnWidth = this.resizeColumnElement.offsetWidth;
-            let newColumnWidth = columnWidth + delta;
-            let minWidth = this.resizeColumnElement.style.minWidth || 15;
-
-            if (columnWidth + delta > parseInt(minWidth, 10)) {
-                if (this.columnResizeMode === 'fit') {
-                    let nextColumn = this.resizeColumnElement.nextElementSibling;
-                    let nextColumnWidth = nextColumn.offsetWidth - delta;
-
-                    if (newColumnWidth > 15 && nextColumnWidth > 15) {
-                        this.resizeTableCells(newColumnWidth, nextColumnWidth);
-                    }
-                } else if (this.columnResizeMode === 'expand') {
-                    const tableWidth = this.$refs.table.offsetWidth + delta + 'px';
-
-                    const updateTableWidth = (el) => {
-                        !!el && (el.style.width = el.style.minWidth = tableWidth);
-                    };
-
-                    // Reasoning: resize table cells before updating the table width so that it can use existing computed cell widths and adjust only the one column.
-                    this.resizeTableCells(newColumnWidth);
-                    updateTableWidth(this.$refs.table);
-                }
-
-                this.$emit('column-resize-end', {
-                    element: this.resizeColumnElement,
-                    delta: delta
-                });
-            }
-
-            this.$refs.resizeHelper.style.display = 'none';
-            this.resizeColumn = null;
-            this.$el.removeAttribute('data-p-unselectable-text');
-            !this.isUnstyled && (this.$el.style['user-select'] = '');
-
-            this.unbindColumnResizeEvents();
-        },
-        resizeTableCells(newColumnWidth, nextColumnWidth) {
-            let colIndex = getIndex(this.resizeColumnElement);
-            let widths = [];
-            let headers = find(this.$refs.table, 'thead[data-pc-section="thead"] > tr > th');
-
-            headers.forEach((header) => widths.push(getOuterWidth(header)));
-
-            this.destroyStyleElement();
-            this.createStyleElement();
-
-            let innerHTML = '';
-            let selector = `[data-pc-name="treetable"][${this.$attrSelector}] > [data-pc-section="tablecontainer"] > table[data-pc-section="table"]`;
-
-            widths.forEach((width, index) => {
-                let colWidth = index === colIndex ? newColumnWidth : nextColumnWidth && index === colIndex + 1 ? nextColumnWidth : width;
-                let style = `width: ${colWidth}px !important; max-width: ${colWidth}px !important`;
-
-                innerHTML += `
+        innerHTML += `
                     ${selector} > thead[data-pc-section="thead"] > tr > th:nth-child(${index + 1}),
                     ${selector} > tbody[data-pc-section="tbody"] > tr > td:nth-child(${index + 1}),
                     ${selector} > tfoot[data-pc-section="tfoot"] > tr > td:nth-child(${index + 1}) {
                         ${style}
                     }
                 `;
-            });
+    });
 
-            this.styleElement.innerHTML = innerHTML;
-        },
-        bindColumnResizeEvents() {
-            if (!this.documentColumnResizeListener) {
-                this.documentColumnResizeListener = document.addEventListener('mousemove', (event) => {
-                    if (this.columnResizing) {
-                        this.onColumnResize(event);
-                    }
-                });
+    $fields.styleElement.innerHTML = innerHTML;
+}
+
+function bindColumnResizeEvents() {
+    if (!$fields.documentColumnResizeListener) {
+        $fields.documentColumnResizeListener = document.addEventListener('mousemove', (event) => {
+            if ($fields.columnResizing) {
+                onColumnResize(event);
             }
-
-            if (!this.documentColumnResizeEndListener) {
-                this.documentColumnResizeEndListener = document.addEventListener('mouseup', () => {
-                    if (this.columnResizing) {
-                        this.columnResizing = false;
-                        this.onColumnResizeEnd();
-                    }
-                });
-            }
-        },
-        unbindColumnResizeEvents() {
-            if (this.documentColumnResizeListener) {
-                document.removeEventListener('document', this.documentColumnResizeListener);
-                this.documentColumnResizeListener = null;
-            }
-
-            if (this.documentColumnResizeEndListener) {
-                document.removeEventListener('document', this.documentColumnResizeEndListener);
-                this.documentColumnResizeEndListener = null;
-            }
-        },
-        onColumnKeyDown(event, col) {
-            if ((event.code === 'Enter' || event.code === 'NumpadEnter') && event.currentTarget.nodeName === 'TH' && getAttribute(event.currentTarget, 'data-p-sortable-column')) {
-                this.onColumnHeaderClick(event, col);
-            }
-        },
-        hasColumnFilter() {
-            if (this.columns) {
-                for (let col of this.columns) {
-                    if (col.children && col.children.filter) {
-                        return true;
-                    }
-                }
-            }
-
-            return false;
-        },
-        hasFilters() {
-            return this.filters && Object.keys(this.filters).length > 0 && this.filters.constructor === Object;
-        },
-        hasGlobalFilter() {
-            return this.filters && Object.prototype.hasOwnProperty.call(this.filters, 'global');
-        },
-        getItemLabel(node) {
-            return node.data.name;
-        },
-        createStyleElement() {
-            this.styleElement = document.createElement('style');
-            this.styleElement.type = 'text/css';
-            setAttribute(this.styleElement, 'nonce', this.$primevue?.config?.csp?.nonce);
-            document.head.appendChild(this.styleElement);
-        },
-        destroyStyleElement() {
-            if (this.styleElement) {
-                document.head.removeChild(this.styleElement);
-                this.styleElement = null;
-            }
-        },
-        setTabindex(node, index) {
-            if (this.isNodeSelected(node)) {
-                this.hasASelectedNode = true;
-
-                return 0;
-            }
-
-            if (this.selectionMode) {
-                if (!this.isNodeSelected(node) && index === 0 && !this.hasASelectedNode) return 0;
-            } else if (!this.selectionMode && index === 0) {
-                return 0;
-            }
-
-            return -1;
-        }
-    },
-    computed: {
-        columns() {
-            return this.d_columns.get(this);
-        },
-        headerFilterButtonProps() {
-            return {
-                filter: { severity: 'secondary', text: true, rounded: true },
-                ...this.filterButtonProps,
-                inline: {
-                    clear: { severity: 'secondary', text: true, rounded: true },
-                    ...this.filterButtonProps.inline
-                },
-                popover: {
-                    addRule: { severity: 'info', text: true, size: 'small' },
-                    removeRule: { severity: 'danger', text: true, size: 'small' },
-                    apply: { size: 'small' },
-                    clear: { outlined: true, size: 'small' },
-                    ...this.filterButtonProps.popover
-                }
-            };
-        },
-        processedData() {
-            if (this.lazy) {
-                return this.value;
-            } else {
-                if (this.value && this.value.length) {
-                    let data = this.value;
-
-                    if (this.sorted) {
-                        if (this.sortMode === 'single') data = this.sortSingle(data);
-                        else if (this.sortMode === 'multiple') data = this.sortMultiple(data);
-                    }
-
-                    if (this.hasFilters()) {
-                        data = this.filter(data);
-                    }
-
-                    return data;
-                } else {
-                    return null;
-                }
-            }
-        },
-        dataToRender() {
-            const data = this.processedData;
-
-            if (this.paginator) {
-                const first = this.lazy ? 0 : this.d_first;
-
-                return data.slice(first, first + this.d_rows);
-            } else {
-                return data;
-            }
-        },
-        empty() {
-            const data = this.processedData;
-
-            return !data || data.length === 0;
-        },
-        sorted() {
-            return this.d_sortField || (this.d_multiSortMeta && this.d_multiSortMeta.length > 0);
-        },
-        hasFooter() {
-            let hasFooter = false;
-
-            for (let col of this.columns) {
-                if (this.columnProp(col, 'footer') || (col.children && col.children.footer)) {
-                    hasFooter = true;
-                    break;
-                }
-            }
-
-            return hasFooter;
-        },
-        paginatorTop() {
-            return this.paginator && (this.paginatorPosition !== 'bottom' || this.paginatorPosition === 'both');
-        },
-        paginatorBottom() {
-            return this.paginator && (this.paginatorPosition !== 'top' || this.paginatorPosition === 'both');
-        },
-        singleSelectionMode() {
-            return this.selectionMode && this.selectionMode === 'single';
-        },
-        multipleSelectionMode() {
-            return this.selectionMode && this.selectionMode === 'multiple';
-        },
-        rowSelectionMode() {
-            return this.singleSelectionMode || this.multipleSelectionMode;
-        },
-        totalRecordsLength() {
-            if (this.lazy) {
-                return this.totalRecords;
-            } else {
-                const data = this.processedData;
-
-                return data ? data.length : 0;
-            }
-        },
-        dataP() {
-            return cn({
-                scrollable: this.scrollable,
-                'flex-scrollable': this.scrollable && this.scrollHeight === 'flex',
-                [this.size]: this.size,
-                loading: this.loading,
-                empty: this.empty
-            });
-        }
-    },
-    components: {
-        TTRow: TreeTableRow,
-        TTPaginator: Paginator,
-        TTHeaderCell: HeaderCell,
-        TTFilterHeaderCell: FilterHeaderCell,
-        TTFooterCell: FooterCell,
-        SpinnerIcon: SpinnerIcon
+        });
     }
-};
+
+    if (!$fields.documentColumnResizeEndListener) {
+        $fields.documentColumnResizeEndListener = document.addEventListener('mouseup', () => {
+            if ($fields.columnResizing) {
+                $fields.columnResizing = false;
+                onColumnResizeEnd();
+            }
+        });
+    }
+}
+
+function unbindColumnResizeEvents() {
+    if ($fields.documentColumnResizeListener) {
+        document.removeEventListener('document', $fields.documentColumnResizeListener);
+        $fields.documentColumnResizeListener = null;
+    }
+
+    if ($fields.documentColumnResizeEndListener) {
+        document.removeEventListener('document', $fields.documentColumnResizeEndListener);
+        $fields.documentColumnResizeEndListener = null;
+    }
+}
+
+function onColumnKeyDown(event, col) {
+    if ((event.code === 'Enter' || event.code === 'NumpadEnter') && event.currentTarget.nodeName === 'TH' && getAttribute(event.currentTarget, 'data-p-sortable-column')) {
+        onColumnHeaderClick(event, col);
+    }
+}
+
+function hasColumnFilter() {
+    if (columns.value) {
+        for (let col of columns.value) {
+            if (col.children && col.children.filter) {
+                return true;
+            }
+        }
+    }
+
+    return false;
+}
+
+function hasFilters() {
+    return props.filters && Object.keys(props.filters).length > 0 && props.filters.constructor === Object;
+}
+
+function hasGlobalFilter() {
+    return props.filters && Object.prototype.hasOwnProperty.call(props.filters, 'global');
+}
+
+function getItemLabel(node) {
+    return node.data.name;
+}
+
+function createStyleElement() {
+    $fields.styleElement = document.createElement('style');
+    $fields.styleElement.type = 'text/css';
+    setAttribute($fields.styleElement, 'nonce', getPrimeVue()?.config?.csp?.nonce);
+    document.head.appendChild($fields.styleElement);
+}
+
+function destroyStyleElement() {
+    if ($fields.styleElement) {
+        document.head.removeChild($fields.styleElement);
+        $fields.styleElement = null;
+    }
+}
+
+function setTabindex(node, index) {
+    if (isNodeSelected(node)) {
+        $state.hasASelectedNode = true;
+
+        return 0;
+    }
+
+    if (props.selectionMode) {
+        if (!isNodeSelected(node) && index === 0 && !$state.hasASelectedNode) return 0;
+    } else if (!props.selectionMode && index === 0) {
+        return 0;
+    }
+
+    return -1;
+}
+
+register({
+    columns,
+    headerFilterButtonProps,
+    processedData,
+    dataToRender,
+    empty,
+    sorted,
+    hasFooter,
+    paginatorTop,
+    paginatorBottom,
+    singleSelectionMode,
+    multipleSelectionMode,
+    rowSelectionMode,
+    totalRecordsLength,
+    dataP,
+    columnProp,
+    ptHeaderCellOptions,
+    onNodeToggle,
+    onNodeClick,
+    nodeKey,
+    handleSelectionWithMetaKey,
+    handleSelectionWithoutMetaKey,
+    onCheckboxChange,
+    onRowRightClick,
+    isSingleSelectionMode,
+    isMultipleSelectionMode,
+    onPage,
+    resetPage,
+    getFilterColumnHeaderClass,
+    onColumnHeaderClick,
+    addMultiSortField,
+    sortSingle,
+    sortNodesSingle,
+    sortMultiple,
+    sortNodesMultiple,
+    multisortField,
+    filter,
+    isFilterMetaObject,
+    resolveFilterConstraint,
+    isColumnFilterMatched,
+    isNodeFilterMatched,
+    getActiveFilters,
+    cloneFilters,
+    onFilterChange,
+    onFilterApply,
+    findFilteredNodes,
+    isFilterMatched,
+    isNodeSelected,
+    isNodeLeaf,
+    createLazyLoadEvent,
+    onColumnResizeStart,
+    onColumnResize,
+    onColumnResizeEnd,
+    resizeTableCells,
+    bindColumnResizeEvents,
+    unbindColumnResizeEvents,
+    onColumnKeyDown,
+    hasColumnFilter,
+    hasFilters,
+    hasGlobalFilter,
+    getItemLabel,
+    createStyleElement,
+    destroyStyleElement,
+    setTabindex,
+    $fields
+});
+
+provide('$columns', $state.d_columns);
+watch(
+    () => props.expandedKeys,
+    (newValue) => {
+        $state.d_expandedKeys = newValue;
+    }
+);
+watch(
+    () => props.first,
+    (newValue) => {
+        $state.d_first = newValue;
+    }
+);
+watch(
+    () => props.rows,
+    (newValue) => {
+        $state.d_rows = newValue;
+    }
+);
+watch(
+    () => props.sortField,
+    (newValue) => {
+        $state.d_sortField = newValue;
+    }
+);
+watch(
+    () => props.sortOrder,
+    (newValue) => {
+        $state.d_sortOrder = newValue;
+    }
+);
+watch(
+    () => props.multiSortMeta,
+    (newValue) => {
+        $state.d_multiSortMeta = newValue;
+    }
+);
+watch(
+    () => props.filters,
+    (newValue) => {
+        $state.d_filters = cloneFilters(newValue);
+    },
+    { deep: true }
+);
+
+finishSetup();
+
+onBeforeUnmount(() => {
+    destroyStyleElement();
+    $state.d_columns.clear();
+});
 </script>

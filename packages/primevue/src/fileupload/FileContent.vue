@@ -17,59 +17,33 @@
     </div>
 </template>
 
-<script>
-import BaseComponent from '@openvue/core/basecomponent';
+<script setup>
+import { useComponent } from '@openvue/core/usecomponent';
 import TimesIcon from '@openvue/icons/times';
 import Badge from 'openvue/badge';
 import Button from 'openvue/button';
+import { fileContentProps, fileContentEmits } from './BaseFileContent.js';
 
-export default {
-    name: 'FileContent',
-    hostName: 'FileUpload',
-    extends: BaseComponent,
-    emits: ['remove'],
-    props: {
-        files: {
-            type: Array,
-            default: () => []
-        },
-        badgeSeverity: {
-            type: String,
-            default: 'warn'
-        },
-        badgeValue: {
-            type: String,
-            default: null
-        },
-        previewWidth: {
-            type: Number,
-            default: 50
-        },
-        templates: {
-            type: null,
-            default: null
-        }
-    },
-    methods: {
-        formatSize(bytes) {
-            const k = 1024;
-            const dm = 3;
-            const sizes = this.$primevue.config.locale?.fileSizeTypes || ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB'];
+defineOptions({ name: 'FileContent', components: { Button, Badge, TimesIcon } });
 
-            if (bytes === 0) {
-                return `0 ${sizes[0]}`;
-            }
+const props = defineProps(fileContentProps);
+const emit = defineEmits(fileContentEmits);
+const { cx, ptm, getPrimeVue, finishSetup } = useComponent({ name: 'FileContent', props, hostName: 'FileUpload' });
 
-            const i = Math.floor(Math.log(bytes) / Math.log(k));
-            const formattedSize = parseFloat((bytes / Math.pow(k, i)).toFixed(dm));
+function formatSize(bytes) {
+    const k = 1024;
+    const dm = 3;
+    const sizes = getPrimeVue().config.locale?.fileSizeTypes || ['B', 'KB', 'MB', 'GB', 'TB', 'PB', 'EB', 'ZB', 'YB'];
 
-            return `${formattedSize} ${sizes[i]}`;
-        }
-    },
-    components: {
-        Button,
-        Badge,
-        TimesIcon
+    if (bytes === 0) {
+        return `0 ${sizes[0]}`;
     }
-};
+
+    const i = Math.floor(Math.log(bytes) / Math.log(k));
+    const formattedSize = parseFloat((bytes / Math.pow(k, i)).toFixed(dm));
+
+    return `${formattedSize} ${sizes[i]}`;
+}
+
+finishSetup({ formatSize });
 </script>

@@ -4,34 +4,42 @@
     </div>
 </template>
 
-<script>
-import BaseTabs from './BaseTabs.vue';
+<script setup>
+import { useComponent } from '@openvue/core/usecomponent';
+import TabsStyle from 'openvue/tabs/style';
+import { reactive, toRefs, watch } from 'vue';
+import { tabsProps, tabsEmits } from './BaseTabs.js';
 
-export default {
-    name: 'Tabs',
-    extends: BaseTabs,
-    inheritAttrs: false,
-    emits: ['update:value'],
-    data() {
-        return {
-            d_value: this.value
-        };
-    },
-    watch: {
-        value(newValue) {
-            this.d_value = newValue;
-        }
-    },
-    methods: {
-        updateValue(newValue) {
-            if (this.d_value !== newValue) {
-                this.d_value = newValue;
-                this.$emit('update:value', newValue);
-            }
-        },
-        isVertical() {
-            return this.orientation === 'vertical';
-        }
+defineOptions({ name: 'Tabs', inheritAttrs: false });
+
+const props = defineProps(tabsProps);
+const $state = reactive({});
+const emit = defineEmits(tabsEmits);
+const { cx, ptmi, register, finishSetup } = useComponent({ name: 'Tabs', props, state: $state, style: TabsStyle, provides: ['$pcTabs'] });
+Object.assign($state, {
+    d_value: props.value
+});
+const { d_value } = toRefs($state);
+
+function updateValue(newValue) {
+    if ($state.d_value !== newValue) {
+        $state.d_value = newValue;
+        emit('update:value', newValue);
     }
-};
+}
+
+function isVertical() {
+    return false;
+}
+
+register({ updateValue, isVertical });
+
+watch(
+    () => props.value,
+    (newValue) => {
+        $state.d_value = newValue;
+    }
+);
+
+finishSetup();
 </script>

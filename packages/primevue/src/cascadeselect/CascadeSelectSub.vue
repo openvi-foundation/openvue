@@ -63,103 +63,120 @@
     </ul>
 </template>
 
-<script>
+<script setup>
 import { equals, isNotEmpty, resolveFieldData } from '@openuxkit/utils/object';
-import BaseComponent from '@openvue/core/basecomponent';
+import { toPlatformDirective } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
 import AngleRightIcon from '@openvue/icons/angleright';
 import Ripple from 'openvue/ripple';
-export default {
-    name: 'CascadeSelectSub',
-    hostName: 'CascadeSelect',
-    extends: BaseComponent,
-    emits: ['option-change', 'option-focus-change', 'option-focus-enter-change'],
-    container: null,
-    props: {
-        selectId: String,
-        focusedOptionId: String,
-        options: Array,
-        optionLabel: String | Function,
-        optionValue: String,
-        optionDisabled: null,
-        optionGroupIcon: String,
-        optionGroupLabel: String,
-        optionGroupChildren: {
-            type: [String, Array],
-            default: null
-        },
-        activeOptionPath: Array,
-        level: Number,
-        templates: null,
-        value: null
-    },
-    methods: {
-        getOptionId(processedOption) {
-            return `${this.selectId}_${processedOption.key}`;
-        },
-        getOptionLabel(processedOption) {
-            return this.optionLabel ? resolveFieldData(processedOption.option, this.optionLabel) : processedOption.option;
-        },
-        getOptionValue(processedOption) {
-            return this.optionValue ? resolveFieldData(processedOption.option, this.optionValue) : processedOption.option;
-        },
-        getPTOptions(processedOption, index, key) {
-            return this.ptm(key, {
-                context: {
-                    option: processedOption,
-                    index,
-                    level: this.level,
-                    optionGroup: this.isOptionGroup(processedOption),
-                    active: this.isOptionActive(processedOption),
-                    focused: this.isOptionFocused(processedOption),
-                    disabled: this.isOptionDisabled(processedOption)
-                }
-            });
-        },
-        isOptionDisabled(processedOption) {
-            return this.optionDisabled ? resolveFieldData(processedOption.option, this.optionDisabled) : false;
-        },
-        getOptionGroupLabel(processedOption) {
-            return this.optionGroupLabel ? resolveFieldData(processedOption.option, this.optionGroupLabel) : null;
-        },
-        getOptionGroupChildren(processedOption) {
-            return processedOption.children;
-        },
-        isOptionGroup(processedOption) {
-            return isNotEmpty(processedOption.children);
-        },
-        isOptionSelected(processedOption) {
-            return equals(this.value, processedOption?.option);
-        },
-        isOptionActive(processedOption) {
-            return this.activeOptionPath && this.activeOptionPath.some((path) => path.key === processedOption.key);
-        },
-        isOptionFocused(processedOption) {
-            return this.focusedOptionId === this.getOptionId(processedOption);
-        },
-        getOptionLabelToRender(processedOption) {
-            return this.isOptionGroup(processedOption) ? this.getOptionGroupLabel(processedOption) : this.getOptionLabel(processedOption);
-        },
-        onOptionClick(event, processedOption) {
-            this.$emit('option-change', { originalEvent: event, processedOption, isFocus: true });
-        },
-        onOptionMouseEnter(event, processedOption) {
-            this.$emit('option-focus-enter-change', { originalEvent: event, processedOption });
-        },
-        onOptionMouseMove(event, processedOption) {
-            this.$emit('option-focus-change', { originalEvent: event, processedOption });
-        },
-        containerRef(el) {
-            this.container = el;
-        },
-        listAriaLabel() {
-            return this.$primevue.config.locale.aria ? this.$primevue.config.locale.aria.listLabel : undefined;
-        }
-    },
-    directives: {
-        ripple: Ripple
-    },
-    components: {
-        AngleRightIcon: AngleRightIcon
-    }
+import { cascadeSelectSubProps, cascadeSelectSubEmits } from './BaseCascadeSelectSub.js';
+
+defineOptions({ name: 'CascadeSelectSub', components: { AngleRightIcon } });
+
+const props = defineProps(cascadeSelectSubProps);
+const emit = defineEmits(cascadeSelectSubEmits);
+const { cx, ptm, getPrimeVue, finishSetup } = useComponent({ name: 'CascadeSelectSub', props, hostName: 'CascadeSelect' });
+const $fields = {
+    container: undefined
 };
+const vRipple = toPlatformDirective(Ripple);
+
+function getOptionId(processedOption) {
+    return `${props.selectId}_${processedOption.key}`;
+}
+
+function getOptionLabel(processedOption) {
+    return props.optionLabel ? resolveFieldData(processedOption.option, props.optionLabel) : processedOption.option;
+}
+
+function getOptionValue(processedOption) {
+    return props.optionValue ? resolveFieldData(processedOption.option, props.optionValue) : processedOption.option;
+}
+
+function getPTOptions(processedOption, index, key) {
+    return ptm(key, {
+        context: {
+            option: processedOption,
+            index,
+            level: props.level,
+            optionGroup: isOptionGroup(processedOption),
+            active: isOptionActive(processedOption),
+            focused: isOptionFocused(processedOption),
+            disabled: isOptionDisabled(processedOption)
+        }
+    });
+}
+
+function isOptionDisabled(processedOption) {
+    return props.optionDisabled ? resolveFieldData(processedOption.option, props.optionDisabled) : false;
+}
+
+function getOptionGroupLabel(processedOption) {
+    return props.optionGroupLabel ? resolveFieldData(processedOption.option, props.optionGroupLabel) : null;
+}
+
+function getOptionGroupChildren(processedOption) {
+    return processedOption.children;
+}
+
+function isOptionGroup(processedOption) {
+    return isNotEmpty(processedOption.children);
+}
+
+function isOptionSelected(processedOption) {
+    return equals(props.value, processedOption?.option);
+}
+
+function isOptionActive(processedOption) {
+    return props.activeOptionPath && props.activeOptionPath.some((path) => path.key === processedOption.key);
+}
+
+function isOptionFocused(processedOption) {
+    return props.focusedOptionId === getOptionId(processedOption);
+}
+
+function getOptionLabelToRender(processedOption) {
+    return isOptionGroup(processedOption) ? getOptionGroupLabel(processedOption) : getOptionLabel(processedOption);
+}
+
+function onOptionClick(event, processedOption) {
+    emit('option-change', { originalEvent: event, processedOption, isFocus: true });
+}
+
+function onOptionMouseEnter(event, processedOption) {
+    emit('option-focus-enter-change', { originalEvent: event, processedOption });
+}
+
+function onOptionMouseMove(event, processedOption) {
+    emit('option-focus-change', { originalEvent: event, processedOption });
+}
+
+function containerRef(el) {
+    $fields.container = el;
+}
+
+function listAriaLabel() {
+    return getPrimeVue().config.locale.aria ? getPrimeVue().config.locale.aria.listLabel : undefined;
+}
+
+finishSetup({
+    getOptionId,
+    getOptionLabel,
+    getOptionValue,
+    getPTOptions,
+    isOptionDisabled,
+    getOptionGroupLabel,
+    getOptionGroupChildren,
+    isOptionGroup,
+    isOptionSelected,
+    isOptionActive,
+    isOptionFocused,
+    getOptionLabelToRender,
+    onOptionClick,
+    onOptionMouseEnter,
+    onOptionMouseMove,
+    containerRef,
+    listAriaLabel,
+    $fields
+});
 </script>

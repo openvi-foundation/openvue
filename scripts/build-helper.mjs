@@ -52,6 +52,21 @@ export function clearPackageJson(localPackageJson) {
     fs.writeFileSync(localPackageJson, JSON.stringify(pkg, null, 4) + '\n', { encoding: 'utf8' });
 }
 
+// The raw .vue files import Base*.js and other helpers from their own folder.
+function copyLocalModules(sourcePath, destPath) {
+    for (const [, id] of fs.readFileSync(sourcePath, 'utf8').matchAll(/from '(\.[^']+)'/g)) {
+        const name = path.extname(id) ? id : `${id}.js`;
+        const source = path.join(path.dirname(sourcePath), name);
+        const dest = path.join(path.dirname(destPath), name);
+
+        if (!name.endsWith('.js') || fs.existsSync(dest)) continue;
+
+        fs.ensureDirSync(path.dirname(dest));
+        fs.copyFileSync(source, dest);
+        copyLocalModules(source, dest);
+    }
+}
+
 export function copyDependencies(inFolder, outFolder, subFolder) {
     fs.readdirSync(inFolder, { withFileTypes: true }).forEach((entry) => {
         const fileName = entry.name;
@@ -71,6 +86,8 @@ export function copyDependencies(inFolder, outFolder, subFolder) {
                     fs.ensureDirSync(path.dirname(destPath));
                     fs.copyFileSync(sourcePath, destPath);
                 }
+
+                if (fileName.endsWith('.vue')) copyLocalModules(sourcePath, destPath);
             }
         }
     });

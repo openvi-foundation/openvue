@@ -28,183 +28,199 @@
     </div>
 </template>
 
-<script>
+<script setup>
 import { isTouchDevice } from '@openuxkit/utils/dom';
+import { useComponent } from '@openvue/core/usecomponent';
+import { useInput } from '@openvue/core/useinput';
+import InputOtpStyle from 'openvue/inputotp/style';
 import InputText from 'openvue/inputtext';
-import BaseInputOtp from './BaseInputOtp.vue';
+import { computed, nextTick, reactive, toRefs, watch } from 'vue';
+import { inputOtpProps, inputOtpEmits } from './BaseInputOtp.js';
 
-export default {
-    name: 'InputOtp',
-    extends: BaseInputOtp,
-    inheritAttrs: false,
-    emits: ['change', 'focus', 'blur'],
-    data() {
-        return {
-            tokens: []
-        };
-    },
-    watch: {
-        modelValue: {
-            immediate: true,
-            handler(newValue) {
-                this.tokens = newValue ? newValue.split('') : new Array(this.length);
-            }
-        }
-    },
-    methods: {
-        getTemplateAttrs(index) {
-            return {
-                value: this.tokens[index]
-            };
-        },
-        getTemplateEvents(index) {
-            return {
-                input: (event) => this.onInput(event, index),
-                keydown: (event) => this.onKeyDown(event),
-                focus: (event) => this.onFocus(event),
-                blur: (event) => this.onBlur(event),
-                paste: (event) => this.onPaste(event)
-            };
-        },
-        onInput(event, index) {
-            this.tokens[index] = event.target.value;
-            this.updateModel(event);
+defineOptions({ name: 'InputOtp', inheritAttrs: false, components: { OtpInputText: InputText } });
 
-            if (event.inputType === 'deleteContentBackward') {
-                this.moveToPrev(event);
-            } else if (event.inputType === 'deleteContentForward') {
-                this.$nextTick(() => event.target.select());
-            } else if (event.inputType === 'insertText' || (isTouchDevice() && event instanceof CustomEvent)) {
-                this.moveToNext(event);
-            }
-        },
-        updateModel(event) {
-            const newValue = this.tokens.join('');
+const props = defineProps(inputOtpProps);
+const $state = reactive({});
+const emit = defineEmits(inputOtpEmits);
+const $base = useComponent({ name: 'InputOtp', props, state: $state, style: InputOtpStyle, provides: ['$pcInputOtp'] });
+const { cx, ptm, ptmi, register, finishSetup } = $base;
+const { $formName, writeValue } = useInput($base, props, emit);
+Object.assign($state, {
+    tokens: []
+});
+const { tokens } = toRefs($state);
 
-            this.writeValue(newValue, event);
-            this.$emit('change', {
-                originalEvent: event,
-                value: newValue
-            });
-        },
-        moveToPrev(event) {
-            let prevInput = this.findPrevInput(event.target);
+const inputMode = computed(() => {
+    return props.integerOnly ? 'numeric' : 'text';
+});
+const inputType = computed(() => {
+    return props.mask ? 'password' : 'text';
+});
 
-            if (prevInput) {
-                prevInput.focus();
-                prevInput.select();
-            }
-        },
-        moveToNext(event) {
-            let nextInput = this.findNextInput(event.target);
+function getTemplateAttrs(index) {
+    return {
+        value: $state.tokens[index]
+    };
+}
 
-            if (nextInput) {
-                nextInput.focus();
-                nextInput.select();
-            }
-        },
-        findNextInput(element) {
-            let nextElement = element.nextElementSibling;
+function getTemplateEvents(index) {
+    return {
+        input: (event) => onInput(event, index),
+        keydown: (event) => onKeyDown(event),
+        focus: (event) => onFocus(event),
+        blur: (event) => onBlur(event),
+        paste: (event) => onPaste(event)
+    };
+}
 
-            if (!nextElement) return;
+function onInput(event, index) {
+    $state.tokens[index] = event.target.value;
+    updateModel(event);
 
-            return nextElement.nodeName === 'INPUT' ? nextElement : this.findNextInput(nextElement);
-        },
-        findPrevInput(element) {
-            let prevElement = element.previousElementSibling;
-
-            if (!prevElement) return;
-
-            return prevElement.nodeName === 'INPUT' ? prevElement : this.findPrevInput(prevElement);
-        },
-        onFocus(event) {
-            event.target.select();
-            this.$emit('focus', event);
-        },
-        onBlur(event) {
-            this.$emit('blur', event);
-        },
-        onClick(event) {
-            setTimeout(() => event.target.select(), 1);
-        },
-        onKeyDown(event) {
-            if (event.ctrlKey || event.metaKey) {
-                return;
-            }
-
-            switch (event.key) {
-                case 'ArrowLeft':
-                    this.moveToPrev(event);
-                    event.preventDefault();
-
-                    break;
-
-                case 'ArrowUp':
-                case 'ArrowDown':
-                    event.preventDefault();
-
-                    break;
-
-                case 'Backspace':
-                    if (event.target.value.length === 0) {
-                        this.moveToPrev(event);
-                        event.preventDefault();
-                    }
-
-                    break;
-
-                case 'ArrowRight':
-                    this.moveToNext(event);
-                    event.preventDefault();
-
-                    break;
-
-                case 'Enter':
-                case 'Tab':
-                    break;
-
-                default:
-                    const target = event.target;
-                    const hasSelection = target.selectionStart !== target.selectionEnd;
-                    const isAtMaxLength = this.tokens.join('').length >= this.length;
-                    const isValidKey = this.integerOnly ? /^[0-9]$/.test(event.key) : true;
-
-                    if (!isValidKey || (isAtMaxLength && event.key !== 'Delete' && !hasSelection)) {
-                        event.preventDefault();
-                    }
-
-                    break;
-            }
-        },
-        onPaste(event) {
-            if (this.readonly || this.disabled) {
-                return;
-            }
-
-            let paste = event.clipboardData.getData('text');
-
-            if (paste.length) {
-                let pastedCode = paste.substring(0, this.length);
-
-                if (!this.integerOnly || !isNaN(pastedCode)) {
-                    this.tokens = pastedCode.split('');
-                    this.updateModel(event);
-                }
-            }
-
-            event.preventDefault();
-        }
-    },
-    computed: {
-        inputMode() {
-            return this.integerOnly ? 'numeric' : 'text';
-        },
-        inputType() {
-            return this.mask ? 'password' : 'text';
-        }
-    },
-    components: {
-        OtpInputText: InputText
+    if (event.inputType === 'deleteContentBackward') {
+        moveToPrev(event);
+    } else if (event.inputType === 'deleteContentForward') {
+        nextTick(() => event.target.select());
+    } else if (event.inputType === 'insertText' || (isTouchDevice() && event instanceof CustomEvent)) {
+        moveToNext(event);
     }
-};
+}
+
+function updateModel(event) {
+    const newValue = $state.tokens.join('');
+
+    writeValue(newValue, event);
+    emit('change', {
+        originalEvent: event,
+        value: newValue
+    });
+}
+
+function moveToPrev(event) {
+    let prevInput = findPrevInput(event.target);
+
+    if (prevInput) {
+        prevInput.focus();
+        prevInput.select();
+    }
+}
+
+function moveToNext(event) {
+    let nextInput = findNextInput(event.target);
+
+    if (nextInput) {
+        nextInput.focus();
+        nextInput.select();
+    }
+}
+
+function findNextInput(element) {
+    let nextElement = element.nextElementSibling;
+
+    if (!nextElement) return;
+
+    return nextElement.nodeName === 'INPUT' ? nextElement : findNextInput(nextElement);
+}
+
+function findPrevInput(element) {
+    let prevElement = element.previousElementSibling;
+
+    if (!prevElement) return;
+
+    return prevElement.nodeName === 'INPUT' ? prevElement : findPrevInput(prevElement);
+}
+
+function onFocus(event) {
+    event.target.select();
+    emit('focus', event);
+}
+
+function onBlur(event) {
+    emit('blur', event);
+}
+
+function onClick(event) {
+    setTimeout(() => event.target.select(), 1);
+}
+
+function onKeyDown(event) {
+    if (event.ctrlKey || event.metaKey) {
+        return;
+    }
+
+    switch (event.key) {
+        case 'ArrowLeft':
+            moveToPrev(event);
+            event.preventDefault();
+
+            break;
+
+        case 'ArrowUp':
+        case 'ArrowDown':
+            event.preventDefault();
+
+            break;
+
+        case 'Backspace':
+            if (event.target.value.length === 0) {
+                moveToPrev(event);
+                event.preventDefault();
+            }
+
+            break;
+
+        case 'ArrowRight':
+            moveToNext(event);
+            event.preventDefault();
+
+            break;
+
+        case 'Enter':
+        case 'Tab':
+            break;
+
+        default:
+            const target = event.target;
+            const hasSelection = target.selectionStart !== target.selectionEnd;
+            const isAtMaxLength = $state.tokens.join('').length >= props.length;
+            const isValidKey = props.integerOnly ? /^[0-9]$/.test(event.key) : true;
+
+            if (!isValidKey || (isAtMaxLength && event.key !== 'Delete' && !hasSelection)) {
+                event.preventDefault();
+            }
+
+            break;
+    }
+}
+
+function onPaste(event) {
+    if (props.readonly || props.disabled) {
+        return;
+    }
+
+    let paste = event.clipboardData.getData('text');
+
+    if (paste.length) {
+        let pastedCode = paste.substring(0, props.length);
+
+        if (!props.integerOnly || !isNaN(pastedCode)) {
+            $state.tokens = pastedCode.split('');
+            updateModel(event);
+        }
+    }
+
+    event.preventDefault();
+}
+
+register({ inputMode, inputType, getTemplateAttrs, getTemplateEvents, onInput, updateModel, moveToPrev, moveToNext, findNextInput, findPrevInput, onFocus, onBlur, onClick, onKeyDown, onPaste });
+
+watch(
+    () => props.modelValue,
+    (newValue) => {
+        $state.tokens = newValue ? newValue.split('') : new Array(props.length);
+    },
+    { immediate: true }
+);
+
+finishSetup();
 </script>

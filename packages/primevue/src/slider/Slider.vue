@@ -82,366 +82,447 @@
 </template>
 
 <script>
+const MIN_TICK_SPACING = 8;
+</script>
+
+<script setup>
 import { cn } from '@openuxkit/utils';
 import { getAttribute, getWindowScrollLeft, getWindowScrollTop, isRTL } from '@openuxkit/utils/dom';
-import BaseSlider from './BaseSlider.vue';
+import { useRootElement } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
+import { useEditableHolder } from '@openvue/core/useeditableholder';
+import SliderStyle from 'openvue/slider/style';
+import { computed, onBeforeUnmount, onMounted, reactive, toRef, toRefs, watch } from 'vue';
+import { sliderProps, sliderEmits } from './BaseSlider.js';
 
-// Below this many pixels between two steps the ticks would merge into a line, so none are drawn.
-const MIN_TICK_SPACING = 8;
+defineOptions({ name: 'Slider', inheritAttrs: false });
 
-export default {
-    name: 'Slider',
-    extends: BaseSlider,
-    inheritAttrs: false,
-    emits: ['change', 'slideend'],
-    dragging: false,
-    handleIndex: null,
-    initX: null,
-    initY: null,
-    barWidth: null,
-    barHeight: null,
-    dragListener: null,
-    dragEndListener: null,
-    resizeObserver: null,
-    data() {
-        return {
-            trackLength: null
-        };
-    },
-    watch: {
-        ticks(newValue) {
-            newValue ? this.bindResizeObserver() : this.unbindResizeObserver();
-        },
-        orientation: {
-            // After render, so the new orientation's length is measured, not the old one's.
-            flush: 'post',
-            handler() {
-                if (this.ticks) this.updateTrackLength();
-            }
-        }
-    },
-    mounted() {
-        if (this.ticks) this.bindResizeObserver();
-    },
-    beforeUnmount() {
-        this.unbindDragListeners();
-        this.unbindResizeObserver();
-    },
-    methods: {
-        updateDomData() {
-            let rect = this.$el.getBoundingClientRect();
-
-            this.initX = rect.left + getWindowScrollLeft();
-            this.initY = rect.top + getWindowScrollTop();
-            this.barWidth = this.$el.offsetWidth;
-            this.barHeight = this.$el.offsetHeight;
-        },
-        setValue(event) {
-            let handleValue;
-            let pageX = event.touches ? event.touches[0].pageX : event.pageX;
-            let pageY = event.touches ? event.touches[0].pageY : event.pageY;
-
-            if (this.orientation === 'horizontal') {
-                // @todo: Check this
-                if (isRTL(this.$el)) {
-                    handleValue = ((this.initX + this.barWidth - pageX) * 100) / this.barWidth;
-                } else {
-                    handleValue = ((pageX - this.initX) * 100) / this.barWidth;
-                }
-            } else {
-                handleValue = ((this.initY + this.barHeight - pageY) * 100) / this.barHeight;
-            }
-
-            if (this.inverted) {
-                handleValue = 100 - handleValue;
-            }
-
-            const newValue = (this.max - this.min) * (handleValue / 100) + this.min;
-
-            this.updateModel(event, this.snapToStep(newValue));
-        },
-        snapToStep(value) {
-            const clamped = Math.min(Math.max(value, this.min), this.max);
-            const snapped = this.min + Math.round((clamped - this.min) / this.stepSize) * this.stepSize;
-
-            return Math.min(this.roundToPrecision(snapped), this.max);
-        },
-        roundToPrecision(value) {
-            const factor = 10 ** this.precision;
-
-            return Math.round(value * factor) / factor;
-        },
-        stepBy(event, count) {
-            const value = this.range ? this.value[this.handleIndex] : this.value;
-            const position = (value - this.min) / this.stepSize;
-            const nearest = Math.round(position);
-            let current;
-
-            if (Math.abs(position - nearest) < 1e-9) current = nearest;
-            else current = count > 0 ? Math.floor(position) : Math.ceil(position);
-
-            const newValue = this.snapToStep(this.min + (current + count) * this.stepSize);
-
-            if ((newValue - value) * count >= 0) {
-                this.updateModel(event, newValue);
-            }
-        },
-        updateModel(event, value) {
-            let modelValue;
-
-            if (this.range) {
-                const index = this.handleIndex === 0 ? 0 : 1;
-
-                if (this.d_value?.[index] === value) return;
-
-                modelValue = [...this.value];
-                modelValue[index] = value;
-            } else {
-                if (this.d_value === value) return;
-
-                modelValue = value;
-            }
-
-            this.writeValue(modelValue, event);
-            this.$emit('change', modelValue);
-        },
-        onDragStart(event, index) {
-            if (this.disabled) {
-                return;
-            }
-
-            this.$el.setAttribute('data-p-sliding', true);
-            this.dragging = true;
-            this.updateDomData();
-
-            if (this.range && this.value[0] === this.snapToStep(this.max)) {
-                this.handleIndex = 0;
-            } else {
-                this.handleIndex = index;
-            }
-
-            event.currentTarget.focus();
-        },
-        onDrag(event) {
-            if (this.dragging) {
-                this.setValue(event);
-            }
-        },
-        onDragEnd(event) {
-            if (this.dragging) {
-                this.dragging = false;
-                this.$el.setAttribute('data-p-sliding', false);
-                this.$emit('slideend', { originalEvent: event, value: this.value });
-            }
-        },
-        onBarClick(event) {
-            if (this.disabled) {
-                return;
-            }
-
-            if (getAttribute(event.target, 'data-pc-section') !== 'handle') {
-                this.updateDomData();
-                this.setValue(event);
-            }
-        },
-        onMouseDown(event, index) {
-            this.bindDragListeners();
-            this.onDragStart(event, index);
-        },
-        onKeyDown(event, index) {
-            if (this.disabled) {
-                return;
-            }
-
-            this.handleIndex = index;
-
-            switch (event.code) {
-                case 'ArrowDown':
-                case 'ArrowLeft':
-                case 'ArrowUp':
-                case 'ArrowRight':
-                    this.stepBy(event, this.getArrowStep(event.code));
-                    break;
-
-                case 'PageDown':
-                    this.stepBy(event, -10);
-                    break;
-
-                case 'PageUp':
-                    this.stepBy(event, 10);
-                    break;
-
-                case 'Home':
-                    this.updateModel(event, this.min);
-                    break;
-
-                case 'End':
-                    this.updateModel(event, this.snapToStep(this.max));
-                    break;
-
-                default:
-                    return;
-            }
-
-            event.preventDefault();
-        },
-        getArrowStep(code) {
-            const step = code === 'ArrowUp' || code === 'ArrowRight' ? 1 : -1;
-            const alongAxis = this.horizontal ? code === 'ArrowLeft' || code === 'ArrowRight' : code === 'ArrowUp' || code === 'ArrowDown';
-            const reversed = this.horizontal ? this.inverted !== isRTL(this.$el) : this.inverted;
-
-            return alongAxis && reversed ? -step : step;
-        },
-        onBlur(event, index) {
-            this.formField.onBlur?.(event);
-        },
-        bindDragListeners() {
-            if (!this.dragListener) {
-                this.dragListener = this.onDrag.bind(this);
-                document.addEventListener('mousemove', this.dragListener);
-            }
-
-            if (!this.dragEndListener) {
-                this.dragEndListener = this.onDragEnd.bind(this);
-                document.addEventListener('mouseup', this.dragEndListener);
-            }
-        },
-        updateTrackLength() {
-            this.trackLength = this.horizontal ? this.$el.offsetWidth : this.$el.offsetHeight;
-        },
-        bindResizeObserver() {
-            this.updateTrackLength();
-
-            if (!this.resizeObserver && typeof ResizeObserver !== 'undefined') {
-                this.resizeObserver = new ResizeObserver(() => this.updateTrackLength());
-                this.resizeObserver.observe(this.$el);
-            }
-        },
-        unbindResizeObserver() {
-            if (this.resizeObserver) {
-                this.resizeObserver.disconnect();
-                this.resizeObserver = null;
-            }
-        },
-        unbindDragListeners() {
-            if (this.dragListener) {
-                document.removeEventListener('mousemove', this.dragListener);
-                this.dragListener = null;
-            }
-
-            if (this.dragEndListener) {
-                document.removeEventListener('mouseup', this.dragEndListener);
-                this.dragEndListener = null;
-            }
-        },
-        rangeStyle() {
-            let start;
-            let size;
-
-            if (this.range) {
-                size = Math.abs(this.rangeEndPosition - this.rangeStartPosition);
-                start = Math.min(this.rangeStartPosition, this.rangeEndPosition);
-
-                if (this.inverted) start = 100 - start - size;
-            } else {
-                size = this.handlePosition;
-
-                if (this.inverted) start = 100 - size;
-            }
-
-            const offset = start === undefined ? undefined : start + '%';
-
-            return this.horizontal ? { 'inset-inline-start': offset, width: size + '%' } : { bottom: offset, height: size + '%' };
-        },
-        positionStyle(position) {
-            const offset = (this.inverted ? 100 - position : position) + '%';
-
-            return this.horizontal ? { 'inset-inline-start': offset } : { bottom: offset };
-        },
-        handleStyle() {
-            return this.positionStyle(this.handlePosition);
-        },
-        rangeStartHandleStyle() {
-            return this.positionStyle(this.rangeStartPosition);
-        },
-        rangeEndHandleStyle() {
-            return this.positionStyle(this.rangeEndPosition);
-        },
-        getPosition(value) {
-            return ((value - this.min) * 100) / (this.max - this.min);
-        },
-        isTickActive(tick) {
-            if (this.range) {
-                const [start, end] = this.value;
-
-                return tick >= Math.min(start, end) && tick <= Math.max(start, end);
-            }
-
-            return tick <= this.value;
-        },
-        getTickPTOptions(tick) {
-            return this.ptm('tick', {
-                context: {
-                    value: tick,
-                    active: this.isTickActive(tick)
-                }
-            });
-        }
-    },
-    computed: {
-        value() {
-            if (this.range) {
-                return [this.d_value?.[0] ?? this.min, this.d_value?.[1] ?? this.max];
-            }
-
-            return this.d_value ?? this.min;
-        },
-        stepSize() {
-            return this.step || 1;
-        },
-        precision() {
-            const decimals = (number) => String(number).split('.')[1]?.length ?? 0;
-
-            return Math.max(decimals(this.stepSize), decimals(this.min));
-        },
-        tickValues() {
-            if (!this.ticks || !this.trackLength || !(this.max > this.min)) return [];
-
-            const steps = Math.floor((this.max - this.min) / this.stepSize + 1e-9);
-            const spacing = (this.trackLength * this.stepSize) / (this.max - this.min);
-
-            if (steps < 1 || spacing < MIN_TICK_SPACING) return [];
-
-            return Array.from({ length: steps + 1 }, (_, i) => this.roundToPrecision(this.min + i * this.stepSize));
-        },
-        horizontal() {
-            return this.orientation === 'horizontal';
-        },
-        vertical() {
-            return this.orientation === 'vertical';
-        },
-        handlePosition() {
-            if (this.value < this.min) return 0;
-            else if (this.value > this.max) return 100;
-            else return ((this.value - this.min) * 100) / (this.max - this.min);
-        },
-        rangeStartPosition() {
-            if (this.value && this.value[0] !== undefined) {
-                if (this.value[0] < this.min) return 0;
-                else return ((this.value[0] - this.min) * 100) / (this.max - this.min);
-            } else return 0;
-        },
-        rangeEndPosition() {
-            if (this.value && this.value.length === 2 && this.value[1] !== undefined) {
-                if (this.value[1] > this.max) return 100;
-                else return ((this.value[1] - this.min) * 100) / (this.max - this.min);
-            } else return 100;
-        },
-        dataP() {
-            return cn({
-                [this.orientation]: this.orientation
-            });
-        }
-    }
+const props = defineProps(sliderProps);
+const $state = reactive({});
+const emit = defineEmits(sliderEmits);
+const $base = useComponent({ name: 'Slider', props, state: $state, style: SliderStyle, provides: ['$pcSlider'] });
+const { cx, ptm, ptmi, sx, isUnstyled, register, finishSetup } = $base;
+const { formField, writeValue } = useEditableHolder($base, props, emit);
+Object.assign($state, {
+    trackLength: null
+});
+const { trackLength } = toRefs($state);
+const d_value = toRef($state, 'd_value');
+const $el = useRootElement();
+const $fields = {
+    dragging: undefined,
+    handleIndex: undefined,
+    initX: undefined,
+    initY: undefined,
+    barWidth: undefined,
+    barHeight: undefined,
+    dragListener: undefined,
+    dragEndListener: undefined,
+    resizeObserver: undefined
 };
+
+const value = computed(() => {
+    if (props.range) {
+        return [$state.d_value?.[0] ?? props.min, $state.d_value?.[1] ?? props.max];
+    }
+
+    return $state.d_value ?? props.min;
+});
+const stepSize = computed(() => {
+    return props.step || 1;
+});
+const precision = computed(() => {
+    const decimals = (number) => String(number).split('.')[1]?.length ?? 0;
+
+    return Math.max(decimals(stepSize.value), decimals(props.min));
+});
+const tickValues = computed(() => {
+    if (!props.ticks || !$state.trackLength || !(props.max > props.min)) return [];
+
+    const steps = Math.floor((props.max - props.min) / stepSize.value + 1e-9);
+    const spacing = ($state.trackLength * stepSize.value) / (props.max - props.min);
+
+    if (steps < 1 || spacing < MIN_TICK_SPACING) return [];
+
+    return Array.from({ length: steps + 1 }, (_, i) => roundToPrecision(props.min + i * stepSize.value));
+});
+const horizontal = computed(() => {
+    return props.orientation === 'horizontal';
+});
+const vertical = computed(() => {
+    return props.orientation === 'vertical';
+});
+const handlePosition = computed(() => {
+    if (value.value < props.min) return 0;
+    else if (value.value > props.max) return 100;
+    else return ((value.value - props.min) * 100) / (props.max - props.min);
+});
+const rangeStartPosition = computed(() => {
+    if (value.value && value.value[0] !== undefined) {
+        if (value.value[0] < props.min) return 0;
+        else return ((value.value[0] - props.min) * 100) / (props.max - props.min);
+    } else return 0;
+});
+const rangeEndPosition = computed(() => {
+    if (value.value && value.value.length === 2 && value.value[1] !== undefined) {
+        if (value.value[1] > props.max) return 100;
+        else return ((value.value[1] - props.min) * 100) / (props.max - props.min);
+    } else return 100;
+});
+const dataP = computed(() => {
+    return cn({
+        [props.orientation]: props.orientation
+    });
+});
+
+function updateDomData() {
+    let rect = $el.value.getBoundingClientRect();
+
+    $fields.initX = rect.left + getWindowScrollLeft();
+    $fields.initY = rect.top + getWindowScrollTop();
+    $fields.barWidth = $el.value.offsetWidth;
+    $fields.barHeight = $el.value.offsetHeight;
+}
+
+function setValue(event) {
+    let handleValue;
+    let pageX = event.touches ? event.touches[0].pageX : event.pageX;
+    let pageY = event.touches ? event.touches[0].pageY : event.pageY;
+
+    if (props.orientation === 'horizontal') {
+        // @todo: Check this
+        if (isRTL($el.value)) {
+            handleValue = (($fields.initX + $fields.barWidth - pageX) * 100) / $fields.barWidth;
+        } else {
+            handleValue = ((pageX - $fields.initX) * 100) / $fields.barWidth;
+        }
+    } else {
+        handleValue = (($fields.initY + $fields.barHeight - pageY) * 100) / $fields.barHeight;
+    }
+
+    if (props.inverted) {
+        handleValue = 100 - handleValue;
+    }
+
+    const newValue = (props.max - props.min) * (handleValue / 100) + props.min;
+
+    updateModel(event, snapToStep(newValue));
+}
+
+function snapToStep(value) {
+    const clamped = Math.min(Math.max(value, props.min), props.max);
+    const snapped = props.min + Math.round((clamped - props.min) / stepSize.value) * stepSize.value;
+
+    return Math.min(roundToPrecision(snapped), props.max);
+}
+
+function roundToPrecision(value) {
+    const factor = 10 ** precision.value;
+
+    return Math.round(value * factor) / factor;
+}
+
+function stepBy(event, count) {
+    const localValue = props.range ? value.value[$fields.handleIndex] : value.value;
+    const position = (localValue - props.min) / stepSize.value;
+    const nearest = Math.round(position);
+    let current;
+
+    if (Math.abs(position - nearest) < 1e-9) current = nearest;
+    else current = count > 0 ? Math.floor(position) : Math.ceil(position);
+
+    const newValue = snapToStep(props.min + (current + count) * stepSize.value);
+
+    if ((newValue - localValue) * count >= 0) {
+        updateModel(event, newValue);
+    }
+}
+
+function updateModel(event, localValue) {
+    let modelValue;
+
+    if (props.range) {
+        const index = $fields.handleIndex === 0 ? 0 : 1;
+
+        if ($state.d_value?.[index] === localValue) return;
+
+        modelValue = [...value.value];
+        modelValue[index] = localValue;
+    } else {
+        if ($state.d_value === localValue) return;
+
+        modelValue = localValue;
+    }
+
+    writeValue(modelValue, event);
+    emit('change', modelValue);
+}
+
+function onDragStart(event, index) {
+    if (props.disabled) {
+        return;
+    }
+
+    $el.value.setAttribute('data-p-sliding', true);
+    $fields.dragging = true;
+    updateDomData();
+
+    if (props.range && value.value[0] === snapToStep(props.max)) {
+        $fields.handleIndex = 0;
+    } else {
+        $fields.handleIndex = index;
+    }
+
+    event.currentTarget.focus();
+}
+
+function onDrag(event) {
+    if ($fields.dragging) {
+        setValue(event);
+    }
+}
+
+function onDragEnd(event) {
+    if ($fields.dragging) {
+        $fields.dragging = false;
+        $el.value.setAttribute('data-p-sliding', false);
+        emit('slideend', { originalEvent: event, value: value.value });
+    }
+}
+
+function onBarClick(event) {
+    if (props.disabled) {
+        return;
+    }
+
+    if (getAttribute(event.target, 'data-pc-section') !== 'handle') {
+        updateDomData();
+        setValue(event);
+    }
+}
+
+function onMouseDown(event, index) {
+    bindDragListeners();
+    onDragStart(event, index);
+}
+
+function onKeyDown(event, index) {
+    if (props.disabled) {
+        return;
+    }
+
+    $fields.handleIndex = index;
+
+    switch (event.code) {
+        case 'ArrowDown':
+        case 'ArrowLeft':
+        case 'ArrowUp':
+        case 'ArrowRight':
+            stepBy(event, getArrowStep(event.code));
+            break;
+
+        case 'PageDown':
+            stepBy(event, -10);
+            break;
+
+        case 'PageUp':
+            stepBy(event, 10);
+            break;
+
+        case 'Home':
+            updateModel(event, props.min);
+            break;
+
+        case 'End':
+            updateModel(event, snapToStep(props.max));
+            break;
+
+        default:
+            return;
+    }
+
+    event.preventDefault();
+}
+
+function getArrowStep(code) {
+    const step = code === 'ArrowUp' || code === 'ArrowRight' ? 1 : -1;
+    const alongAxis = horizontal.value ? code === 'ArrowLeft' || code === 'ArrowRight' : code === 'ArrowUp' || code === 'ArrowDown';
+    const reversed = horizontal.value ? props.inverted !== isRTL($el.value) : props.inverted;
+
+    return alongAxis && reversed ? -step : step;
+}
+
+function onBlur(event, index) {
+    formField.value.onBlur?.(event);
+}
+
+function bindDragListeners() {
+    if (!$fields.dragListener) {
+        $fields.dragListener = onDrag;
+        document.addEventListener('mousemove', $fields.dragListener);
+    }
+
+    if (!$fields.dragEndListener) {
+        $fields.dragEndListener = onDragEnd;
+        document.addEventListener('mouseup', $fields.dragEndListener);
+    }
+}
+
+function updateTrackLength() {
+    $state.trackLength = horizontal.value ? $el.value.offsetWidth : $el.value.offsetHeight;
+}
+
+function bindResizeObserver() {
+    updateTrackLength();
+
+    if (!$fields.resizeObserver && typeof ResizeObserver !== 'undefined') {
+        $fields.resizeObserver = new ResizeObserver(() => updateTrackLength());
+        $fields.resizeObserver.observe($el.value);
+    }
+}
+
+function unbindResizeObserver() {
+    if ($fields.resizeObserver) {
+        $fields.resizeObserver.disconnect();
+        $fields.resizeObserver = null;
+    }
+}
+
+function unbindDragListeners() {
+    if ($fields.dragListener) {
+        document.removeEventListener('mousemove', $fields.dragListener);
+        $fields.dragListener = null;
+    }
+
+    if ($fields.dragEndListener) {
+        document.removeEventListener('mouseup', $fields.dragEndListener);
+        $fields.dragEndListener = null;
+    }
+}
+
+function rangeStyle() {
+    let start;
+    let size;
+
+    if (props.range) {
+        size = Math.abs(rangeEndPosition.value - rangeStartPosition.value);
+        start = Math.min(rangeStartPosition.value, rangeEndPosition.value);
+
+        if (props.inverted) start = 100 - start - size;
+    } else {
+        size = handlePosition.value;
+
+        if (props.inverted) start = 100 - size;
+    }
+
+    const offset = start === undefined ? undefined : start + '%';
+
+    return horizontal.value ? { 'inset-inline-start': offset, width: size + '%' } : { bottom: offset, height: size + '%' };
+}
+
+function positionStyle(position) {
+    const offset = (props.inverted ? 100 - position : position) + '%';
+
+    return horizontal.value ? { 'inset-inline-start': offset } : { bottom: offset };
+}
+
+function handleStyle() {
+    return positionStyle(handlePosition.value);
+}
+
+function rangeStartHandleStyle() {
+    return positionStyle(rangeStartPosition.value);
+}
+
+function rangeEndHandleStyle() {
+    return positionStyle(rangeEndPosition.value);
+}
+
+function getPosition(value) {
+    return ((value - props.min) * 100) / (props.max - props.min);
+}
+
+function isTickActive(tick) {
+    if (props.range) {
+        const [start, end] = value.value;
+
+        return tick >= Math.min(start, end) && tick <= Math.max(start, end);
+    }
+
+    return tick <= value.value;
+}
+
+function getTickPTOptions(tick) {
+    return ptm('tick', {
+        context: {
+            value: tick,
+            active: isTickActive(tick)
+        }
+    });
+}
+
+register({
+    value,
+    stepSize,
+    precision,
+    tickValues,
+    horizontal,
+    vertical,
+    handlePosition,
+    rangeStartPosition,
+    rangeEndPosition,
+    dataP,
+    updateDomData,
+    setValue,
+    snapToStep,
+    roundToPrecision,
+    stepBy,
+    updateModel,
+    onDragStart,
+    onDrag,
+    onDragEnd,
+    onBarClick,
+    onMouseDown,
+    onKeyDown,
+    getArrowStep,
+    onBlur,
+    bindDragListeners,
+    updateTrackLength,
+    bindResizeObserver,
+    unbindResizeObserver,
+    unbindDragListeners,
+    rangeStyle,
+    positionStyle,
+    handleStyle,
+    rangeStartHandleStyle,
+    rangeEndHandleStyle,
+    getPosition,
+    isTickActive,
+    getTickPTOptions,
+    $fields
+});
+
+watch(
+    () => props.ticks,
+    (newValue) => {
+        newValue ? bindResizeObserver() : unbindResizeObserver();
+    }
+);
+watch(
+    () => props.orientation,
+    () => {
+        if (props.ticks) updateTrackLength();
+    },
+    { flush: 'post' }
+);
+
+finishSetup();
+
+onMounted(() => {
+    if (props.ticks) bindResizeObserver();
+});
+onBeforeUnmount(() => {
+    unbindDragListeners();
+    unbindResizeObserver();
+});
 </script>

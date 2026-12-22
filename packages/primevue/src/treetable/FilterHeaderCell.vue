@@ -42,123 +42,96 @@
     </th>
 </template>
 
-<script>
+<script setup>
 import { getNextElementSibling, getOuterWidth, getPreviousElementSibling } from '@openuxkit/utils/dom';
-import BaseComponent from '@openvue/core/basecomponent';
+import { useRootElement } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
 import { getVNodeProp } from '@openvue/core/utils';
-import { mergeProps } from 'vue';
+import { computed, mergeProps, onMounted, onUpdated, reactive, toRefs } from 'vue';
+import { filterHeaderCellProps, filterHeaderCellEmits } from './BaseFilterHeaderCell.js';
 import ColumnFilter from './ColumnFilter.vue';
 
-export default {
-    name: 'FilterHeaderCell',
-    hostName: 'TreeTable',
-    extends: BaseComponent,
-    emits: ['filter-change', 'filter-apply', 'operator-change', 'matchmode-change', 'constraint-add', 'constraint-remove', 'apply-click'],
-    props: {
-        column: {
-            type: Object,
-            default: null
+defineOptions({ name: 'FilterHeaderCell', components: { TTColumnFilter: ColumnFilter } });
+
+const props = defineProps(filterHeaderCellProps);
+const $state = reactive({});
+const emit = defineEmits(filterHeaderCellEmits);
+const { cx, ptm, ptmo, instance, finishSetup } = useComponent({ name: 'FilterHeaderCell', props, state: $state, hostName: 'TreeTable' });
+Object.assign($state, {
+    styleObject: {}
+});
+const { styleObject } = toRefs($state);
+const $el = useRootElement();
+
+const getFilterColumnHeaderClass = computed(() => {
+    return [cx('headerCell', { filterCell: true }), columnProp('filterHeaderClass'), columnProp('class')];
+});
+const getFilterColumnHeaderStyle = computed(() => {
+    return columnProp('frozen') ? [columnProp('filterHeaderStyle'), columnProp('style'), $state.styleObject] : [columnProp('filterHeaderStyle'), columnProp('style')];
+});
+
+function columnProp(prop) {
+    return getVNodeProp(props.column, prop);
+}
+
+function getColumnPT(key) {
+    if (!props.column) return null;
+
+    const columnMetaData = {
+        props: props.column.props,
+        parent: {
+            instance: instance,
+            props: props,
+            state: $state
         },
-        index: {
-            type: Number,
-            default: null
-        },
-        display: {
-            type: String,
-            default: 'row'
-        },
-        filters: {
-            type: Object,
-            default: null
-        },
-        filtersStore: {
-            type: Object,
-            default: null
-        },
-        filterInputProps: {
-            type: null,
-            default: null
-        },
-        filterButtonProps: {
-            type: null,
-            default: null
+        context: {
+            index: props.index
         }
-    },
-    data() {
-        return {
-            styleObject: {}
-        };
-    },
-    mounted() {
-        if (this.columnProp('frozen')) {
-            this.updateStickyPosition();
-        }
-    },
-    updated() {
-        if (this.columnProp('frozen')) {
-            this.updateStickyPosition();
-        }
-    },
-    methods: {
-        columnProp(prop) {
-            return getVNodeProp(this.column, prop);
-        },
-        getColumnPT(key) {
-            if (!this.column) return null;
+    };
 
-            const columnMetaData = {
-                props: this.column.props,
-                parent: {
-                    instance: this,
-                    props: this.$props,
-                    state: this.$data
-                },
-                context: {
-                    index: this.index
-                }
-            };
+    return mergeProps(ptm(`column.${key}`, { column: columnMetaData }), ptm(`column.${key}`, columnMetaData), ptmo(getColumnProp(), key, columnMetaData));
+}
 
-            return mergeProps(this.ptm(`column.${key}`, { column: columnMetaData }), this.ptm(`column.${key}`, columnMetaData), this.ptmo(this.getColumnProp(), key, columnMetaData));
-        },
-        getColumnProp() {
-            return this.column.props && this.column.props.pt ? this.column.props.pt : undefined;
-        },
-        updateStickyPosition() {
-            if (this.columnProp('frozen')) {
-                let align = this.columnProp('alignFrozen');
+function getColumnProp() {
+    return props.column.props && props.column.props.pt ? props.column.props.pt : undefined;
+}
 
-                if (align === 'right') {
-                    let pos = 0;
-                    let next = getNextElementSibling(this.$el, '[data-p-frozen-column="true"]');
+function updateStickyPosition() {
+    if (columnProp('frozen')) {
+        let align = columnProp('alignFrozen');
 
-                    if (next) {
-                        pos = getOuterWidth(next) + parseFloat(next.style['inset-inline-end'] || 0);
-                    }
+        if (align === 'right') {
+            let pos = 0;
+            let next = getNextElementSibling($el.value, '[data-p-frozen-column="true"]');
 
-                    this.styleObject.insetInlineEnd = pos + 'px';
-                } else {
-                    let pos = 0;
-                    let prev = getPreviousElementSibling(this.$el, '[data-p-frozen-column="true"]');
-
-                    if (prev) {
-                        pos = getOuterWidth(prev) + parseFloat(prev.style['inset-inline-start'] || 0);
-                    }
-
-                    this.styleObject.insetInlineStart = pos + 'px';
-                }
+            if (next) {
+                pos = getOuterWidth(next) + parseFloat(next.style['inset-inline-end'] || 0);
             }
+
+            $state.styleObject.insetInlineEnd = pos + 'px';
+        } else {
+            let pos = 0;
+            let prev = getPreviousElementSibling($el.value, '[data-p-frozen-column="true"]');
+
+            if (prev) {
+                pos = getOuterWidth(prev) + parseFloat(prev.style['inset-inline-start'] || 0);
+            }
+
+            $state.styleObject.insetInlineStart = pos + 'px';
         }
-    },
-    computed: {
-        getFilterColumnHeaderClass() {
-            return [this.cx('headerCell', { filterCell: true }), this.columnProp('filterHeaderClass'), this.columnProp('class')];
-        },
-        getFilterColumnHeaderStyle() {
-            return this.columnProp('frozen') ? [this.columnProp('filterHeaderStyle'), this.columnProp('style'), this.styleObject] : [this.columnProp('filterHeaderStyle'), this.columnProp('style')];
-        }
-    },
-    components: {
-        TTColumnFilter: ColumnFilter
     }
-};
+}
+
+finishSetup({ getFilterColumnHeaderClass, getFilterColumnHeaderStyle, columnProp, getColumnPT, getColumnProp, updateStickyPosition });
+
+onMounted(() => {
+    if (columnProp('frozen')) {
+        updateStickyPosition();
+    }
+});
+onUpdated(() => {
+    if (columnProp('frozen')) {
+        updateStickyPosition();
+    }
+});
 </script>

@@ -14,18 +14,17 @@
     </nav>
 </template>
 
-<script>
+<script setup>
+import { useComponent } from '@openvue/core/usecomponent';
 import ChevronRightIcon from '@openvue/icons/chevronright';
-import BaseBreadcrumb from './BaseBreadcrumb.vue';
+import BreadcrumbStyle from 'openvue/breadcrumb/style';
+import { breadcrumbProps } from './BaseBreadcrumb.js';
 import BreadcrumbItem from './BreadcrumbItem.vue';
 
-export default {
-    name: 'Breadcrumb',
-    extends: BaseBreadcrumb,
-    inheritAttrs: false,
-    components: {
-        BreadcrumbItem,
-        ChevronRightIcon
-    }
-};
+defineOptions({ name: 'Breadcrumb', inheritAttrs: false, components: { BreadcrumbItem, ChevronRightIcon } });
+
+const props = defineProps(breadcrumbProps);
+const { cx, ptm, ptmi, finishSetup } = useComponent({ name: 'Breadcrumb', props, style: BreadcrumbStyle, provides: ['$pcBreadcrumb'] });
+
+finishSetup();
 </script>

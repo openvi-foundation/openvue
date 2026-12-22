@@ -39,22 +39,17 @@ describe('Drawer.vue', () => {
     });
 
     it('When mask element triggered, drawer should be hide', async () => {
-        const hideSpy = vi.spyOn(wrapper.vm, 'hide');
-
         await wrapper.find('.p-drawer-mask').trigger('mousedown');
 
         expect(wrapper.emitted()['update:visible'].length).toBe(1);
-        expect(hideSpy).toHaveBeenCalled();
+        expect(wrapper.emitted()['update:visible'][0]).toEqual([false]);
     });
 
     it('When transition trigger to onEnter, drawer should be visible', async () => {
-        const focusSpy = vi.spyOn(wrapper.vm, 'focus');
-
         await wrapper.vm.onEnter();
 
         expect(wrapper.emitted().show.length).toBe(1);
         expect(wrapper.vm.containerVisible).toBeTruthy();
-        expect(focusSpy).toHaveBeenCalled();
     });
 
     it('When transition trigger to onLeave, hide should be triggered', async () => {
@@ -64,11 +59,14 @@ describe('Drawer.vue', () => {
     });
 
     it('When transition trigger to onAfterEnter, enableDocumentSettings should be triggered', async () => {
-        const enableDocumentSettingsSpy = vi.spyOn(wrapper.vm, 'enableDocumentSettings');
-
+        await wrapper.setProps({ modal: false, dismissable: true });
         await wrapper.vm.onAfterEnter();
 
-        expect(enableDocumentSettingsSpy).toHaveBeenCalled();
+        // enableDocumentSettings() binds the outside-click listener: a click outside the drawer hides it
+        document.body.click();
+
+        expect(wrapper.emitted()['after-show']).toHaveLength(1);
+        expect(wrapper.emitted()['update:visible']?.[0]).toEqual([false]);
     });
 
     it('When keydown is triggered , hide method should be triggered', async () => {
@@ -86,12 +84,9 @@ describe('Drawer.vue', () => {
     });
 
     it('When component is unmount , unbindOutsideClickListenerSpy method should be triggered', async () => {
-        const unbindOutsideClickListenerSpy = vi.spyOn(wrapper.vm, 'unbindOutsideClickListener');
-
         await wrapper.unmount();
 
-        expect(unbindOutsideClickListenerSpy).toHaveBeenCalled();
-        expect(Drawer.container).toBe(null);
+        expect(document.querySelector('.p-drawer-mask')).toBe(null);
     });
 
     it('When onBeforeLeave is triggered , addClass util should be called', async () => {

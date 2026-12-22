@@ -28,235 +28,278 @@
     </div>
 </template>
 
-<script>
+<script setup>
 import { getAttribute, find, findSingle, getWidth, getOffset } from '@openuxkit/utils/dom';
+import { toPlatformDirective } from '@openvue/core/platform';
+import { useComponent, useTemplateRefs } from '@openvue/core/usecomponent';
 import Ripple from 'openvue/ripple';
-import { mergeProps } from 'vue';
-import BaseTabMenu from './BaseTabMenu.vue';
+import TabMenuStyle from 'openvue/tabmenu/style';
+import { mergeProps, nextTick, onMounted, onUpdated, reactive, toRefs, watch } from 'vue';
+import { tabMenuProps, tabMenuEmits } from './BaseTabMenu.js';
 
-export default {
-    name: 'TabMenu',
-    extends: BaseTabMenu,
-    inheritAttrs: false,
-    emits: ['update:activeIndex', 'tab-change'],
-    data() {
-        return {
-            d_activeIndex: this.activeIndex
-        };
-    },
-    watch: {
-        activeIndex: {
-            flush: 'post',
-            handler(newValue) {
-                this.d_activeIndex = newValue;
-                this.updateInkBar();
-            }
+defineOptions({ name: 'TabMenu', inheritAttrs: false });
+
+const props = defineProps(tabMenuProps);
+const $state = reactive({});
+const emit = defineEmits(tabMenuEmits);
+const { cx, ptm, ptmi, register, finishSetup } = useComponent({ name: 'TabMenu', props, state: $state, style: TabMenuStyle, provides: ['$pcTabMenu'] });
+Object.assign($state, {
+    d_activeIndex: props.activeIndex
+});
+const { d_activeIndex } = toRefs($state);
+const $refs = useTemplateRefs(['nav', 'tab', 'tabLink', 'inkbar']);
+const vRipple = toPlatformDirective(Ripple);
+
+function getPTOptions(key, item, index) {
+    return ptm(key, {
+        context: {
+            item,
+            index
         }
-    },
-    mounted() {
-        this.$nextTick(() => {
-            this.updateInkBar();
-        });
+    });
+}
 
-        const activeItem = this.findActiveItem();
+function onItemClick(event, item, index) {
+    if (disabled(item)) {
+        event.preventDefault();
 
-        activeItem && (activeItem.tabIndex = '0');
-    },
-    updated() {
-        this.updateInkBar();
-    },
-    methods: {
-        getPTOptions(key, item, index) {
-            return this.ptm(key, {
-                context: {
-                    item,
-                    index
-                }
-            });
-        },
-        onItemClick(event, item, index) {
-            if (this.disabled(item)) {
-                event.preventDefault();
-
-                return;
-            }
-
-            if (item.command) {
-                item.command({
-                    originalEvent: event,
-                    item: item
-                });
-            }
-
-            if (index !== this.d_activeIndex) {
-                this.d_activeIndex = index;
-                this.$emit('update:activeIndex', this.d_activeIndex);
-            }
-
-            this.$emit('tab-change', {
-                originalEvent: event,
-                index: index
-            });
-        },
-        onKeydownItem(event, item, index) {
-            switch (event.code) {
-                case 'ArrowRight': {
-                    this.navigateToNextItem(event.target);
-                    event.preventDefault();
-                    break;
-                }
-
-                case 'ArrowLeft': {
-                    this.navigateToPrevItem(event.target);
-                    event.preventDefault();
-                    break;
-                }
-
-                case 'Home': {
-                    this.navigateToFirstItem(event.target);
-                    event.preventDefault();
-                    break;
-                }
-
-                case 'End': {
-                    this.navigateToLastItem(event.target);
-                    event.preventDefault();
-                    break;
-                }
-
-                case 'Space':
-                case 'NumpadEnter':
-
-                case 'Enter': {
-                    this.onItemClick(event, item, index);
-                    event.preventDefault();
-                    break;
-                }
-
-                case 'Tab': {
-                    this.onTabKey();
-                    break;
-                }
-
-                default:
-                    break;
-            }
-        },
-        navigateToNextItem(target) {
-            const nextItem = this.findNextItem(target);
-
-            nextItem && this.setFocusToMenuitem(target, nextItem);
-        },
-        navigateToPrevItem(target) {
-            const prevItem = this.findPrevItem(target);
-
-            prevItem && this.setFocusToMenuitem(target, prevItem);
-        },
-        navigateToFirstItem(target) {
-            const firstItem = this.findFirstItem(target);
-
-            firstItem && this.setFocusToMenuitem(target, firstItem);
-        },
-        navigateToLastItem(target) {
-            const lastItem = this.findLastItem(target);
-
-            lastItem && this.setFocusToMenuitem(target, lastItem);
-        },
-        findNextItem(item) {
-            const nextItem = item.parentElement.nextElementSibling;
-
-            return nextItem ? (getAttribute(nextItem, 'data-p-disabled') === true ? this.findNextItem(nextItem.children[0]) : nextItem.children[0]) : null;
-        },
-        findPrevItem(item) {
-            const prevItem = item.parentElement.previousElementSibling;
-
-            return prevItem ? (getAttribute(prevItem, 'data-p-disabled') === true ? this.findPrevItem(prevItem.children[0]) : prevItem.children[0]) : null;
-        },
-        findFirstItem() {
-            const firstSibling = findSingle(this.$refs.nav, '[data-pc-section="item"][data-p-disabled="false"]');
-
-            return firstSibling ? firstSibling.children[0] : null;
-        },
-        findLastItem() {
-            const siblings = find(this.$refs.nav, '[data-pc-section="item"][data-p-disabled="false"]');
-
-            return siblings ? siblings[siblings.length - 1].children[0] : null;
-        },
-        findActiveItem() {
-            const activeItem = findSingle(this.$refs.nav, '[data-pc-section="item"][data-p-disabled="false"][data-p-active="true"]');
-
-            return activeItem ? activeItem.children[0] : null;
-        },
-        setFocusToMenuitem(target, focusableItem) {
-            target.tabIndex = '-1';
-            focusableItem.tabIndex = '0';
-            focusableItem.focus();
-        },
-        onTabKey() {
-            const activeItem = findSingle(this.$refs.nav, '[data-pc-section="item"][data-p-disabled="false"][data-p-active="true"]');
-            const focusedItem = findSingle(this.$refs.nav, '[data-pc-section="itemlink"][tabindex="0"]');
-
-            if (focusedItem !== activeItem.children[0]) {
-                activeItem && (activeItem.children[0].tabIndex = '0');
-                focusedItem.tabIndex = '-1';
-            }
-        },
-        visible(item) {
-            return typeof item.visible === 'function' ? item.visible() : item.visible !== false;
-        },
-        disabled(item) {
-            return typeof item.disabled === 'function' ? item.disabled() : item.disabled === true;
-        },
-        label(item) {
-            return typeof item.label === 'function' ? item.label() : item.label;
-        },
-        updateInkBar() {
-            let tabs = this.$refs.nav.children;
-            let inkHighlighted = false;
-
-            for (let i = 0; i < tabs.length; i++) {
-                let tab = tabs[i];
-
-                if (getAttribute(tab, 'data-p-active')) {
-                    this.$refs.inkbar.style.width = getWidth(tab) + 'px';
-                    this.$refs.inkbar.style.left = getOffset(tab).left - getOffset(this.$refs.nav).left + 'px';
-                    inkHighlighted = true;
-                }
-            }
-
-            if (!inkHighlighted) {
-                this.$refs.inkbar.style.width = '0px';
-                this.$refs.inkbar.style.left = '0px';
-            }
-        },
-        getMenuItemProps(item, index) {
-            return {
-                action: mergeProps(
-                    {
-                        class: this.cx('itemLink'),
-                        tabindex: -1,
-                        onClick: ($event) => this.onItemClick($event, item, index),
-                        onKeyDown: ($event) => this.onKeydownItem($event, item, index)
-                    },
-                    this.getPTOptions('itemLink', item, index)
-                ),
-                icon: mergeProps(
-                    {
-                        class: [this.cx('itemIcon'), item.icon]
-                    },
-                    this.getPTOptions('itemIcon', item, index)
-                ),
-                label: mergeProps(
-                    {
-                        class: this.cx('itemLabel')
-                    },
-                    this.getPTOptions('itemLabel', item, index)
-                )
-            };
-        }
-    },
-    directives: {
-        ripple: Ripple
+        return;
     }
-};
+
+    if (item.command) {
+        item.command({
+            originalEvent: event,
+            item: item
+        });
+    }
+
+    if (index !== $state.d_activeIndex) {
+        $state.d_activeIndex = index;
+        emit('update:activeIndex', $state.d_activeIndex);
+    }
+
+    emit('tab-change', {
+        originalEvent: event,
+        index: index
+    });
+}
+
+function onKeydownItem(event, item, index) {
+    switch (event.code) {
+        case 'ArrowRight': {
+            navigateToNextItem(event.target);
+            event.preventDefault();
+            break;
+        }
+
+        case 'ArrowLeft': {
+            navigateToPrevItem(event.target);
+            event.preventDefault();
+            break;
+        }
+
+        case 'Home': {
+            navigateToFirstItem(event.target);
+            event.preventDefault();
+            break;
+        }
+
+        case 'End': {
+            navigateToLastItem(event.target);
+            event.preventDefault();
+            break;
+        }
+
+        case 'Space':
+        case 'NumpadEnter':
+
+        case 'Enter': {
+            onItemClick(event, item, index);
+            event.preventDefault();
+            break;
+        }
+
+        case 'Tab': {
+            onTabKey();
+            break;
+        }
+
+        default:
+            break;
+    }
+}
+
+function navigateToNextItem(target) {
+    const nextItem = findNextItem(target);
+
+    nextItem && setFocusToMenuitem(target, nextItem);
+}
+
+function navigateToPrevItem(target) {
+    const prevItem = findPrevItem(target);
+
+    prevItem && setFocusToMenuitem(target, prevItem);
+}
+
+function navigateToFirstItem(target) {
+    const firstItem = findFirstItem(target);
+
+    firstItem && setFocusToMenuitem(target, firstItem);
+}
+
+function navigateToLastItem(target) {
+    const lastItem = findLastItem(target);
+
+    lastItem && setFocusToMenuitem(target, lastItem);
+}
+
+function findNextItem(item) {
+    const nextItem = item.parentElement.nextElementSibling;
+
+    return nextItem ? (getAttribute(nextItem, 'data-p-disabled') === true ? findNextItem(nextItem.children[0]) : nextItem.children[0]) : null;
+}
+
+function findPrevItem(item) {
+    const prevItem = item.parentElement.previousElementSibling;
+
+    return prevItem ? (getAttribute(prevItem, 'data-p-disabled') === true ? findPrevItem(prevItem.children[0]) : prevItem.children[0]) : null;
+}
+
+function findFirstItem() {
+    const firstSibling = findSingle($refs.nav, '[data-pc-section="item"][data-p-disabled="false"]');
+
+    return firstSibling ? firstSibling.children[0] : null;
+}
+
+function findLastItem() {
+    const siblings = find($refs.nav, '[data-pc-section="item"][data-p-disabled="false"]');
+
+    return siblings ? siblings[siblings.length - 1].children[0] : null;
+}
+
+function findActiveItem() {
+    const activeItem = findSingle($refs.nav, '[data-pc-section="item"][data-p-disabled="false"][data-p-active="true"]');
+
+    return activeItem ? activeItem.children[0] : null;
+}
+
+function setFocusToMenuitem(target, focusableItem) {
+    target.tabIndex = '-1';
+    focusableItem.tabIndex = '0';
+    focusableItem.focus();
+}
+
+function onTabKey() {
+    const activeItem = findSingle($refs.nav, '[data-pc-section="item"][data-p-disabled="false"][data-p-active="true"]');
+    const focusedItem = findSingle($refs.nav, '[data-pc-section="itemlink"][tabindex="0"]');
+
+    if (focusedItem !== activeItem.children[0]) {
+        activeItem && (activeItem.children[0].tabIndex = '0');
+        focusedItem.tabIndex = '-1';
+    }
+}
+
+function visible(item) {
+    return typeof item.visible === 'function' ? item.visible() : item.visible !== false;
+}
+
+function disabled(item) {
+    return typeof item.disabled === 'function' ? item.disabled() : item.disabled === true;
+}
+
+function label(item) {
+    return typeof item.label === 'function' ? item.label() : item.label;
+}
+
+function updateInkBar() {
+    let tabs = $refs.nav.children;
+    let inkHighlighted = false;
+
+    for (let i = 0; i < tabs.length; i++) {
+        let tab = tabs[i];
+
+        if (getAttribute(tab, 'data-p-active')) {
+            $refs.inkbar.style.width = getWidth(tab) + 'px';
+            $refs.inkbar.style.left = getOffset(tab).left - getOffset($refs.nav).left + 'px';
+            inkHighlighted = true;
+        }
+    }
+
+    if (!inkHighlighted) {
+        $refs.inkbar.style.width = '0px';
+        $refs.inkbar.style.left = '0px';
+    }
+}
+
+function getMenuItemProps(item, index) {
+    return {
+        action: mergeProps(
+            {
+                class: cx('itemLink'),
+                tabindex: -1,
+                onClick: ($event) => onItemClick($event, item, index),
+                onKeyDown: ($event) => onKeydownItem($event, item, index)
+            },
+            getPTOptions('itemLink', item, index)
+        ),
+        icon: mergeProps(
+            {
+                class: [cx('itemIcon'), item.icon]
+            },
+            getPTOptions('itemIcon', item, index)
+        ),
+        label: mergeProps(
+            {
+                class: cx('itemLabel')
+            },
+            getPTOptions('itemLabel', item, index)
+        )
+    };
+}
+
+register({
+    getPTOptions,
+    onItemClick,
+    onKeydownItem,
+    navigateToNextItem,
+    navigateToPrevItem,
+    navigateToFirstItem,
+    navigateToLastItem,
+    findNextItem,
+    findPrevItem,
+    findFirstItem,
+    findLastItem,
+    findActiveItem,
+    setFocusToMenuitem,
+    onTabKey,
+    visible,
+    disabled,
+    label,
+    updateInkBar,
+    getMenuItemProps
+});
+
+watch(
+    () => props.activeIndex,
+    (newValue) => {
+        $state.d_activeIndex = newValue;
+        updateInkBar();
+    },
+    { flush: 'post' }
+);
+
+finishSetup();
+
+onMounted(() => {
+    nextTick(() => {
+        updateInkBar();
+    });
+
+    const activeItem = findActiveItem();
+
+    activeItem && (activeItem.tabIndex = '0');
+});
+onUpdated(() => {
+    updateInkBar();
+});
 </script>

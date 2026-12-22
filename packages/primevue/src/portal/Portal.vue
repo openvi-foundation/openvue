@@ -9,33 +9,27 @@
     </template>
 </template>
 
-<script>
+<script setup>
 import { isClient } from '@openuxkit/utils/dom';
+import { computed, onMounted, ref } from 'vue';
 
-export default {
-    name: 'Portal',
-    props: {
-        appendTo: {
-            type: [String, Object],
-            default: 'body'
-        },
-        disabled: {
-            type: Boolean,
-            default: false
-        }
+defineOptions({ name: 'Portal' });
+
+const props = defineProps({
+    appendTo: {
+        type: [String, Object],
+        default: 'body'
     },
-    data() {
-        return {
-            mounted: false
-        };
-    },
-    mounted() {
-        this.mounted = isClient();
-    },
-    computed: {
-        inline() {
-            return this.disabled || this.appendTo === 'self';
-        }
+    disabled: {
+        type: Boolean,
+        default: false
     }
-};
+});
+
+const mounted = ref(false);
+const inline = computed(() => props.disabled || props.appendTo === 'self');
+
+onMounted(() => {
+    mounted.value = isClient();
+});
 </script>

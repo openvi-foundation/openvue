@@ -42,11 +42,9 @@ describe('Rating.vue', () => {
     });
 
     it('When input changed, onOptionSelect method should triggered', async () => {
-        const onOptionSelectSpy = vi.spyOn(wrapper.vm, 'onOptionSelect');
+        await wrapper.vm.onChange({}, 3);
 
-        await wrapper.vm.onChange();
-
-        expect(onOptionSelectSpy).toHaveBeenCalled();
+        expect(wrapper.emitted()['update:modelValue'][0]).toEqual([3]);
     });
 
     it('When input changed, onOptionSelect method should triggered', async () => {

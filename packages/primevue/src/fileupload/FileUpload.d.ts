@@ -644,6 +644,8 @@ export interface FileUploadMethods {
      * @memberof FileUpload
      */
     upload(): void;
+    choose(): void;
+    clear(): void;
 }
 
 /**

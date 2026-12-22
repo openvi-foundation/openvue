@@ -10,94 +10,106 @@
     </transition>
 </template>
 
-<script>
+<script setup>
 import { getWindowScrollTop } from '@openuxkit/utils/dom';
 import { ZIndex } from '@openuxkit/utils/zindex';
+import { useRootElement } from '@openvue/core/platform';
+import { useComponent } from '@openvue/core/usecomponent';
 import ChevronUpIcon from '@openvue/icons/chevronup';
 import Button from 'openvue/button';
-import BaseScrollTop from './BaseScrollTop.vue';
+import ScrollTopStyle from 'openvue/scrolltop/style';
+import { computed, onBeforeUnmount, onMounted, reactive, toRefs } from 'vue';
+import { scrollTopProps } from './BaseScrollTop.js';
 
-export default {
-    name: 'ScrollTop',
-    extends: BaseScrollTop,
-    inheritAttrs: false,
-    scrollListener: null,
-    container: null,
-    data() {
-        return {
-            visible: false
-        };
-    },
-    mounted() {
-        if (this.target === 'window') this.bindDocumentScrollListener();
-        else if (this.target === 'parent') this.bindParentScrollListener();
-    },
-    beforeUnmount() {
-        if (this.target === 'window') this.unbindDocumentScrollListener();
-        else if (this.target === 'parent') this.unbindParentScrollListener();
+defineOptions({ name: 'ScrollTop', inheritAttrs: false, components: { ChevronUpIcon, Button } });
 
-        if (this.container) {
-            ZIndex.clear(this.container);
-            this.overlay = null;
-        }
-    },
-    methods: {
-        onClick() {
-            let scrollElement = this.target === 'window' ? window : this.$el.parentElement;
-
-            scrollElement.scroll({
-                top: 0,
-                behavior: this.behavior
-            });
-        },
-        checkVisibility(scrollY) {
-            if (scrollY > this.threshold) this.visible = true;
-            else this.visible = false;
-        },
-        bindParentScrollListener() {
-            this.scrollListener = () => {
-                this.checkVisibility(this.$el.parentElement.scrollTop);
-            };
-
-            this.$el.parentElement.addEventListener('scroll', this.scrollListener);
-        },
-        bindDocumentScrollListener() {
-            this.scrollListener = () => {
-                this.checkVisibility(getWindowScrollTop());
-            };
-
-            window.addEventListener('scroll', this.scrollListener);
-        },
-        unbindParentScrollListener() {
-            if (this.scrollListener) {
-                this.$el.parentElement.removeEventListener('scroll', this.scrollListener);
-                this.scrollListener = null;
-            }
-        },
-        unbindDocumentScrollListener() {
-            if (this.scrollListener) {
-                window.removeEventListener('scroll', this.scrollListener);
-                this.scrollListener = null;
-            }
-        },
-        onEnter(el) {
-            ZIndex.set('overlay', el, this.$primevue.config.zIndex.overlay);
-        },
-        onAfterLeave(el) {
-            ZIndex.clear(el);
-        },
-        containerRef(el) {
-            this.container = el ? el.$el : undefined;
-        }
-    },
-    computed: {
-        scrollTopAriaLabel() {
-            return this.$primevue.config.locale.aria ? this.$primevue.config.locale.aria.scrollTop : undefined;
-        }
-    },
-    components: {
-        ChevronUpIcon,
-        Button
-    }
+const props = defineProps(scrollTopProps);
+const $state = reactive({});
+const { cx, ptm, getPrimeVue, finishSetup } = useComponent({ name: 'ScrollTop', props, state: $state, style: ScrollTopStyle, provides: ['$pcScrollTop'] });
+Object.assign($state, {
+    visible: false
+});
+const { visible } = toRefs($state);
+const $el = useRootElement();
+const $fields = {
+    scrollListener: undefined,
+    container: undefined,
+    overlay: undefined
 };
+
+const scrollTopAriaLabel = computed(() => {
+    return getPrimeVue().config.locale.aria ? getPrimeVue().config.locale.aria.scrollTop : undefined;
+});
+
+function onClick() {
+    let scrollElement = props.target === 'window' ? window : $el.value.parentElement;
+
+    scrollElement.scroll({
+        top: 0,
+        behavior: props.behavior
+    });
+}
+
+function checkVisibility(scrollY) {
+    if (scrollY > props.threshold) $state.visible = true;
+    else $state.visible = false;
+}
+
+function bindParentScrollListener() {
+    $fields.scrollListener = () => {
+        checkVisibility($el.value.parentElement.scrollTop);
+    };
+
+    $el.value.parentElement.addEventListener('scroll', $fields.scrollListener);
+}
+
+function bindDocumentScrollListener() {
+    $fields.scrollListener = () => {
+        checkVisibility(getWindowScrollTop());
+    };
+
+    window.addEventListener('scroll', $fields.scrollListener);
+}
+
+function unbindParentScrollListener() {
+    if ($fields.scrollListener) {
+        $el.value.parentElement.removeEventListener('scroll', $fields.scrollListener);
+        $fields.scrollListener = null;
+    }
+}
+
+function unbindDocumentScrollListener() {
+    if ($fields.scrollListener) {
+        window.removeEventListener('scroll', $fields.scrollListener);
+        $fields.scrollListener = null;
+    }
+}
+
+function onEnter(el) {
+    ZIndex.set('overlay', el, getPrimeVue().config.zIndex.overlay);
+}
+
+function onAfterLeave(el) {
+    ZIndex.clear(el);
+}
+
+function containerRef(el) {
+    $fields.container = el ? el.$el : undefined;
+}
+
+finishSetup({ scrollTopAriaLabel, onClick, checkVisibility, bindParentScrollListener, bindDocumentScrollListener, unbindParentScrollListener, unbindDocumentScrollListener, onEnter, onAfterLeave, containerRef, $fields });
+
+onMounted(() => {
+    if (props.target === 'window') bindDocumentScrollListener();
+    else if (props.target === 'parent') bindParentScrollListener();
+});
+onBeforeUnmount(() => {
+    if (props.target === 'window') unbindDocumentScrollListener();
+    else if (props.target === 'parent') unbindParentScrollListener();
+
+    if ($fields.container) {
+        ZIndex.clear($fields.container);
+        $fields.overlay = null;
+    }
+});
 </script>

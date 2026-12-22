@@ -38,12 +38,15 @@ describe('BreadcrumbItem', () => {
     });
 
     it('When tag is triggered, onClick method should be called', async () => {
-        const onClickSpy = vi.spyOn(wrapper.vm, 'onClick');
+        const command = vi.fn();
+
+        await wrapper.setProps({ item: { label: 'Computer', command } });
+
         const tag = wrapper.find('a');
 
-        tag.trigger('click');
+        await tag.trigger('click');
         expect(tag.exists()).toBe(true);
-        expect(onClickSpy).toHaveBeenCalled();
+        expect(command).toHaveBeenCalled();
     });
 
     it('When onClick method called and item has a command callback, callback should be triggered', async () => {

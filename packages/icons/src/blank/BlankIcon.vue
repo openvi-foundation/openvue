@@ -3,11 +3,11 @@
         <rect width="1" height="1" fill="currentColor" fill-opacity="0" />
     </svg>
 </template>
-<script>
-import BaseIcon from '@openvue/icons/baseicon';
+<script setup>
+import { baseIconProps, useIcon } from '@openvue/icons/useicon';
 
-export default {
-    name: 'BlankIcon',
-    extends: BaseIcon
-};
+defineOptions({ name: 'BlankIcon' });
+
+const props = defineProps(baseIconProps);
+const { pti } = useIcon({ name: 'BlankIcon', props });
 </script>
