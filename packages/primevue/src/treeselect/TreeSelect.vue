@@ -549,8 +549,7 @@ function updateTreeBranchState(node, path, keys) {
 
         if (Object.keys(keys).length && node.children) {
             for (let childNode of node.children) {
-                path.push(node.key);
-                updateTreeBranchState(childNode, path, keys);
+                updateTreeBranchState(childNode, [...path, node.key], keys);
             }
         }
     } else {

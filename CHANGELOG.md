@@ -19,10 +19,17 @@ All packages in this repository are released together under a single version.
 
 ### Fixed
 
+- `MultiSelect`, `TreeSelect` and `Tree` open faster with many options or nodes. ([#297](https://github.com/openvi-foundation/openvue/issues/297))
+- `InputNumber` keyboard shortcuts for select all, copy, cut and paste now work in Safari, cut removes the selected text, and pasting a formatted number such as `1,234` works. ([#65](https://github.com/openvi-foundation/openvue/issues/65))
+- `PanelMenu` no longer keeps an item highlighted after you click it and move the mouse away. The focus highlight now shows only when you use the keyboard. ([#66](https://github.com/openvi-foundation/openvue/issues/66))
 - `Slider` left and right arrow keys now move the handle the way they point in RTL. ([#726](https://github.com/openvi-foundation/openvue/issues/726))
 - A disabled `Slider` can no longer be focused with Tab or changed with the keyboard. ([#744](https://github.com/openvi-foundation/openvue/issues/744))
+- `AutoComplete` with `forceSelection` selects only the option you click. Before, when the typed text matched another option's label, e.g. "Berlin" while clicking "Berlin 2", that option was selected first and both emitted `update:modelValue` and `option-select`. ([#600](https://github.com/openvi-foundation/openvue/issues/600))
+- `Select` keeps showing the selected option when you type a filter that hides it. Before, the placeholder was shown until the filter was cleared. ([#584](https://github.com/openvi-foundation/openvue/issues/584))
 - `OrderList`, `PickList` and `Listbox` with `multiple` are no longer slow with many selected objects and no `dataKey`. ([#730](https://github.com/openvi-foundation/openvue/issues/730))
+- `TreeSelect` with a preselected value now expands only the parents of the selected node. Before, it could also expand sibling branches that come before it. ([#750](https://github.com/openvi-foundation/openvue/issues/750))
 - `DataTable` with a `selectionMode="multiple"` column stays fast with many selected rows. If selected rows are copies, such as rows loaded again from a server, set `dataKey` to get the speedup. With `dataKey`, row checkboxes also update when you change a `ref` or `reactive` selection array in place. ([#729](https://github.com/openvi-foundation/openvue/issues/729))
+- Showcase: dark mode covers the whole page when `<html>` has other classes, such as ones a browser extension adds. Before, only the components turned dark. ([#756](https://github.com/openvi-foundation/openvue/pull/756))
 
 ## [1.2.0] - 2026-11-24
 

@@ -4,26 +4,30 @@ name: Contributors
 # The base branch is protected, so changes land on one long-lived branch with a
 # single open PR that updates itself until merged.
 #
+# Runs on the push a merge makes to master and looks the PR up from that commit.
+# GitHub blocks pull_request_target on public repos by default, and a push runs in
+# this repo only, so no fork's code or event payload ever gets a write token.
+#
 # Everyone else (bug reporters with no linked PR, designers, translators) is
 # added by hand: npx all-contributors-cli@6 add <login> <types>
 #
 
 on:
-    pull_request_target:
-        types: [closed]
+    push:
+        branches: [master]
 
 permissions:
     contents: read
 
 concurrency:
-    group: contributors-${{ github.event.pull_request.base.ref }}
+    group: contributors-${{ github.ref_name }}
 
 env:
     BRANCH: chore/contributors
 
 jobs:
     add-contributors:
-        if: github.event.pull_request.merged == true && github.repository == 'openvi-foundation/openvue'
+        if: github.repository == 'openvi-foundation/openvue'
         permissions:
             contents: write
             pull-requests: write
@@ -31,7 +35,7 @@ jobs:
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
-                  ref: ${{ github.event.pull_request.base.ref }}
+                  ref: ${{ github.ref_name }}
                   fetch-depth: 0 # $BRANCH may already exist
 
             - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
@@ -43,7 +47,22 @@ jobs:
               uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
               with:
                   script: |
-                      const pr = context.payload.pull_request;
+                      // The PR this push merged. A push with none (a direct commit) credits nobody.
+                      const { data: pulls } = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+                          owner: context.repo.owner,
+                          repo: context.repo.repo,
+                          commit_sha: context.sha
+                      });
+                      const pr = pulls.find((p) => p.merged_at && p.merge_commit_sha === context.sha);
+
+                      if (!pr) {
+                          core.info(`No merged pull request for ${context.sha}, nothing to credit.`);
+                          core.setOutput('people', '[]');
+                          return;
+                      }
+
+                      core.setOutput('number', pr.number);
+
                       const isBot = (user) => !user || user.type === 'Bot' || user.login.endsWith('[bot]');
                       const people = new Map();
 
@@ -148,7 +167,8 @@ jobs:
                       const fs = require('fs');
                       const file = '.all-contributorsrc';
                       const config = JSON.parse(fs.readFileSync(file, 'utf8'));
-                      const core = process.env.CORE.toLowerCase().split(/\s+/);
+                      // Not `core`: github-script already defines that name for its logging helpers.
+                      const coreTeam = process.env.CORE.toLowerCase().split(/\s+/);
 
                       const pulls = await github.paginate(github.rest.pulls.list, {
                           owner: context.repo.owner,
@@ -165,7 +185,7 @@ jobs:
                           merged.set(login, (merged.get(login) || 0) + 1);
                       }
 
-                      const tier = (c) => (core.includes(c.login.toLowerCase()) ? 0 : c.contributions.includes('code') ? 1 : 2);
+                      const tier = (c) => (coreTeam.includes(c.login.toLowerCase()) ? 0 : c.contributions.includes('code') ? 1 : 2);
                       const count = (c) => merged.get(c.login.toLowerCase()) || 0;
 
                       config.contributors.sort((a, b) => tier(a) - tier(b) || count(b) - count(a));
@@ -183,7 +203,7 @@ jobs:
               if: steps.collect.outputs.people != '[]'
               env:
                   GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-                  MERGED: ${{ github.event.pull_request.number }}
+                  MERGED: ${{ steps.collect.outputs.number }}
               run: |
                   if git diff --quiet; then
                       echo "Everyone is already credited, nothing to do."
@@ -198,7 +218,7 @@ jobs:
 
                   if [ -z "${{ steps.branch.outputs.open }}" ]; then
                       gh pr create \
-                          --base "${{ github.event.pull_request.base.ref }}" \
+                          --base "${{ github.ref_name }}" \
                           --head "$BRANCH" \
                           --title "docs: update contributors" \
                           --body "Opened by the Contributors workflow. More contributors are appended here until it is merged. Close it to discard."

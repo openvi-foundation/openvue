@@ -194,6 +194,13 @@ describe('option groups checks', () => {
         expect(wrapper.findAll('.p-select-option-group').length).toBe(3);
         expect(wrapper.findAll('.p-select-option-group')[0].text()).toBe('Germany');
     });
+
+    it('should keep showing the selected option when the filter hides it', async () => {
+        await wrapper.setProps({ modelValue: { label: 'Berlin', value: 'Berlin' }, filter: true });
+        await setState(wrapper, { filterValue: 'tok' });
+
+        expect(wrapper.find('.p-select-label').text()).toBe('Berlin');
+    });
 });
 
 describe('templating checks', () => {
@@ -363,6 +370,14 @@ describe('filter checks', () => {
         await wrapper.vm.$nextTick();
 
         expect(wrapper.findAll('.p-select-option').length).toBe(2);
+    });
+
+    it('should keep showing the selected option when the filter hides it', async () => {
+        await wrapper.setProps({ modelValue: { name: 'Germany', code: 'DE' } });
+        await setState(wrapper, { filterValue: 'ja' });
+
+        expect(wrapper.findAll('.p-select-option').length).toBe(1);
+        expect(wrapper.find('.p-select-label').text()).toBe('Germany');
     });
 });
 

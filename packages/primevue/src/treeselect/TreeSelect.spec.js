@@ -41,6 +41,24 @@ describe('TreeSelect.vue', () => {
         expect(wrapper.find('.p-treeselect-label').text()).toBe('Select Item');
     });
 
+    it('should expand only the ancestors of the preselected node', async () => {
+        await wrapper.setProps({
+            options: [
+                {
+                    key: '0',
+                    label: 'Documents',
+                    children: [
+                        { key: '0-0', label: 'Work', children: [{ key: '0-0-0', label: 'Expenses' }] },
+                        { key: '0-1', label: 'Home', children: [{ key: '0-1-0', label: 'Invoices' }] }
+                    ]
+                }
+            ],
+            modelValue: { '0-1-0': true }
+        });
+
+        expect(wrapper.emitted('update:expandedKeys').at(-1)[0]).toEqual({ 0: true, '0-1': true });
+    });
+
     describe('nested overlays', () => {
         let overlay;
         let owner;

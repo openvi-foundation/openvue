@@ -6,13 +6,14 @@
         :tabindex="-1"
         :aria-activedescendant="focused ? focusedItemId : undefined"
         :panelId="panelId"
-        :focusedItemId="focused ? focusedItemId : undefined"
+        :focusedItemId="focused && focusVisible ? focusedItemId : undefined"
         :items="processedItems"
         :templates="templates"
         :activeItemPath="activeItemPath"
         @focus="onFocus"
         @blur="onBlur"
         @keydown="onKeyDown"
+        @mousedown="onMouseDown"
         @item-toggle="onItemToggle"
         @item-mousemove="onItemMouseMove"
         :pt="pt"
@@ -38,12 +39,14 @@ const emit = defineEmits(panelMenuListEmits);
 const { cx, ptm, register, finishSetup } = useComponent({ name: 'PanelMenuList', props, state: $state, hostName: 'PanelMenu' });
 Object.assign($state, {
     focused: false,
+    focusVisible: false,
     focusedItem: null,
     activeItemPath: []
 });
-const { focused, focusedItem, activeItemPath } = toRefs($state);
+const { focused, focusVisible, focusedItem, activeItemPath } = toRefs($state);
 const $el = useRootElement();
 const $fields = {
+    pointerFocus: false,
     searchTimeout: undefined,
     searchValue: undefined
 };
@@ -84,17 +87,23 @@ function isItemGroup(processedItem) {
 
 function onFocus(event) {
     $state.focused = true;
+    $state.focusVisible = !$fields.pointerFocus;
     $state.focusedItem = $state.focusedItem || (isElementInPanel(event, event.relatedTarget) ? findFirstItem() : findLastItem());
 }
 
 function onBlur() {
     $state.focused = false;
+    $state.focusVisible = false;
+    $fields.pointerFocus = false;
     $state.focusedItem = null;
     $fields.searchValue = '';
 }
 
 function onKeyDown(event) {
     const metaKey = event.metaKey || event.ctrlKey;
+
+    $fields.pointerFocus = false;
+    $state.focusVisible = true;
 
     switch (event.code) {
         case 'ArrowDown':
@@ -235,9 +244,16 @@ function onItemToggle(event) {
     focus($el.value);
 }
 
+function onMouseDown() {
+    $fields.pointerFocus = true;
+    $state.focusVisible = false;
+}
+
 function onItemMouseMove(event) {
     if ($state.focused) {
+        // Resume keyboard navigation from the hovered item without leaving a focus ring.
         $state.focusedItem = event.processedItem;
+        $state.focusVisible = false;
     }
 }
 
@@ -427,6 +443,7 @@ register({
     onEnterKey,
     onSpaceKey,
     onItemToggle,
+    onMouseDown,
     onItemMouseMove,
     isElementInPanel,
     isItemMatched,

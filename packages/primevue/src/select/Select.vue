@@ -296,15 +296,16 @@ const visibleOptions = computed(() => {
 const hasSelectedOption = computed(() => {
     return $filled.value;
 });
-const label = computed(() => {
-    const selectedOptionIndex = findSelectedOptionIndex();
+const selectedOption = computed(() => {
+    const options = props.optionGroupLabel ? flatOptions(props.options) : props.options || [];
 
-    return selectedOptionIndex !== -1 ? getOptionLabel(visibleOptions.value[selectedOptionIndex]) : props.placeholder || 'p-emptylabel';
+    return options.find(isValidSelectedOption);
+});
+const label = computed(() => {
+    return selectedOption.value !== undefined ? getOptionLabel(selectedOption.value) : props.placeholder || 'p-emptylabel';
 });
 const editableInputValue = computed(() => {
-    const selectedOptionIndex = findSelectedOptionIndex();
-
-    return selectedOptionIndex !== -1 ? getOptionLabel(visibleOptions.value[selectedOptionIndex]) : $state.d_value || '';
+    return selectedOption.value !== undefined ? getOptionLabel(selectedOption.value) : $state.d_value || '';
 });
 const equalityKey = computed(() => {
     return props.optionValue ? null : props.dataKey;
@@ -1181,6 +1182,7 @@ register({
     visibleOptions,
     hasSelectedOption,
     label,
+    selectedOption,
     editableInputValue,
     equalityKey,
     searchFields,

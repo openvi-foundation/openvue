@@ -25,6 +25,7 @@
             @keydown="onInputKeyDown"
             @keypress="onInputKeyPress"
             @paste="onPaste"
+            @cut="onCut"
             @click="onInputClick"
             @focus="onInputFocus"
             @blur="onInputBlur"
@@ -615,7 +616,8 @@ function onInputKeyDown(event) {
 }
 
 function onInputKeyPress(event) {
-    if (props.readonly) {
+    // Safari also sends keypress for Cmd/Ctrl shortcuts.
+    if (props.readonly || event.ctrlKey || event.metaKey) {
         return;
     }
 
@@ -633,23 +635,37 @@ function onInputKeyPress(event) {
 }
 
 function onPaste(event) {
+    // A cancelled paste has no input event to reset the Ctrl/Cmd flag.
+    $fields.isSpecialChar = false;
+
     if (props.readonly || props.disabled) {
         return;
     }
 
     event.preventDefault();
-    let data = (event.clipboardData || window['clipboardData']).getData('Text');
-    if (props.inputId === 'integeronly' && /[^\d-]/.test(data)) {
-        return;
-    }
+    const data = (event.clipboardData || window['clipboardData']).getData('Text');
 
     if (data) {
-        let filteredData = parseValue(data);
+        const filteredData = parseValue(data);
 
-        if (filteredData != null) {
-            insert(event, filteredData.toString());
-        }
+        // Do not silently round pasted fractions to whole numbers.
+        if (filteredData == null || ($fields.numberFormat.resolvedOptions().maximumFractionDigits === 0 && String(filteredData).includes('.'))) return;
+
+        insert(event, filteredData.toString());
     }
+}
+
+function onCut(event) {
+    $fields.isSpecialChar = false;
+    if (props.readonly || props.disabled || !event.clipboardData) return;
+
+    const { selectionStart, selectionEnd, value } = $refs.input.$el;
+
+    if (selectionStart === selectionEnd) return;
+
+    event.preventDefault();
+    event.clipboardData.setData('text/plain', value.slice(selectionStart, selectionEnd));
+    updateValue(event, deleteRange(value, selectionStart, selectionEnd), null, 'delete-range');
 }
 
 function onClearClick(event) {
@@ -1199,6 +1215,7 @@ register({
     onInputKeyDown,
     onInputKeyPress,
     onPaste,
+    onCut,
     onClearClick,
     allowMinusSign,
     isMinusSign,

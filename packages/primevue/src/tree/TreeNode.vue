@@ -99,6 +99,11 @@
     </li>
 </template>
 
+<script>
+// All nodes mounted in the same tree share one tab order pass per render.
+const pendingTabIndexRoots = new WeakSet();
+</script>
+
 <script setup>
 import { find, findSingle, getAttribute, getOuterHeight, getOuterWidth } from '@openuxkit/utils';
 import { toPlatformDirective } from '@openvue/core/platform';
@@ -583,24 +588,22 @@ function onNodeDragEnd(event) {
     });
 }
 
-function setAllNodesTabIndexes() {
-    const nodes = find($refs.currentNode.closest('[data-pc-section="rootchildren"]'), '[role="treeitem"]');
+function getRootChildren() {
+    return $refs.currentNode?.closest('[data-pc-section="rootchildren"]');
+}
 
-    const hasSelectedNode = [...nodes].some((node) => node.getAttribute('aria-selected') === 'true' || node.getAttribute('aria-checked') === 'true');
+function setAllNodesTabIndexes(root = getRootChildren()) {
+    if (!root) return;
 
-    [...nodes].forEach((node) => {
+    const nodes = find(root, '[role="treeitem"]');
+    let selected;
+
+    for (const node of nodes) {
         node.tabIndex = -1;
-    });
-
-    if (hasSelectedNode) {
-        const selectedNodes = [...nodes].filter((node) => node.getAttribute('aria-selected') === 'true' || node.getAttribute('aria-checked') === 'true');
-
-        selectedNodes[0].tabIndex = 0;
-
-        return;
+        if (!selected && (node.getAttribute('aria-selected') === 'true' || node.getAttribute('aria-checked') === 'true')) selected = node;
     }
 
-    [...nodes][0].tabIndex = 0;
+    if (nodes.length) (selected || nodes[0]).tabIndex = 0;
 }
 
 function setTabIndexForSelectionMode(event, nodeTouched) {
@@ -781,6 +784,7 @@ finishSetup({
     onNodeDragEnter,
     onNodeDragLeave,
     onNodeDragEnd,
+    getRootChildren,
     setAllNodesTabIndexes,
     setTabIndexForSelectionMode,
     focusRowChange,
@@ -799,6 +803,13 @@ finishSetup({
 });
 
 onMounted(() => {
-    setAllNodesTabIndexes();
+    const root = getRootChildren();
+
+    if (!root || pendingTabIndexRoots.has(root)) return;
+    pendingTabIndexRoots.add(root);
+    nextTick(() => {
+        pendingTabIndexRoots.delete(root);
+        if (root.isConnected) setAllNodesTabIndexes(root);
+    });
 });
 </script>

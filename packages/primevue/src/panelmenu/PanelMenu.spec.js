@@ -73,4 +73,53 @@ describe('PanelMenu', () => {
 
         expect(wrapper.emitted()['update:expandedKeys'][0]).toEqual([{ 2: true, '2_2': true }]);
     });
+
+    describe('focus highlight', () => {
+        const focusedItems = () => wrapper.findAll('.p-panelmenu-item.p-focus');
+
+        beforeEach(async () => {
+            await wrapper.find('.p-panelmenu-header').trigger('click');
+        });
+
+        it('should not highlight the clicked item or follow the pointer after a mouse click', async () => {
+            const rootList = wrapper.find('.p-panelmenu-root-list');
+            const contents = wrapper.findAll('.p-panelmenu-item-content');
+
+            await rootList.trigger('mousedown');
+            await rootList.trigger('focus');
+            await contents[0].trigger('click');
+
+            expect(focusedItems().length).toBe(0);
+
+            await contents[1].trigger('mousemove');
+
+            expect(focusedItems().length).toBe(0);
+        });
+
+        it('should highlight the focused item when focus comes from the keyboard', async () => {
+            const rootList = wrapper.find('.p-panelmenu-root-list');
+
+            await rootList.trigger('focus');
+
+            expect(focusedItems().length).toBe(1);
+            expect(focusedItems()[0].attributes('aria-label')).toBe('Search');
+
+            await rootList.trigger('keydown', { code: 'ArrowUp' });
+
+            expect(focusedItems()[0].attributes('aria-label')).toBe('Delete');
+        });
+
+        it('should resume the keyboard highlight from the hovered item', async () => {
+            const rootList = wrapper.find('.p-panelmenu-root-list');
+            const contents = wrapper.findAll('.p-panelmenu-item-content');
+
+            await rootList.trigger('mousedown');
+            await rootList.trigger('focus');
+            await contents[1].trigger('mousemove');
+            await rootList.trigger('keydown', { code: 'ArrowDown' });
+
+            expect(focusedItems().length).toBe(1);
+            expect(focusedItems()[0].attributes('aria-label')).toBe('Search');
+        });
+    });
 });

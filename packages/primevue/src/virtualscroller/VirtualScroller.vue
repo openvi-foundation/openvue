@@ -881,15 +881,24 @@ watch(
         }
     }
 );
+// Only variable sizes depend on item contents. Rebind when the sizing mode changes.
 watch(
-    () => props.items,
-    (newValue, oldValue) => {
-        if (!oldValue || oldValue.length !== (newValue || []).length || typeof props.getItemSize === 'function') {
-            init();
-            calculateAutoSize();
-        }
+    () => typeof props.getItemSize === 'function',
+    (variable, _, onCleanup) => {
+        const stop = watch(
+            () => props.items,
+            (items, previous) => {
+                if (variable || !previous || previous.length !== (items?.length ?? 0)) {
+                    init();
+                    calculateAutoSize();
+                }
+            },
+            { deep: variable }
+        );
+
+        onCleanup(stop);
     },
-    { deep: true }
+    { immediate: true }
 );
 watch(
     () => props.itemSize,
@@ -941,6 +950,8 @@ onUpdated(() => {
     !$fields.initialized && viewInit();
 });
 onUnmounted(() => {
+    clearTimeout($fields.scrollTimeout);
+    clearTimeout($fields.resizeTimeout);
     unbindResizeListener();
 
     $fields.initialized = false;
