@@ -29,6 +29,7 @@
             @blur="onBlur"
             @keydown="onKeyDown"
             @input="onInput"
+            @beforeinput="onBeforeInput"
             @change="onChange"
             :unstyled="unstyled"
             :data-p-has-dropdown="dropdown"
@@ -106,6 +107,7 @@
                     @blur="onBlur"
                     @keydown="onKeyDown"
                     @input="onInput"
+                    @beforeinput="onBeforeInput"
                     @change="onChange"
                     v-bind="ptm('input')"
                 />
@@ -247,6 +249,7 @@ export default {
     searchTimeout: null,
     dirty: false,
     startRangeIndex: -1,
+    textBeforeInput: null,
     data() {
         return {
             clicked: false,
@@ -387,6 +390,9 @@ export default {
                 return;
             }
 
+            // The key that commits an IME composition is not a command for the overlay yet.
+            if (event.isComposing) return;
+
             switch (event.code) {
                 case 'ArrowDown':
                     this.onArrowDownKey(event);
@@ -452,13 +458,22 @@ export default {
 
             this.clicked = false;
         },
+        onBeforeInput(event) {
+            this.textBeforeInput = event.target.value;
+        },
         onInput(event) {
             if (this.typeahead) {
+                let query = event.target.value;
+                const textBeforeInput = this.textBeforeInput;
+
+                this.textBeforeInput = null;
+
+                // Committing an IME composition, e.g. with an arrow key, fires input again with the same text.
+                if (query === textBeforeInput) return;
+
                 if (this.searchTimeout) {
                     clearTimeout(this.searchTimeout);
                 }
-
-                let query = event.target.value;
 
                 if (!this.multiple) {
                     this.updateModel(event, query);

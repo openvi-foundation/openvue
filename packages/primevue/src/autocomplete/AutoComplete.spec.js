@@ -666,4 +666,53 @@ describe('AutoComplete.vue selection', () => {
             expect(event.defaultPrevented).toBe(true);
         });
     });
+
+    describe('IME composition', () => {
+        const input = (wrapper, value, isComposing) => {
+            const element = wrapper.find('input').element;
+
+            element.dispatchEvent(new InputEvent('beforeinput', { bubbles: true, isComposing }));
+            element.value = value;
+            element.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing }));
+        };
+
+        const pressArrowDown = (wrapper, isComposing) => wrapper.find('input').trigger('keydown', { code: 'ArrowDown', isComposing });
+
+        beforeEach(() => vi.useFakeTimers());
+        afterEach(() => vi.useRealTimers());
+
+        // The arrow key commits the composition, which fires input again with the same text.
+        // Chrome on macOS sends keydown before and after that input. Safari sends it once, after the input, and never sets isComposing for Korean.
+        describe.each([
+            ['Chrome', true],
+            ['Safari', false]
+        ])('%s', (_, isComposing) => {
+            it.each([false, true])('should focus the first option when an arrow key commits the composition (multiple: %s)', async (multiple) => {
+                const wrapper = mountAutoComplete({ multiple });
+
+                input(wrapper, '한', isComposing);
+                vi.advanceTimersByTime(300);
+                await openOverlay(wrapper);
+
+                isComposing && (await pressArrowDown(wrapper, true));
+                input(wrapper, '한', isComposing);
+                await pressArrowDown(wrapper, false);
+                vi.advanceTimersByTime(300);
+
+                expect(wrapper.vm.focusedOptionIndex).toBe(0);
+                expect(wrapper.emitted('complete')).toHaveLength(1);
+            });
+        });
+
+        it('should search again when the same text is typed after clearing the input', () => {
+            const wrapper = mountAutoComplete({ multiple: false });
+
+            ['ㅎ', '', 'ㅎ'].forEach((value) => {
+                input(wrapper, value, true);
+                vi.advanceTimersByTime(300);
+            });
+
+            expect(wrapper.emitted('complete')).toHaveLength(2);
+        });
+    });
 });
