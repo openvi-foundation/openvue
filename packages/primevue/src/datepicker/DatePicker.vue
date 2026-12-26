@@ -609,6 +609,7 @@ export default {
     timePickerTimer: null,
     preventFocus: false,
     typeUpdate: false,
+    preserveView: false,
     data() {
         return {
             currentMonth: null,
@@ -1263,7 +1264,9 @@ export default {
             if (this.isMultipleSelection() && this.isSelected(dateMeta)) {
                 let newValue = this.rawValue.filter((date) => !this.isDateEquals(this.parseValueForComparison(date), dateMeta));
 
+                this.preserveView = true;
                 this.updateModel(newValue);
+                this.$nextTick(() => (this.preserveView = false));
             } else {
                 if (this.shouldSelectDate(dateMeta)) {
                     if (dateMeta.otherMonth) {
@@ -1894,8 +1897,10 @@ export default {
         updateCurrentMetaData() {
             const viewDate = this.viewDate;
 
-            this.currentMonth = viewDate.getMonth();
-            this.currentYear = viewDate.getFullYear();
+            if (!this.preserveView) {
+                this.currentMonth = viewDate.getMonth();
+                this.currentYear = viewDate.getFullYear();
+            }
 
             if (this.showTime || this.timeOnly) {
                 let timeDate = viewDate;

@@ -202,6 +202,41 @@ describe('DatePicker.vue', () => {
         });
     });
 
+    describe('unselecting a date in multiple mode', () => {
+        const title = () => wrapper.find('.p-datepicker-title').text();
+        const day = (label) => wrapper.findAll('.p-datepicker-day').find((cell) => cell.text() === label);
+
+        beforeEach(async () => {
+            await wrapper.setProps({
+                inline: true,
+                selectionMode: 'multiple',
+                modelValue: [new Date(2026, 0, 15), new Date(2026, 1, 15), new Date(2026, 2, 15)],
+                'onUpdate:modelValue': (modelValue) => wrapper.setProps({ modelValue })
+            });
+        });
+
+        it('should stay on the displayed month', async () => {
+            await wrapper.find('.p-datepicker-prev-button').trigger('click');
+            expect(title()).toContain('February');
+
+            await day('15').trigger('click');
+            await wrapper.vm.$nextTick();
+
+            expect(wrapper.props('modelValue')).toEqual([new Date(2026, 0, 15), new Date(2026, 2, 15)]);
+            expect(title()).toContain('February');
+        });
+
+        it('should still follow a value that is set from outside', async () => {
+            await day('15').trigger('click');
+            await wrapper.vm.$nextTick();
+            expect(title()).toContain('March');
+
+            await wrapper.setProps({ modelValue: [new Date(2026, 5, 1)] });
+
+            expect(title()).toContain('June');
+        });
+    });
+
     describe('time picker live region', () => {
         const liveTime = () => wrapper.find('.p-datepicker-time-picker [aria-live="polite"]');
 

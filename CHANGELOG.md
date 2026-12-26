@@ -19,6 +19,7 @@ All packages in this repository are released together under a single version.
 
 ### Fixed
 
+- `DatePicker` with `selectionMode="multiple"` stays on the displayed month when you unselect a date. Before, it jumped to the month of the last selected date. ([#559](https://github.com/openvi-foundation/openvue/issues/559))
 - `MultiSelect`, `TreeSelect` and `Tree` open faster with many options or nodes. ([#297](https://github.com/openvi-foundation/openvue/issues/297))
 - `InputNumber` keyboard shortcuts for select all, copy, cut and paste now work in Safari, cut removes the selected text, and pasting a formatted number such as `1,234` works. ([#65](https://github.com/openvi-foundation/openvue/issues/65))
 - `PanelMenu` no longer keeps an item highlighted after you click it and move the mouse away. The focus highlight now shows only when you use the keyboard. ([#66](https://github.com/openvi-foundation/openvue/issues/66))
