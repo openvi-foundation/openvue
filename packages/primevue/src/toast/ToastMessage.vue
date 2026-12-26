@@ -1,6 +1,10 @@
 <template>
     <div :class="[cx('message'), message.styleClass]" :style="sx('message', !!stack)" role="alert" aria-live="assertive" aria-atomic="true" :data-p="dataP" v-bind="ptm('message')" @click="onMessageClick" @mouseenter="handleMouseEnter" @mouseleave="handleMouseLeave">
-        <component v-if="templates.container" :is="templates.container" :message="message" :closeCallback="onCloseClick" />
+        <!-- A stack needs one element to measure, the slot can render several or only text. -->
+        <div v-if="templates.container && stack" :style="sx('container')">
+            <component :is="templates.container" :message="message" :closeCallback="onCloseClick" />
+        </div>
+        <component v-else-if="templates.container" :is="templates.container" :message="message" :closeCallback="onCloseClick" />
         <div v-else :class="[cx('messageContent'), message.contentStyleClass]" v-bind="ptm('messageContent')">
             <template v-if="!templates.message">
                 <component :is="templates.messageicon ? templates.messageicon : templates.icon ? templates.icon : iconComponent && iconComponent.name ? iconComponent : 'span'" :class="cx('messageIcon')" v-bind="ptm('messageIcon')" />
@@ -38,7 +42,7 @@ export default {
     createdAt: null,
     lifeRemaining: null,
     resizeObserver: null,
-    observedElements: null,
+    observedElement: null,
     props: {
         message: {
             type: null,
@@ -135,38 +139,35 @@ export default {
             }
         },
         measure() {
-            const { paddingBottom, borderBottomWidth } = getComputedStyle(this.$el);
-            const contentBottom = Math.max(0, ...[...this.$el.children].map((el) => el.offsetTop + el.offsetHeight));
+            const { paddingTop, paddingBottom, borderTopWidth, borderBottomWidth } = getComputedStyle(this.$el);
+            const edges = [paddingTop, paddingBottom, borderTopWidth, borderBottomWidth].reduce((sum, value) => sum + (parseFloat(value) || 0), 0);
 
             // The message itself may be forced to the height of the front one, so its natural height comes from the content.
-            this.$emit('measure', { message: this.message, height: contentBottom + this.$el.clientTop + (parseFloat(paddingBottom) || 0) + (parseFloat(borderBottomWidth) || 0) });
+            this.$emit('measure', { message: this.message, height: this.observedElement.offsetHeight + edges });
         },
         syncResizeObserver() {
-            if (!this.stack) {
-                this.unbindResizeObserver();
+            const element = this.stack ? this.$el.firstElementChild : null;
 
-                return;
-            }
-
-            const elements = [...this.$el.children];
-
-            if (this.observedElements?.length === elements.length && elements.every((el, i) => el === this.observedElements[i])) {
+            if (this.observedElement === element) {
                 return;
             }
 
             this.unbindResizeObserver();
-            this.observedElements = elements;
-            this.measure();
 
-            if (typeof ResizeObserver !== 'undefined') {
-                this.resizeObserver = new ResizeObserver(() => this.measure());
-                elements.forEach((el) => this.resizeObserver.observe(el));
+            if (element) {
+                this.observedElement = element;
+                this.measure();
+
+                if (typeof ResizeObserver !== 'undefined') {
+                    this.resizeObserver = new ResizeObserver(() => this.measure());
+                    this.resizeObserver.observe(element);
+                }
             }
         },
         unbindResizeObserver() {
             this.resizeObserver?.disconnect();
             this.resizeObserver = null;
-            this.observedElements = null;
+            this.observedElement = null;
         },
         close(params) {
             this.$emit('close', params);

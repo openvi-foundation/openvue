@@ -4,6 +4,10 @@
             Enable <i>stacked</i> to pile messages up behind the newest one instead of listing them. Hovering over the stack, or moving keyboard focus into it, spreads the messages into a list and pauses their <i>life</i> timers until it collapses
             again. At most <i>visibleMessages</i> messages are displayed, older ones come back when newer ones are closed. All positions except <i>center</i> are supported.
         </p>
+        <p>
+            When the messages are customized with a <i>container</i> slot, prefer cards with a solid background and enough vertical padding. The cards behind the front one stay fully rendered, so their content is visible through a transparent
+            background and may peek out at the edge of a tight layout.
+        </p>
     </DocSectionText>
     <div class="card flex justify-center">
         <Toast stacked position="bottom-right" group="stacked" />

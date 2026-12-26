@@ -5,6 +5,10 @@
             again. At most <i>visibleMessages</i> messages are displayed, older ones come back when newer ones are closed. All positions except <i>center</i> are supported.
         </p>
         <p>The <i>--p-toast-stack-offset</i>, <i>--p-toast-stack-scale-step</i> and <i>--p-toast-stack-gap</i> CSS variables adjust how far the messages peek out, how much smaller each one gets and the gap of the expanded list.</p>
+        <p>
+            When the messages are customized with a <i>container</i> slot, prefer cards with a solid background and enough vertical padding. The cards behind the front one stay fully rendered, so their content is visible through a transparent
+            background and may peek out at the edge of a tight layout.
+        </p>
     </DocSectionText>
     <div class="card flex justify-center">
         <Toast stacked position="top-right" group="stacked" />
@@ -23,13 +27,13 @@ export default {
         return {
             code: {
                 basic: `
-<Toast stacked position="bottom-right" group="stacked" />
+<Toast stacked position="top-right" group="stacked" />
 <Button label="Add" @click="showStacked()" />
 `,
                 options: `
 <template>
     <div class="card flex justify-center">
-        <Toast stacked position="bottom-right" group="stacked" />
+        <Toast stacked position="top-right" group="stacked" />
         <Button label="Add" @click="showStacked()" />
     </div>
 </template>
@@ -52,7 +56,7 @@ export default {
                 composition: `
 <template>
     <div class="card flex justify-center">
-        <Toast stacked position="bottom-right" group="stacked" />
+        <Toast stacked position="top-right" group="stacked" />
         <Button label="Add" @click="showStacked()" />
     </div>
 </template>

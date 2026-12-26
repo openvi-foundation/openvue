@@ -140,13 +140,14 @@ describe('Toast.vue', () => {
         const summaries = () => findAll('.p-toast-summary').map((el) => el.text());
         const styles = () => findAll('.p-toast-message').map((el) => el.element.style);
 
-        const mountStacked = async (props, life) => {
+        const mountStacked = async (props, life, slots) => {
             wrapper.unmount();
             wrapper = mount(Toast, {
                 attachTo: document.body,
                 // The teleport stub remounts its content on every update, which would restart the timers.
                 global: { plugins: [PrimeVue], stubs: { transition: true } },
                 props: { stacked: true, ...props },
+                slots,
                 data: () => ({ messages: messages(life) })
             });
 
@@ -296,6 +297,44 @@ describe('Toast.vue', () => {
             expect(onMouseEnter).toHaveBeenCalledOnce();
             expect(onMouseLeave).toHaveBeenCalledOnce();
             expect(wrapper.vm.messages.length).toBe(4);
+        });
+
+        it('should render a container slot in a single element to measure', async () => {
+            await mountStacked({}, undefined, { container: ({ message }) => message.summary });
+            const message = find('.p-toast-message').element;
+
+            expect(message.children.length).toBe(1);
+            expect(message.firstElementChild.textContent).toBe('Message 4');
+        });
+
+        it('should not wrap a container slot when not stacked', async () => {
+            await mountStacked({ stacked: false }, undefined, { container: ({ message }) => message.summary });
+
+            expect(find('.p-toast-message').element.children.length).toBe(0);
+        });
+
+        it('should line up the content with the edge that peeks out', async () => {
+            await mountStacked({ position: 'top-right' });
+            expect(styles()[1].alignContent ?? styles()[1]['align-content']).toBe('end');
+
+            await wrapper.setProps({ position: 'bottom-right' });
+            expect(styles()[1].alignContent ?? styles()[1]['align-content']).toBe('start');
+        });
+
+        it('should use the front height when collapsed and the natural heights when expanded', async () => {
+            const heights = { 'Message 4': 40, 'Message 3': 100, 'Message 2': 20, 'Message 1': 60 };
+            const offsetHeight = vi.spyOn(HTMLElement.prototype, 'offsetHeight', 'get').mockImplementation(function () {
+                return heights[this.textContent] ?? 0;
+            });
+
+            await mountStacked({}, undefined, { container: ({ message }) => message.summary });
+            await wrapper.vm.$nextTick();
+            expect(styles().map(({ height }) => height)).toEqual(['40px', '40px', '40px', '40px']);
+
+            await find('.p-toast').trigger('mouseenter');
+            expect(styles().map(({ height }) => height)).toEqual(['40px', '100px', '20px', '60px']);
+
+            offsetHeight.mockRestore();
         });
 
         it('should apply the layout in unstyled mode', async () => {

@@ -13,20 +13,21 @@ const severities = ['info', 'success', 'warn', 'error', 'secondary', 'contrast']
 
 // The transition must not include `transform`: transition-group would then run its own move animation and fight with
 // the inline position. That is also why messages are placed with `translate` and `scale`.
+//
+// Only the default content fades out behind the front message. With a `container` slot the direct child is the whole card,
+// background included, so hiding it would make the message disappear from the stack.
 const stackedStyle = `
     .p-toast-stacked .p-toast-message {
-        grid-template-rows: max-content;
-        align-content: start;
         transition-property: translate, scale, height, opacity, visibility;
         transition-duration: 300ms;
         transition-timing-function: ease-out;
     }
 
-    .p-toast-stacked .p-toast-message > * {
+    .p-toast-stacked .p-toast-message > .p-toast-message-content {
         transition: opacity 200ms ease-out;
     }
 
-    .p-toast-stacked .p-toast-message-behind > * {
+    .p-toast-stacked .p-toast-message-behind > .p-toast-message-content {
         opacity: 0;
     }
 
@@ -92,7 +93,7 @@ const stackedStyle = `
 
     @media (prefers-reduced-motion: reduce) {
         .p-toast-stacked .p-toast-message,
-        .p-toast-stacked .p-toast-message > * {
+        .p-toast-stacked .p-toast-message > .p-toast-message-content {
             transition: none;
             animation: none;
         }
@@ -114,6 +115,8 @@ const inlineStyles = {
         // Covers the gaps too, so that moving between two messages does not collapse the stack.
         height: last ? `calc(${(last.expanded ? last.offset : 0) + (last.height ?? 0)}px + ${last.level} * ${last.expanded ? stackGap : stackOffset})` : '0px'
     }),
+    // Includes the margins of the slot content in the measured height.
+    container: { display: 'flow-root' },
     message: ({ props }) => {
         const { index, level, count, side, expanded, hidden, offset, height } = props.stack;
         const direction = side === 'top' ? 1 : -1;
@@ -124,6 +127,11 @@ const inlineStyles = {
             insetInline: 0,
             margin: 0,
             boxSizing: 'border-box',
+            // Keep the natural height of the content and line it up with the edge that peeks out, otherwise a shorter card
+            // would not reach that edge and a taller one would be cut through the middle.
+            display: 'grid',
+            gridTemplate: 'max-content / minmax(0, 1fr)',
+            alignContent: side === 'top' ? 'end' : 'start',
             height: height === undefined ? undefined : `${height}px`,
             overflow: index > 0 ? 'hidden' : undefined,
             zIndex: count - index,
