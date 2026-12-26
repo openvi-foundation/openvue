@@ -140,12 +140,12 @@ describe('Toast.vue', () => {
         const summaries = () => findAll('.p-toast-summary').map((el) => el.text());
         const styles = () => findAll('.p-toast-message').map((el) => el.element.style);
 
-        const mountStacked = async (props, life, slots) => {
+        const mountStacked = async (props, life, slots, stubs) => {
             wrapper.unmount();
             wrapper = mount(Toast, {
                 attachTo: document.body,
                 // The teleport stub remounts its content on every update, which would restart the timers.
-                global: { plugins: [PrimeVue], stubs: { transition: true } },
+                global: { plugins: [PrimeVue], stubs: { transition: true, ...stubs } },
                 props: { stacked: true, ...props },
                 slots,
                 data: () => ({ messages: messages(life) })
@@ -254,6 +254,119 @@ describe('Toast.vue', () => {
 
             await button.trigger('focusout');
             expect(wrapper.vm.expanded).toBe(false);
+        });
+
+        describe('keyboard focus', () => {
+            let outside;
+
+            const focusedSummary = () => document.activeElement.closest('.p-toast-message')?.querySelector('.p-toast-summary').textContent;
+            const closeButton = (id) =>
+                findAll('.p-toast-message')
+                    .find((el) => el.find('.p-toast-summary').text() === `Message ${id}`)
+                    .find('.p-toast-close-button').element;
+            const visible = () =>
+                findAll('.p-toast-message')
+                    .filter((el) => el.element.style.visibility !== 'hidden')
+                    .map((el) => el.find('.p-toast-summary').text());
+
+            const tick = async () => {
+                await wrapper.vm.$nextTick();
+                await wrapper.vm.$nextTick();
+            };
+
+            // Focus is moved by the leave hook, which the transition-group stub does not call.
+            const mountFocused = async (id, props) => {
+                await mountStacked(props, undefined, undefined, { 'transition-group': false });
+                outside.focus();
+                closeButton(id).focus();
+                await tick();
+            };
+
+            beforeEach(() => {
+                outside = document.createElement('button');
+                document.body.appendChild(outside);
+
+                const matches = Element.prototype.matches;
+
+                vi.spyOn(Element.prototype, 'matches').mockImplementation(function (selector) {
+                    return selector === ':focus-visible' ? this === document.activeElement : matches.call(this, selector);
+                });
+            });
+
+            afterEach(() => {
+                vi.restoreAllMocks();
+                outside.remove();
+            });
+
+            it('should move to the next older message when the focused one is closed', async () => {
+                await mountFocused(4);
+                closeButton(4).click();
+                await tick();
+
+                expect(focusedSummary()).toBe('Message 3');
+                expect(wrapper.vm.expanded).toBe(true);
+            });
+
+            it('should move to the newer message when there is no older one', async () => {
+                await mountFocused(1, { visibleMessages: 4 });
+                closeButton(1).click();
+                await tick();
+
+                expect(focusedSummary()).toBe('Message 2');
+            });
+
+            it('should move when the focused message is removed programmatically', async () => {
+                await mountFocused(3);
+                wrapper.vm.onRemove({ id: 3 });
+                await tick();
+
+                expect(focusedSummary()).toBe('Message 2');
+            });
+
+            it('should skip messages without a focusable element', async () => {
+                await mountFocused(4);
+                await wrapper.setData({ messages: messages().map((message) => ({ ...message, closable: message.id !== 3 })) });
+                closeButton(4).click();
+                await tick();
+
+                expect(focusedSummary()).toBe('Message 2');
+            });
+
+            it('should return to the previous element after the last message is closed', async () => {
+                await mountFocused(4);
+                await wrapper.vm.onRemoveAllGroups();
+                await tick();
+
+                expect(document.activeElement).toBe(outside);
+                expect(wrapper.vm.expanded).toBe(false);
+            });
+
+            it('should not move when another message is closed', async () => {
+                await mountFocused(4);
+                wrapper.vm.onRemove({ id: 3 });
+                await tick();
+
+                expect(focusedSummary()).toBe('Message 4');
+            });
+
+            it('should keep the focused message visible when new ones arrive', async () => {
+                await mountFocused(2);
+                expect(visible()).toEqual(['Message 4', 'Message 3', 'Message 2']);
+
+                wrapper.vm.add({ id: 5, severity: 'info', summary: 'Message 5' });
+                wrapper.vm.add({ id: 6, severity: 'info', summary: 'Message 6' });
+                await tick();
+
+                expect(focusedSummary()).toBe('Message 2');
+                expect(visible()).toEqual(['Message 6', 'Message 5', 'Message 4', 'Message 2']);
+                expect(wrapper.vm.lastVisibleItem.level).toBe(3);
+
+                outside.focus();
+                await tick();
+
+                expect(visible()).toEqual(['Message 6', 'Message 5', 'Message 4']);
+                expect(wrapper.vm.expanded).toBe(false);
+            });
         });
 
         it('should start collapsed again after all messages are removed', async () => {

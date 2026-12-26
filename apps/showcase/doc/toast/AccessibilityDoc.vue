@@ -9,8 +9,8 @@
         </p>
 
         <p>
-            When <i>stacked</i> is enabled, moving keyboard focus into the stack expands it and pauses the <i>life</i> timers. Messages over the <i>visibleMessages</i> limit are hidden from assistive technologies and skipped in the tab order. Stack
-            animations are turned off when the user prefers reduced motion.
+            When <i>stacked</i> is enabled, moving keyboard focus into the stack expands it and pauses the <i>life</i> timers. Messages over the <i>visibleMessages</i> limit are hidden from assistive technologies and skipped in the tab order, except
+            that the focused message stays visible when new ones arrive. When it is closed, focus moves to the next message, or back to where it was before entering the stack if there are none left. Stack animations are turned off when the user prefers reduced motion.
         </p>
 
         <h3>Close Button Keyboard Support</h3>
