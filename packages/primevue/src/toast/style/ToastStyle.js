@@ -8,6 +8,8 @@ import BaseStyle from '@openvue/core/base/style';
 const stackOffset = 'var(--p-toast-stack-offset, 0.75rem)';
 const stackGap = 'var(--p-toast-stack-gap, 1rem)';
 const stackScaleStep = 'var(--p-toast-stack-scale-step, 0.05)';
+// Without a minimum, messages deep in a large stack shrink to nothing and then come back flipped.
+const stackMinScale = 0.5;
 
 const severities = ['info', 'success', 'warn', 'error', 'secondary', 'contrast'];
 
@@ -34,8 +36,9 @@ const stackedStyle = `
     ${severities
         .map(
             // Most presets use translucent backgrounds, a solid layer keeps the messages behind from showing through.
+            // `:where` keeps the specificity of the base rule, so a custom `styleClass` can override it as usual.
             (severity) => `
-    .p-toast-stacked .p-toast-message-${severity} {
+    :where(.p-toast-stacked) .p-toast-message-${severity} {
         background: linear-gradient(dt('toast.${severity}.background'), dt('toast.${severity}.background')), dt('overlay.popover.background');
         -webkit-backdrop-filter: none;
         backdrop-filter: none;
@@ -136,7 +139,7 @@ const inlineStyles = {
             overflow: index > 0 ? 'hidden' : undefined,
             zIndex: count - index,
             translate: expanded ? `0 calc(${direction} * (${offset}px + ${level} * ${stackGap}))` : `0 calc(${direction * level} * ${stackOffset})`,
-            scale: expanded ? '1' : `calc(1 - ${level} * ${stackScaleStep})`,
+            scale: expanded ? '1' : `max(${stackMinScale}, 1 - ${level} * ${stackScaleStep})`,
             // Scale towards the edge that peeks out, so the offset stays the same whatever the height is.
             transformOrigin: side === 'top' ? 'center bottom' : 'center top',
             opacity: hidden ? 0 : undefined,

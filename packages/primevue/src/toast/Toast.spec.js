@@ -1,5 +1,6 @@
 import { DOMWrapper, mount } from '@vue/test-utils';
 import PrimeVue from 'openvue/config';
+import ToastStyle from 'openvue/toast/style';
 import Toast from './Toast.vue';
 
 describe('Toast.vue', () => {
@@ -456,6 +457,17 @@ describe('Toast.vue', () => {
             expect(styles().map(({ height }) => height)).toEqual(['40px', '100px', '20px', '60px']);
 
             offsetHeight.mockRestore();
+        });
+
+        it('should not scale messages below the minimum', async () => {
+            await mountStacked({ visibleMessages: 50 });
+
+            expect(styles()[3].scale).toMatch(/^max\(0\.5, 1 - 3 \* /);
+        });
+
+        it('should let a custom style class override the stacked background', () => {
+            expect(ToastStyle.style).toContain(':where(.p-toast-stacked) .p-toast-message-info {');
+            expect(ToastStyle.style).not.toMatch(/^\s*\.p-toast-stacked \.p-toast-message-info/m);
         });
 
         it('should apply the layout in unstyled mode', async () => {
