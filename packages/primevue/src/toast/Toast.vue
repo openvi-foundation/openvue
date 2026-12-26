@@ -243,6 +243,11 @@ export default {
             return this.orderedMessages.map(({ id }) => this.heights[id]).find((height) => height !== undefined);
         },
         stackItems() {
+            // The template reads this on every render, even when the messages are not stacked.
+            if (!this.isStacked) {
+                return [];
+            }
+
             let offset = 0;
 
             return this.orderedMessages.map(({ id }, index) => {
@@ -252,7 +257,7 @@ export default {
                     // Messages over the limit wait right behind the last visible one.
                     level: Math.min(index, this.expanded ? this.visibleLimit - 1 : this.visibleLimit),
                     count: this.messages.length,
-                    side: this.position.startsWith('bottom') ? 'bottom' : 'top',
+                    side: this.position?.startsWith('bottom') ? 'bottom' : 'top',
                     expanded: this.expanded,
                     hidden,
                     offset,

@@ -172,6 +172,14 @@ describe('Toast.vue', () => {
             expect(summaries()).toEqual(['Message 1', 'Message 2', 'Message 3', 'Message 4']);
         });
 
+        it('should display messages when the position is null', async () => {
+            await mountStacked({ stacked: false, position: null });
+            expect(summaries()).toEqual(['Message 1', 'Message 2', 'Message 3', 'Message 4']);
+
+            await wrapper.setProps({ stacked: true });
+            expect(summaries()).toEqual(['Message 4', 'Message 3', 'Message 2', 'Message 1']);
+        });
+
         it('should put the newest message in front', async () => {
             await mountStacked();
 
