@@ -19,6 +19,8 @@ All packages in this repository are released together under a single version.
 
 ### Fixed
 
+- `Tooltip` no longer keeps the old hover or focus listeners when its `event` argument or modifiers change. Before, after switching from `hover` to `focus` it still opened on hover, and moving the mouse away closed it while the element had focus. ([#608](https://github.com/openvi-foundation/openvue/issues/608))
+- `Button` stays disabled while `loading` is `true` even when `disabled` is explicitly set to `false`. ([#249](https://github.com/openvi-foundation/openvue/issues/249))
 - `DatePicker` with `selectionMode="multiple"` stays on the displayed month when you unselect a date. Before, it jumped to the month of the last selected date. ([#559](https://github.com/openvi-foundation/openvue/issues/559))
 - `MultiSelect`, `TreeSelect` and `Tree` open faster with many options or nodes. ([#297](https://github.com/openvi-foundation/openvue/issues/297))
 - `InputNumber` keyboard shortcuts for select all, copy, cut and paste now work in Safari, cut removes the selected text, and pasting a formatted number such as `1,234` works. ([#65](https://github.com/openvi-foundation/openvue/issues/65))
@@ -31,6 +33,7 @@ All packages in this repository are released together under a single version.
 - `TreeSelect` with a preselected value now expands only the parents of the selected node. Before, it could also expand sibling branches that come before it. ([#750](https://github.com/openvi-foundation/openvue/issues/750))
 - `DataTable` with a `selectionMode="multiple"` column stays fast with many selected rows. If selected rows are copies, such as rows loaded again from a server, set `dataKey` to get the speedup. With `dataKey`, row checkboxes also update when you change a `ref` or `reactive` selection array in place. ([#729](https://github.com/openvi-foundation/openvue/issues/729))
 - Showcase: dark mode covers the whole page when `<html>` has other classes, such as ones a browser extension adds. Before, only the components turned dark. ([#756](https://github.com/openvi-foundation/openvue/pull/756))
+- OpenVolt: the CSS variables example in the Vite and Nuxt setup docs suggests `:root.app-dark` for dark mode. Before, it suggested `:root[class="app-dark"]`, which stops matching when `<html>` has other classes. ([#758](https://github.com/openvi-foundation/openvue/pull/758))
 
 ## [1.2.0] - 2026-11-24
 

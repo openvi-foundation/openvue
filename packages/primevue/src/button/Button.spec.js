@@ -72,4 +72,69 @@ describe('Button.vue', () => {
 
         expect(wrapper.find('.p-button-loading').exists()).toBe(false);
     });
+
+    it('keeps native button disabled during loading even when disabled is false', async () => {
+        const wrapper = mount(Button, {
+            props: {
+                label: 'Submit',
+                loading: true
+            },
+            attrs: {
+                type: 'submit',
+                disabled: false
+            }
+        });
+
+        const button = wrapper.find('button');
+
+        expect(button.attributes('type')).toBe('submit');
+        expect(button.attributes('disabled')).toBeDefined();
+        expect(button.attributes('data-p-disabled')).toBe('true');
+
+        await wrapper.setProps({ loading: false });
+
+        expect(button.attributes('disabled')).toBeUndefined();
+        expect(button.attributes('data-p-disabled')).toBe('false');
+    });
+
+    it('preserves pt context.disabled during loading', () => {
+        const wrapper = mount(Button, {
+            props: {
+                label: 'Submit',
+                loading: true,
+                pt: {
+                    root: ({ context }) => ({
+                        'data-pt-disabled': String(context.disabled)
+                    })
+                }
+            },
+            attrs: {
+                disabled: false
+            }
+        });
+
+        const button = wrapper.find('button');
+
+        expect(button.attributes('data-pt-disabled')).toBe('true');
+        expect(button.attributes('disabled')).toBeDefined();
+    });
+
+    it('does not add disabled attribute when rendered as a non-button element during loading', () => {
+        const wrapper = mount(Button, {
+            props: {
+                as: 'a',
+                label: 'Link',
+                loading: true
+            },
+            attrs: {
+                href: '/docs'
+            }
+        });
+
+        const link = wrapper.find('a');
+
+        expect(link.attributes('href')).toBe('/docs');
+        expect(link.attributes('disabled')).toBeUndefined();
+        expect(link.attributes('data-p-disabled')).toBe('true');
+    });
 });
