@@ -1,3 +1,6 @@
+import type MaterialPreset from '@openuxkit/themes/material';
+import type { WithCustomTokens } from '@openvue/themes';
+
 /**
  *
  * [Live Demo](https://openvue.dev/)
@@ -88,4 +91,5 @@ export interface SemanticDesignTokens {
     [key: string]: any;
 }
 
-export { default } from '@openuxkit/themes/material';
+declare const Material: WithCustomTokens<typeof MaterialPreset>;
+export default Material;

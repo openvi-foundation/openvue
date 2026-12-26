@@ -1,3 +1,6 @@
+import type NoraPreset from '@openuxkit/themes/nora';
+import type { WithCustomTokens } from '@openvue/themes';
+
 /**
  *
  * [Live Demo](https://openvue.dev/)
@@ -88,4 +91,5 @@ export interface SemanticDesignTokens {
     [key: string]: any;
 }
 
-export { default } from '@openuxkit/themes/nora';
+declare const Nora: WithCustomTokens<typeof NoraPreset>;
+export default Nora;
