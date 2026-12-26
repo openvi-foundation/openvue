@@ -329,7 +329,8 @@ export default {
             const width = getWidth(content);
 
             this.isPrevButtonDisabled = scrollLeft === 0;
-            this.isNextButtonDisabled = parseInt(scrollLeft) === scrollWidth - width;
+            // On scaled screens scrollLeft is fractional while the widths are rounded, so the end can be off by up to 2px.
+            this.isNextButtonDisabled = scrollWidth - width - scrollLeft <= 2;
         },
         getVisibleButtonWidths() {
             const { prevBtn, nextBtn } = this.$refs;

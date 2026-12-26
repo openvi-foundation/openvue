@@ -169,7 +169,8 @@ export default {
                 this.isNextButtonEnabled = list.offsetHeight >= offsetHeight && parseInt(scrollTop) !== scrollHeight - height;
             } else {
                 this.isPrevButtonEnabled = scrollLeft !== 0;
-                this.isNextButtonEnabled = list.offsetWidth >= offsetWidth && parseInt(scrollLeft) !== scrollWidth - width;
+                // On scaled screens scrollLeft is fractional while the widths are rounded, so the end can be off by up to 2px.
+                this.isNextButtonEnabled = list.offsetWidth >= offsetWidth && scrollWidth - width - scrollLeft > 2;
             }
         },
         getVisibleButtonWidths() {

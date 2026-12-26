@@ -45,6 +45,24 @@ describe('TabPanel.vue', () => {
         // expect(wrapper.findAll('li[role="presentation"]')[1].classes()).toContain('p-tabview-header');
         expect(wrapper.findAll('.p-tabview-panel')[0].attributes().style).toBe('display: none;');
     });
+
+    it.each([
+        { scrollLeft: 0, visible: true },
+        { scrollLeft: 597, visible: true },
+        { scrollLeft: 598.5, visible: false },
+        { scrollLeft: 600, visible: false },
+        { scrollLeft: 600.4, visible: false }
+    ])('should show the next button only before the end (scrollLeft $scrollLeft)', async ({ scrollLeft, visible }) => {
+        await wrapper.setProps({ scrollable: true });
+
+        const content = wrapper.find('.p-tabview-tablist-scroll-container');
+
+        Object.assign(content.element.style, { padding: '0px', borderWidth: '0px' });
+        Object.defineProperties(content.element, { scrollLeft: { value: scrollLeft }, scrollWidth: { value: 1000 }, offsetWidth: { value: 400 } });
+        await content.trigger('scroll');
+
+        expect(wrapper.find('.p-tabview-next-button').exists()).toBe(visible);
+    });
 });
 
 // todo deprecate?
