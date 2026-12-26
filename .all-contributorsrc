@@ -73,6 +73,13 @@
             "contributions": ["code"]
         },
         {
+            "login": "rabakilgur",
+            "name": "Robin",
+            "avatar_url": "https://avatars.githubusercontent.com/u/30414639?v=4",
+            "profile": "https://github.com/rabakilgur",
+            "contributions": ["code"]
+        },
+        {
             "login": "Tamas-hi",
             "name": "Tamás H.",
             "avatar_url": "https://avatars.githubusercontent.com/u/36476318?v=4",
@@ -98,13 +105,6 @@
             "name": "Alessandro Riccadonna",
             "avatar_url": "https://avatars.githubusercontent.com/u/2885522?v=4",
             "profile": "https://www.doxee.com/",
-            "contributions": ["code"]
-        },
-        {
-            "login": "rabakilgur",
-            "name": "Robin",
-            "avatar_url": "https://avatars.githubusercontent.com/u/30414639?v=4",
-            "profile": "https://github.com/rabakilgur",
             "contributions": ["code"]
         },
         {
