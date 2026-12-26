@@ -1,6 +1,104 @@
 import { style } from '@openuxkit/styles/toast';
 import BaseStyle from '@openvue/core/base/style';
 
+// TODO: Move the stacked styles to `@openuxkit/styles/toast` and turn these variables into design tokens in the theme
+// presets of the openux repo (`toast.stack.offset`, `toast.stack.scale.step`, `toast.stack.gap`). The variable names
+// already match the ones those tokens would generate, so only the fallbacks need to go away here.
+// See https://github.com/openvi-foundation/openvue/issues/765
+const stackOffset = 'var(--p-toast-stack-offset, 0.75rem)';
+const stackGap = 'var(--p-toast-stack-gap, 1rem)';
+const stackScaleStep = 'var(--p-toast-stack-scale-step, 0.05)';
+
+const severities = ['info', 'success', 'warn', 'error', 'secondary', 'contrast'];
+
+// The transition must not include `transform`: transition-group would then run its own move animation and fight with
+// the inline position. That is also why messages are placed with `translate` and `scale`.
+const stackedStyle = `
+    .p-toast-stacked .p-toast-message {
+        grid-template-rows: max-content;
+        align-content: start;
+        transition-property: translate, scale, height, opacity, visibility;
+        transition-duration: 300ms;
+        transition-timing-function: ease-out;
+    }
+
+    .p-toast-stacked .p-toast-message > * {
+        transition: opacity 200ms ease-out;
+    }
+
+    .p-toast-stacked .p-toast-message-behind > * {
+        opacity: 0;
+    }
+
+    ${severities
+        .map(
+            // Most presets use translucent backgrounds, a solid layer keeps the messages behind from showing through.
+            (severity) => `
+    .p-toast-stacked .p-toast-message-${severity} {
+        background: linear-gradient(dt('toast.${severity}.background'), dt('toast.${severity}.background')), dt('overlay.popover.background');
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+    }`
+        )
+        .join('\n')}
+
+    .p-toast-stacked {
+        --p-toast-stack-edge: -100%;
+    }
+
+    .p-toast-stacked.p-toast-bottom-left,
+    .p-toast-stacked.p-toast-bottom-center,
+    .p-toast-stacked.p-toast-bottom-right {
+        --p-toast-stack-edge: 100%;
+    }
+
+    .p-toast-stacked .p-toast-message-enter-active {
+        animation: p-animate-toast-stacked-enter 300ms ease-out;
+    }
+
+    .p-toast-stacked .p-toast-message-leave-active {
+        pointer-events: none;
+        animation: p-animate-toast-stacked-leave 250ms ease-in forwards;
+    }
+
+    .p-toast-stacked .p-toast-message-front.p-toast-message-leave-active {
+        animation-name: p-animate-toast-stacked-leave-front;
+    }
+
+    .p-toast-stacked .p-toast-message-leave-to .p-toast-message-content {
+        padding: dt('toast.content.padding');
+    }
+
+    @keyframes p-animate-toast-stacked-enter {
+        from {
+            opacity: 0;
+            transform: translateY(var(--p-toast-stack-edge));
+        }
+    }
+
+    @keyframes p-animate-toast-stacked-leave {
+        to {
+            opacity: 0;
+            transform: scale(0.9);
+        }
+    }
+
+    @keyframes p-animate-toast-stacked-leave-front {
+        to {
+            opacity: 0;
+            transform: translateY(var(--p-toast-stack-edge));
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .p-toast-stacked .p-toast-message,
+        .p-toast-stacked .p-toast-message > * {
+            transition: none;
+            animation: none;
+        }
+    }
+`;
+
 // Position
 const inlineStyles = {
     root: ({ position }) => ({
@@ -9,11 +107,44 @@ const inlineStyles = {
         right: (position === 'top-right' || position === 'bottom-right') && '20px',
         bottom: (position === 'bottom-left' || position === 'bottom-right' || position === 'bottom-center') && '20px',
         left: position === 'top-left' || position === 'bottom-left' ? '20px' : position === 'center' || position === 'top-center' || position === 'bottom-center' ? '50%' : null
-    })
+    }),
+    // Stacked layout, inline so that it also works in unstyled mode.
+    list: ({ last }) => ({
+        position: 'relative',
+        // Covers the gaps too, so that moving between two messages does not collapse the stack.
+        height: last ? `calc(${(last.expanded ? last.offset : 0) + (last.height ?? 0)}px + ${last.level} * ${last.expanded ? stackGap : stackOffset})` : '0px'
+    }),
+    message: ({ props }) => {
+        const { index, level, count, side, expanded, hidden, offset, height } = props.stack;
+        const direction = side === 'top' ? 1 : -1;
+
+        return {
+            position: 'absolute',
+            [side]: 0,
+            insetInline: 0,
+            margin: 0,
+            boxSizing: 'border-box',
+            height: height === undefined ? undefined : `${height}px`,
+            overflow: index > 0 ? 'hidden' : undefined,
+            zIndex: count - index,
+            translate: expanded ? `0 calc(${direction} * (${offset}px + ${level} * ${stackGap}))` : `0 calc(${direction * level} * ${stackOffset})`,
+            scale: expanded ? '1' : `calc(1 - ${level} * ${stackScaleStep})`,
+            // Scale towards the edge that peeks out, so the offset stays the same whatever the height is.
+            transformOrigin: side === 'top' ? 'center bottom' : 'center top',
+            opacity: hidden ? 0 : undefined,
+            visibility: hidden ? 'hidden' : undefined
+        };
+    }
 };
 
 const classes = {
-    root: ({ props }) => ['p-toast p-component p-toast-' + props.position],
+    root: ({ instance, props }) => [
+        'p-toast p-component p-toast-' + props.position,
+        {
+            'p-toast-stacked': instance.isStacked,
+            'p-toast-expanded': instance.expanded
+        }
+    ],
     message: ({ props }) => [
         'p-toast-message',
         {
@@ -22,7 +153,9 @@ const classes = {
             'p-toast-message-error': props.message.severity === 'error',
             'p-toast-message-success': props.message.severity === 'success',
             'p-toast-message-secondary': props.message.severity === 'secondary',
-            'p-toast-message-contrast': props.message.severity === 'contrast'
+            'p-toast-message-contrast': props.message.severity === 'contrast',
+            'p-toast-message-front': props.stack?.index === 0,
+            'p-toast-message-behind': props.stack?.index > 0 && !props.stack.expanded
         }
     ],
     messageContent: 'p-toast-message-content',
@@ -44,7 +177,7 @@ const classes = {
 
 export default BaseStyle.extend({
     name: 'toast',
-    style,
+    style: style + stackedStyle,
     classes,
     inlineStyles
 });

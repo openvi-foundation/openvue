@@ -1,12 +1,13 @@
 <template>
     <Portal>
-        <div ref="container" :class="cx('root')" :style="sx('root', true, { position })" :data-p="dataP" v-bind="ptmi('root')">
-            <transition-group name="p-toast-message" tag="div" @enter="onEnter" @leave="onLeave" v-bind="{ ...ptm('transition') }">
+        <div ref="container" :class="cx('root')" :style="sx('root', true, { position })" :data-p="dataP" @mouseenter="onStackHover" @mousemove="onStackHover" @mouseleave="onStackLeave" @focusin="onStackFocusIn" @focusout="onStackFocusOut" v-bind="ptmi('root')">
+            <transition-group name="p-toast-message" tag="div" :style="sx('list', isStacked, { last: lastVisibleItem })" @enter="onEnter" @leave="onLeave" @after-leave="onAfterLeave" v-bind="{ ...ptm('transition') }">
                 <ToastMessage
-                    v-for="msg of messages"
+                    v-for="(msg, index) of orderedMessages"
                     :key="msg.id"
                     :message="msg"
                     :templates="$slots"
+                    :stack="isStacked ? stackItems[index] : null"
                     :closeIcon="closeIcon"
                     :infoIcon="infoIcon"
                     :warnIcon="warnIcon"
@@ -18,6 +19,7 @@
                     :onClick="onClick"
                     :unstyled="unstyled"
                     @close="remove($event)"
+                    @measure="onMeasure"
                     :pt="pt"
                 />
             </transition-group>
@@ -44,10 +46,28 @@ export default {
     emits: ['close', 'life-end'],
     data() {
         return {
-            messages: []
+            messages: [],
+            hovered: false,
+            focused: false,
+            heights: {}
         };
     },
     styleElement: null,
+    outsidePointerListener: null,
+    watch: {
+        expanded(value) {
+            value ? this.bindOutsidePointerListener() : this.unbindOutsidePointerListener();
+        },
+        'messages.length'(length) {
+            if (length === 0) {
+                // The browser may not fire mouseleave or focusout for removed elements.
+                this.hovered = false;
+                this.focused = false;
+            }
+
+            this.heights = Object.fromEntries(this.messages.filter(({ id }) => id in this.heights).map(({ id }) => [id, this.heights[id]]));
+        }
+    },
     mounted() {
         ToastEventBus.on('add', this.onAdd);
         ToastEventBus.on('remove', this.onRemove);
@@ -60,6 +80,7 @@ export default {
     },
     beforeUnmount() {
         this.destroyStyle();
+        this.unbindOutsidePointerListener();
 
         if (this.$refs.container && this.autoZIndex) {
             ZIndex.clear(this.$refs.container);
@@ -108,11 +129,64 @@ export default {
                 ZIndex.set('modal', this.$refs.container, this.baseZIndex || this.$primevue.config.zIndex.modal);
             }
         },
-        onLeave() {
+        onLeave(el) {
+            // A message closed behind the front one leaves underneath the messages that move into its place.
+            if (this.isStacked && Number(el.style.zIndex) <= this.messages.length) {
+                el.style.zIndex = 0;
+            }
+
             if (this.$refs.container && this.autoZIndex && isEmpty(this.messages)) {
                 setTimeout(() => {
                     ZIndex.clear(this.$refs.container);
                 }, 200);
+            }
+        },
+        onAfterLeave() {
+            // Removing the focused close button does not reliably fire focusout.
+            if (this.focused && !this.$refs.container?.contains(document.activeElement)) {
+                this.focused = false;
+            }
+        },
+        onMeasure({ message, height }) {
+            if (this.heights[message.id] !== height) {
+                this.heights = { ...this.heights, [message.id]: height };
+            }
+        },
+        onStackHover() {
+            if (this.isStacked && this.messages.length) {
+                this.hovered = true;
+            }
+        },
+        onStackLeave() {
+            this.hovered = false;
+        },
+        onStackFocusIn(event) {
+            // Only keyboard focus expands the stack, otherwise it would stay open after a mouse click inside it.
+            if (this.isStacked && event.target.matches(':focus-visible')) {
+                this.focused = true;
+            }
+        },
+        onStackFocusOut(event) {
+            if (!this.$refs.container?.contains(event.relatedTarget)) {
+                this.focused = false;
+            }
+        },
+        bindOutsidePointerListener() {
+            // Touch devices do not fire mouseleave until something else is tapped.
+            if (!this.outsidePointerListener) {
+                this.outsidePointerListener = (event) => {
+                    if (!this.$refs.container?.contains(event.target)) {
+                        this.hovered = false;
+                    }
+                };
+
+                document.addEventListener('pointerdown', this.outsidePointerListener);
+            }
+        },
+        unbindOutsidePointerListener() {
+            if (this.outsidePointerListener) {
+                document.removeEventListener('pointerdown', this.outsidePointerListener);
+                this.outsidePointerListener = null;
             }
         },
         createStyle() {
@@ -151,9 +225,55 @@ export default {
         }
     },
     computed: {
+        isStacked() {
+            return this.stacked && this.position !== 'center';
+        },
+        expanded() {
+            return this.isStacked && (this.hovered || this.focused);
+        },
+        visibleLimit() {
+            return Math.max(1, this.visibleMessages);
+        },
+        orderedMessages() {
+            // Newest first, so that the front message is also the first one in the tab order.
+            return this.isStacked ? [...this.messages].reverse() : this.messages;
+        },
+        frontHeight() {
+            // A new message is not measured until it is mounted, use the previous front message until then.
+            return this.orderedMessages.map(({ id }) => this.heights[id]).find((height) => height !== undefined);
+        },
+        stackItems() {
+            let offset = 0;
+
+            return this.orderedMessages.map(({ id }, index) => {
+                const hidden = index >= this.visibleLimit;
+                const item = {
+                    index,
+                    // Messages over the limit wait right behind the last visible one.
+                    level: Math.min(index, this.expanded ? this.visibleLimit - 1 : this.visibleLimit),
+                    count: this.messages.length,
+                    side: this.position.startsWith('bottom') ? 'bottom' : 'top',
+                    expanded: this.expanded,
+                    hidden,
+                    offset,
+                    height: this.expanded || index === 0 ? this.heights[id] : this.frontHeight
+                };
+
+                if (index < this.visibleLimit - 1) {
+                    offset += this.heights[id] ?? 0;
+                }
+
+                return item;
+            });
+        },
+        lastVisibleItem() {
+            return this.stackItems[Math.min(this.messages.length, this.visibleLimit) - 1];
+        },
         dataP() {
             return cn({
-                [this.position]: this.position
+                [this.position]: this.position,
+                stacked: this.isStacked,
+                expanded: this.expanded
             });
         }
     },

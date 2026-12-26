@@ -30,6 +30,18 @@ const ToastProps = [
         description: 'Object literal to define widths per screen size.'
     },
     {
+        name: 'stacked',
+        type: 'boolean',
+        default: 'false',
+        description: 'When enabled, messages are piled up behind the newest one and spread into a list on hover or keyboard focus. Has no effect when the position is center.'
+    },
+    {
+        name: 'visibleMessages',
+        type: 'number',
+        default: '3',
+        description: 'Maximum number of messages to display when stacked is enabled. Older messages are hidden until newer ones are closed.'
+    },
+    {
         name: 'pt',
         type: 'any',
         default: 'null',

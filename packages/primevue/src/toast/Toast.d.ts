@@ -208,6 +208,16 @@ export interface ToastProps {
      */
     breakpoints?: ToastBreakpointsType;
     /**
+     * When enabled, messages are piled up behind the newest one and spread into a list on hover or keyboard focus. Has no effect when the position is center.
+     * @defaultValue false
+     */
+    stacked?: boolean | undefined;
+    /**
+     * Maximum number of messages to display when stacked is enabled. Older messages are hidden until newer ones are closed.
+     * @defaultValue 3
+     */
+    visibleMessages?: number | undefined;
+    /**
      * Icon to display in the toast close button.
      */
     closeIcon?: string | undefined;

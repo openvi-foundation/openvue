@@ -8,6 +8,11 @@
             element and override the default <i>aria-label</i>.
         </p>
 
+        <p>
+            When <i>stacked</i> is enabled, moving keyboard focus into the stack expands it and pauses the <i>life</i> timers. Messages over the <i>visibleMessages</i> limit are hidden from assistive technologies and skipped in the tab order. Stack
+            animations are turned off when the user prefers reduced motion.
+        </p>
+
         <h3>Close Button Keyboard Support</h3>
         <div class="doc-tablewrapper">
             <table class="doc-table">

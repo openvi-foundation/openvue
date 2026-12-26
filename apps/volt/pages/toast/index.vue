@@ -10,6 +10,7 @@ import ImportDoc from '@/doc/toast/ImportDoc.vue';
 import MultipleDoc from '@/doc/toast/MultipleDoc.vue';
 import PositionDoc from '@/doc/toast/PositionDoc.vue';
 import SeverityDoc from '@/doc/toast/SeverityDoc.vue';
+import StackedDoc from '@/doc/toast/StackedDoc.vue';
 import StickyDoc from '@/doc/toast/StickyDoc.vue';
 import TemplateDoc from '@/doc/toast/TemplateDoc.vue';
 import ToastServiceDoc from '@/doc/toast/ToastServiceDoc.vue';
@@ -50,6 +51,11 @@ const docs = ref([
         id: 'multiple',
         label: 'Multiple',
         component: MultipleDoc
+    },
+    {
+        id: 'stacked',
+        label: 'Stacked',
+        component: StackedDoc
     },
     {
         id: 'sticky',
