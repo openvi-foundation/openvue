@@ -6,13 +6,14 @@
         :tabindex="-1"
         :aria-activedescendant="focused ? focusedItemId : undefined"
         :panelId="panelId"
-        :focusedItemId="focused ? focusedItemId : undefined"
+        :focusedItemId="focused && focusVisible ? focusedItemId : undefined"
         :items="processedItems"
         :templates="templates"
         :activeItemPath="activeItemPath"
         @focus="onFocus"
         @blur="onBlur"
         @keydown="onKeyDown"
+        @mousedown="onMouseDown"
         @item-toggle="onItemToggle"
         @item-mousemove="onItemMouseMove"
         :pt="pt"
@@ -52,10 +53,12 @@ export default {
     },
     searchTimeout: null,
     searchValue: null,
+    pointerFocus: false,
     data() {
         return {
             focused: false,
             focusedItem: null,
+            focusVisible: false,
             activeItemPath: []
         };
     },
@@ -88,15 +91,22 @@ export default {
         },
         onFocus(event) {
             this.focused = true;
+            // Like :focus-visible: show the focus ring only when focus came from the keyboard, not from a pointer click.
+            this.focusVisible = !this.pointerFocus;
             this.focusedItem = this.focusedItem || (this.isElementInPanel(event, event.relatedTarget) ? this.findFirstItem() : this.findLastItem());
         },
         onBlur() {
             this.focused = false;
+            this.focusVisible = false;
+            this.pointerFocus = false;
             this.focusedItem = null;
             this.searchValue = '';
         },
         onKeyDown(event) {
             const metaKey = event.metaKey || event.ctrlKey;
+
+            this.pointerFocus = false;
+            this.focusVisible = true;
 
             switch (event.code) {
                 case 'ArrowDown':
@@ -227,9 +237,15 @@ export default {
             this.focusedItem = processedItem;
             focus(this.$el);
         },
+        onMouseDown() {
+            this.pointerFocus = true;
+            this.focusVisible = false;
+        },
         onItemMouseMove(event) {
             if (this.focused) {
+                // Keep keyboard navigation starting from the hovered item, but leave the highlight to :hover so it does not stick after the pointer leaves.
                 this.focusedItem = event.processedItem;
+                this.focusVisible = false;
             }
         },
         isElementInPanel(event, element) {

@@ -68,6 +68,66 @@ describe('InputNumber.vue', () => {
         expect(wrapper.emitted().input[0][0].value).toBe(-1);
     });
 
+    describe('clipboard', () => {
+        const clipboardEvent = (text = '') => {
+            const data = { 'text/plain': text };
+
+            return { clipboardData: { getData: () => data['text/plain'], setData: (type, value) => (data[type] = value) }, preventDefault: () => {}, data };
+        };
+
+        it('should remove the selection on cut and put it on the clipboard', async () => {
+            await wrapper.setProps({ modelValue: 1234 });
+            const input = wrapper.find('input.p-inputnumber-input').element;
+
+            input.setSelectionRange(2, 5);
+            const event = clipboardEvent();
+
+            wrapper.vm.onCut(event);
+
+            expect(event.data['text/plain']).toBe('234');
+            expect(input.value).toBe('1');
+            expect(wrapper.emitted().input[0][0].value).toBe(1);
+        });
+
+        it('should not restore the value when a cut follows a Ctrl/Cmd keydown', async () => {
+            await wrapper.setProps({ modelValue: 1234 });
+            const input = wrapper.find('input.p-inputnumber-input').element;
+
+            input.setSelectionRange(0, input.value.length);
+            wrapper.vm.onInputKeyDown({ ctrlKey: true, code: 'KeyX', target: input });
+            wrapper.vm.onCut(clipboardEvent());
+            wrapper.vm.onUserInput();
+
+            expect(input.value).toBe('');
+        });
+
+        it('should not cancel the keypress of a Cmd/Ctrl shortcut', () => {
+            const preventDefault = vi.fn();
+
+            wrapper.vm.onInputKeyPress({ key: 'v', metaKey: true, preventDefault });
+            wrapper.vm.onInputKeyPress({ key: 'a', ctrlKey: true, preventDefault });
+
+            expect(preventDefault).not.toHaveBeenCalled();
+            expect(wrapper.emitted().input).toBeUndefined();
+        });
+
+        it('should paste a formatted number', async () => {
+            await wrapper.setProps({ modelValue: null });
+            wrapper.vm.onPaste(clipboardEvent('1,234'));
+
+            expect(wrapper.find('input.p-inputnumber-input').element.value).toBe('1,234');
+            expect(wrapper.emitted().input[0][0].value).toBe(1234);
+        });
+
+        it('should not paste a fraction into a field without fraction digits', async () => {
+            await wrapper.setProps({ modelValue: null, maxFractionDigits: 0 });
+            wrapper.vm.onPaste(clipboardEvent('1.5'));
+
+            expect(wrapper.find('input.p-inputnumber-input').element.value).toBe('');
+            expect(wrapper.emitted().input).toBeUndefined();
+        });
+    });
+
     it('should have min boundary', async () => {
         await wrapper.setProps({ modelValue: 95, min: 95 });
 

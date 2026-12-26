@@ -109,6 +109,9 @@ import MinusIcon from '@openvue/icons/minus';
 import SpinnerIcon from '@openvue/icons/spinner';
 import Checkbox from 'openvue/checkbox';
 import Ripple from 'openvue/ripple';
+import { nextTick } from 'vue';
+
+const pendingTabIndexRoots = new WeakSet();
 
 export default {
     name: 'TreeNode',
@@ -185,7 +188,16 @@ export default {
         };
     },
     mounted() {
-        this.setAllNodesTabIndexes();
+        const root = this.getRootChildren();
+
+        if (root && !pendingTabIndexRoots.has(root)) {
+            pendingTabIndexRoots.add(root);
+
+            nextTick(() => {
+                pendingTabIndexRoots.delete(root);
+                root.isConnected && this.setAllNodesTabIndexes(root);
+            });
+        }
     },
     methods: {
         toggle() {
@@ -556,8 +568,11 @@ export default {
                 index: this.index
             });
         },
-        setAllNodesTabIndexes() {
-            const nodes = find(this.$refs.currentNode.closest('[data-pc-section="rootchildren"]'), '[role="treeitem"]');
+        getRootChildren() {
+            return this.$refs.currentNode?.closest('[data-pc-section="rootchildren"]');
+        },
+        setAllNodesTabIndexes(root = this.getRootChildren()) {
+            const nodes = find(root, '[role="treeitem"]');
 
             const hasSelectedNode = [...nodes].some((node) => node.getAttribute('aria-selected') === 'true' || node.getAttribute('aria-checked') === 'true');
 
@@ -573,7 +588,7 @@ export default {
                 return;
             }
 
-            [...nodes][0].tabIndex = 0;
+            nodes.length && (nodes[0].tabIndex = 0);
         },
         setTabIndexForSelectionMode(event, nodeTouched) {
             if (this.selectionMode !== null) {
