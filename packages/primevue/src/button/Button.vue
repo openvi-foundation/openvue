@@ -53,7 +53,7 @@ export default {
             return this.icon || this.$slots.icon;
         },
         attrs() {
-            return mergeProps(this.asAttrs, this.a11yAttrs, this.getPTOptions('root'));
+            return mergeProps(this.asAttrs, this.a11yAttrs, this.getPTOptions('root'), this.asAttrs?.disabled ? { disabled: true } : undefined);
         },
         asAttrs() {
             return this.as === 'BUTTON' ? { type: 'button', disabled: this.disabled } : undefined;
