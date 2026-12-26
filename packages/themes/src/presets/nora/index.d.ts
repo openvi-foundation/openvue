@@ -87,3 +87,5 @@ export interface SemanticDesignTokens {
     // @todo
     [key: string]: any;
 }
+
+export { default } from '@openuxkit/themes/nora';
