@@ -56,4 +56,26 @@ describe('ColorPicker.vue', () => {
         expect(onHueMousedown).toHaveBeenCalled();
         expect(wrapper.find('input.p-colorpicker-preview').element.style.backgroundColor).not.toBe('rgb(255, 0, 0)');
     });
+
+    describe('hex format', () => {
+        const previewColor = () => wrapper.find('input.p-colorpicker-preview').element.style.backgroundColor;
+
+        it.each([
+            ['fff', 'rgb(255, 255, 255)'],
+            ['#fff', 'rgb(255, 255, 255)'],
+            ['f80', 'rgb(255, 136, 0)'],
+            ['ff8800', 'rgb(255, 136, 0)'],
+            ['#ff8800', 'rgb(255, 136, 0)']
+        ])('should show %s as %s', async (modelValue, expected) => {
+            await wrapper.setProps({ modelValue });
+
+            expect(previewColor()).toBe(expected);
+        });
+
+        it('should support a 3-digit defaultColor', () => {
+            wrapper = mount(ColorPicker, { global: { plugins: [PrimeVue] }, props: { defaultColor: '0f0' } });
+
+            expect(previewColor()).toBe('rgb(0, 255, 0)');
+        });
+    });
 });

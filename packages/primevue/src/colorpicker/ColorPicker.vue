@@ -206,7 +206,12 @@ export default {
             return hex;
         },
         HEXtoRGB(hex) {
-            let hexValue = parseInt(hex.indexOf('#') > -1 ? hex.substring(1) : hex, 16);
+            let value = hex.replace('#', '');
+
+            // Expand the shorthand form, e.g. f80 -> ff8800
+            if (value.length === 3) value = value.replace(/./g, '$&$&');
+
+            const hexValue = parseInt(value, 16);
 
             return { r: hexValue >> 16, g: (hexValue & 0x00ff00) >> 8, b: hexValue & 0x0000ff };
         },

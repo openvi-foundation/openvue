@@ -33,6 +33,7 @@ All packages in this repository are released together under a single version.
 - `DataTable` with a `selectionMode="multiple"` column stays fast with many selected rows. If selected rows are copies, such as rows loaded again from a server, set `dataKey` to get the speedup. With `dataKey`, row checkboxes also update when you change a `ref` or `reactive` selection array in place. ([#729](https://github.com/openvi-foundation/openvue/issues/729))
 - Showcase: dark mode covers the whole page when `<html>` has other classes, such as ones a browser extension adds. Before, only the components turned dark. ([#756](https://github.com/openvi-foundation/openvue/pull/756))
 - OpenVolt: the CSS variables example in the Vite and Nuxt setup docs suggests `:root.app-dark` for dark mode. Before, it suggested `:root[class="app-dark"]`, which stops matching when `<html>` has other classes. ([#758](https://github.com/openvi-foundation/openvue/pull/758))
+- `ColorPicker` now shows the right color for 3-digit hex values such as `fff`. Before, `fff` was shown as blue. ([#288](https://github.com/openvi-foundation/openvue/issues/288))
 - `AutoComplete` now moves to the first suggestion when you press an arrow key while composing text with an IME, such as Korean. Before, the highlight was cleared right away. ([#361](https://github.com/openvi-foundation/openvue/issues/361))
 
 ## [1.2.0] - 2026-11-24
