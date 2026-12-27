@@ -1,6 +1,9 @@
+import type { ColorScale } from '@openuxkit/styled';
 import type { ExtendedTokens } from '@openuxkit/themes/types';
 
 export * from '@openuxkit/styled';
+
+export declare function palette(color: string): ColorScale;
 
 // Allow custom tokens at the theme level without loosening component types.
 export type WithCustomTokens<T> = T & {

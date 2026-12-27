@@ -1,4 +1,4 @@
-import type NidePreset from '@openuxkit/themes/nide';
+import type BasePreset from '@openuxkit/themes/nide';
 import type { WithCustomTokens } from '@openvue/themes';
 
 /**
@@ -91,5 +91,7 @@ export interface SemanticDesignTokens {
     [key: string]: any;
 }
 
-declare const Nide: WithCustomTokens<typeof NidePreset>;
+export interface NidePreset extends WithCustomTokens<typeof BasePreset> {}
+
+declare const Nide: NidePreset;
 export default Nide;

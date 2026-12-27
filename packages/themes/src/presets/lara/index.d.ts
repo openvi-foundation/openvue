@@ -1,4 +1,4 @@
-import type LaraPreset from '@openuxkit/themes/lara';
+import type BasePreset from '@openuxkit/themes/lara';
 import type { WithCustomTokens } from '@openvue/themes';
 
 /**
@@ -91,5 +91,7 @@ export interface SemanticDesignTokens {
     [key: string]: any;
 }
 
-declare const Lara: WithCustomTokens<typeof LaraPreset>;
+export interface LaraPreset extends WithCustomTokens<typeof BasePreset> {}
+
+declare const Lara: LaraPreset;
 export default Lara;

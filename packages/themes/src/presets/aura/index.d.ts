@@ -1,4 +1,4 @@
-import type AuraPreset from '@openuxkit/themes/aura';
+import type BasePreset from '@openuxkit/themes/aura';
 import type { WithCustomTokens } from '@openvue/themes';
 
 /**
@@ -91,5 +91,7 @@ export interface SemanticDesignTokens {
     [key: string]: any;
 }
 
-declare const Aura: WithCustomTokens<typeof AuraPreset>;
+export interface AuraPreset extends WithCustomTokens<typeof BasePreset> {}
+
+declare const Aura: AuraPreset;
 export default Aura;
