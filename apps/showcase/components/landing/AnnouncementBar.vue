@@ -1,10 +1,10 @@
 <template>
-    <OpenVueNuxtLink to="/theme" class="landing-announcement">
+    <OpenVueNuxtLink to="https://github.com/openvi-foundation/openvue/releases/tag/2.0.0-rc.0" target="_blank" class="landing-announcement">
         <span class="landing-announcement-tag">New</span>
-        <span class="landing-announcement-full">Nide theme and Theme Builder: make OpenVue yours in a minute</span>
-        <span class="landing-announcement-short">Nide theme and Theme Builder</span>
+        <span class="landing-announcement-full">OpenVue 2.0 RC is out, built with the Composition API</span>
+        <span class="landing-announcement-short">2.0 RC: Composition API rewrite</span>
         <span class="landing-announcement-cta">
-            Try it
+            Release notes
             <i class="pi pi-arrow-right" aria-hidden="true"></i>
         </span>
     </OpenVueNuxtLink>
