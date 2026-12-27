@@ -391,7 +391,11 @@ export default {
             }
 
             // The key that commits an IME composition is not a command for the overlay yet.
-            if (event.isComposing) return;
+            if (event.isComposing) {
+                this.multiple && event.stopPropagation();
+
+                return;
+            }
 
             switch (event.code) {
                 case 'ArrowDown':

@@ -714,5 +714,15 @@ describe('AutoComplete.vue selection', () => {
 
             expect(wrapper.emitted('complete')).toHaveLength(2);
         });
+
+        it('should not remove a chip when Left and Backspace are pressed while composing', async () => {
+            const wrapper = mountAutoComplete({ modelValue: cities().slice(0, 2) });
+
+            input(wrapper, '한', true);
+            await wrapper.find('input').trigger('keydown', { code: 'ArrowLeft', isComposing: true });
+            await wrapper.find('input').trigger('keydown', { code: 'Backspace', isComposing: true });
+
+            expect(wrapper.emitted('update:modelValue')).toBeUndefined();
+        });
     });
 });
