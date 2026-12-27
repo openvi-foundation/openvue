@@ -8,6 +8,8 @@ All packages in this repository are released together under a single version.
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-27
+
 ### Added
 
 - Added `inverted` prop to `Slider` that places the maximum value at the start and the minimum value at the end. ([#726](https://github.com/openvi-foundation/openvue/issues/726))
@@ -16,6 +18,7 @@ All packages in this repository are released together under a single version.
 ### Changed
 
 - `DataTable` header checkbox for a `selectionMode="multiple"` column now follows the same rule as the row checkboxes. With `dataKey`, rows are matched by their `dataKey` value, compared as strings, even with `compareSelectionBy="equals"`. Without `dataKey`, clicking a row or its checkbox no longer picks up in-place changes (for example with `push`) to a `shallowRef` or `markRaw` selection array. Replace the array instead: `selected.value = [...selected.value, item]`. Arrays in a `ref` or `reactive` are not affected. ([#729](https://github.com/openvi-foundation/openvue/issues/729))
+- The Nide preset has clearer borders, hover and focus styles, and 14px text in more components. It comes from `@openuxkit/themes` 1.3.1.
 
 ### Fixed
 
@@ -243,7 +246,8 @@ First OpenVue release, forked from PrimeVue 4.5.5.
 - Rebranded the showcase as OpenVue, with a fork notice explaining the project's relationship to PrimeVue, and removed the PrimeTek commercial pages and assets.
 - License copyright updated for the fork. The project remains MIT.
 
-[unreleased]: https://github.com/openvi-foundation/openvue/compare/1.2.0...HEAD
+[unreleased]: https://github.com/openvi-foundation/openvue/compare/1.3.0...HEAD
+[1.3.0]: https://github.com/openvi-foundation/openvue/compare/1.2.0...1.3.0
 [1.2.0]: https://github.com/openvi-foundation/openvue/compare/1.1.1...1.2.0
 [1.1.1]: https://github.com/openvi-foundation/openvue/compare/1.1.0...1.1.1
 [1.1.0]: https://github.com/openvi-foundation/openvue/compare/1.0.0...1.1.0
