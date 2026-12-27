@@ -4,6 +4,47 @@ Every OpenVue release since the fork from PrimeVue 4.5.5, newest first. All pack
 
 ## Unreleased
 
+## 2.0.0-rc.0 - 2026-12-27
+
+### Breaking Changes
+
+- OpenVue components now use the Composition API. Your application can keep using the Options API. Replace `extends: Button` and imports of internal `Base*.vue` files with wrapper components that forward attributes and slots. Tests that spy on `Component.methods` should check emitted events or rendered output instead.
+- `openvue` now declares Vue `^3.5.0` as a peer dependency. Upgrade Vue before installing OpenVue 2 to keep a single Vue runtime.
+
+### Added
+
+- Added `selectionEquals(selected, candidate)` to `AutoComplete`, `Listbox`, `MultiSelect` and `DataTable` for custom selection matching.
+- Added TypeScript declarations for `Dialog.maximize()` and `close()`, `ScrollPanel.refresh()` and `scrollTop()`, `Inplace.open()` and `close()`, `Carousel.navForward()` and `navBackward()`, and `resetPage()` on `DataView`, `DataTable` and `TreeTable`.
+- Added `inverted` prop to `Slider` that places the maximum value at the start and the minimum value at the end. ([#726](https://github.com/openvi-foundation/openvue/issues/726))
+- Added `ticks` prop to `Slider` that shows a tick mark at every step. ([#634](https://github.com/openvi-foundation/openvue/issues/634))
+
+### Changed
+
+- The `InputNumber` type now matches its runtime behavior. Read `input.value.getFormatter` as a property.
+- `DataTable` header checkbox for a `selectionMode="multiple"` column now follows the same rule as the row checkboxes. With `dataKey`, rows are matched by their `dataKey` value, compared as strings, even with `compareSelectionBy="equals"`. Without `dataKey`, clicking a row or its checkbox no longer picks up in-place changes (for example with `push`) to a `shallowRef` or `markRaw` selection array. Replace the array instead: `selected.value = [...selected.value, item]`. Arrays in a `ref` or `reactive` are not affected. ([#729](https://github.com/openvi-foundation/openvue/issues/729))
+
+### Fixed
+
+- `FileUpload` no longer tries to clear a removed input when a request completes after unmount.
+- `TreeTable` renders its empty slot while waiting for dynamically supplied columns.
+- Production ESM and UMD builds preserve component methods on template refs, including components without an explicit `defineExpose`.
+- Mounting a second app or changing its local theme no longer replaces another app's theme configuration. Global preset updates and document styles are still shared.
+- Ripple and Tooltip can generate IDs in browsers without `Object.hasOwn`.
+- `Tooltip` no longer keeps the old hover or focus listeners when its `event` argument or modifiers change. Before, after switching from `hover` to `focus` it still opened on hover, and moving the mouse away closed it while the element had focus. ([#608](https://github.com/openvi-foundation/openvue/issues/608))
+- `Button` stays disabled while `loading` is `true` even when `disabled` is explicitly set to `false`. ([#249](https://github.com/openvi-foundation/openvue/issues/249))
+- `MultiSelect`, `TreeSelect` and `Tree` open faster with many options or nodes. ([#297](https://github.com/openvi-foundation/openvue/issues/297))
+- `InputNumber` keyboard shortcuts for select all, copy, cut and paste now work in Safari, cut removes the selected text, and pasting a formatted number such as `1,234` works. ([#65](https://github.com/openvi-foundation/openvue/issues/65))
+- `PanelMenu` no longer keeps an item highlighted after you click it and move the mouse away. The focus highlight now shows only when you use the keyboard. ([#66](https://github.com/openvi-foundation/openvue/issues/66))
+- `Slider` left and right arrow keys now move the handle the way they point in RTL. ([#726](https://github.com/openvi-foundation/openvue/issues/726))
+- A disabled `Slider` can no longer be focused with Tab or changed with the keyboard. ([#744](https://github.com/openvi-foundation/openvue/issues/744))
+- `AutoComplete` with `forceSelection` selects only the option you click. Before, when the typed text matched another option's label, e.g. "Berlin" while clicking "Berlin 2", that option was selected first and both emitted `update:modelValue` and `option-select`. ([#600](https://github.com/openvi-foundation/openvue/issues/600))
+- `Select` keeps showing the selected option when you type a filter that hides it. Before, the placeholder was shown until the filter was cleared. ([#584](https://github.com/openvi-foundation/openvue/issues/584))
+- `OrderList`, `PickList` and `Listbox` with `multiple` are no longer slow with many selected objects and no `dataKey`. ([#730](https://github.com/openvi-foundation/openvue/issues/730))
+- `TreeSelect` with a preselected value now expands only the parents of the selected node. Before, it could also expand sibling branches that come before it. ([#750](https://github.com/openvi-foundation/openvue/issues/750))
+- `DataTable` with a `selectionMode="multiple"` column stays fast with many selected rows. If selected rows are copies, such as rows loaded again from a server, set `dataKey` to get the speedup. With `dataKey`, row checkboxes also update when you change a `ref` or `reactive` selection array in place. ([#729](https://github.com/openvi-foundation/openvue/issues/729))
+- Showcase: dark mode covers the whole page when `<html>` has other classes, such as ones a browser extension adds. Before, only the components turned dark. ([#756](https://github.com/openvi-foundation/openvue/pull/756))
+- OpenVolt: the CSS variables example in the Vite and Nuxt setup docs suggests `:root.app-dark` for dark mode. Before, it suggested `:root[class="app-dark"]`, which stops matching when `<html>` has other classes. ([#758](https://github.com/openvi-foundation/openvue/pull/758))
+
 ## 1.2.0 - 2026-11-24
 
 ### Changed

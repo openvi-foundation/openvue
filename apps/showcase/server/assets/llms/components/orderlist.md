@@ -21,7 +21,7 @@ Screen Reader Value to describe the listbox can be provided with listProps by pa
 
 ## Basic
 
-OrderList requires an array as its value bound with the v-model directive and option template for its content.
+OrderList requires an array as its value bound with the v-model directive and option template for its content. Set dataKey to a unique field of the items, such as id , so that items are matched by that field, which is also the fastest way to compare them in a large list. Without it, items are matched by deep equality, so an equal copy of an item in v-model:selection also shows as selected. The move buttons only move the items themselves, not their copies.
 
 ```vue
 <OrderList v-model="products" dataKey="id" breakpoint="575px" pt:pcListbox:root="w-full sm:w-56">

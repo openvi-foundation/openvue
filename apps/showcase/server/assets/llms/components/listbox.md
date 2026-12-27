@@ -378,7 +378,7 @@ const countries = ref([
 
 ## Virtual Scroll
 
-VirtualScroller is used to render a long list of options efficiently like 100K records in this demo. The configuration is done with virtualScrollerOptions property, refer to the VirtualScroller for more information about the available options as it is used internally by Listbox. With many options or a large selection, give Listbox a fast way to compare values: bind primitive values with optionValue , or set dataKey to a unique field when v-model holds objects. Without either, each option is compared to every selected object by deep equality, which slows down as the selection grows.
+VirtualScroller is used to render a long list of options efficiently like 100K records in this demo. The configuration is done with virtualScrollerOptions property, refer to the VirtualScroller for more information about the available options as it is used internally by Listbox. With many options or a large selection, give Listbox a fast way to compare values: bind primitive values with optionValue , or set dataKey to a unique field when v-model holds objects. Without either, objects are compared by deep equality. Listbox then only compares an option with the selected objects whose top-level fields hold the same values, which stays fast as long as those fields tell the objects apart, such as an id.
 
 ```vue
 <Listbox v-model="selectedItem" :options="items" optionLabel="label" optionValue="value"

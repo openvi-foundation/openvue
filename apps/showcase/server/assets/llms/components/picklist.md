@@ -21,7 +21,7 @@ Screen Reader Value to describe the source listbox and target listbox can be pro
 
 ## Basic
 
-PickList requires a multidimensional array as its value bound with the v-model directive and a template for its content that gets the option instance and the index via slotProps.
+PickList requires a multidimensional array as its value bound with the v-model directive and a template for its content that gets the option instance and the index via slotProps. Set dataKey to a unique field of the items, such as id , so that items are matched by that field, which is also the fastest way to compare them in a large list. Without it, items are matched by deep equality, so an equal copy of an item in v-model:selection also shows as selected. The move and transfer buttons only move the items themselves, not their copies.
 
 ```vue
 <PickList v-model="products" dataKey="id" breakpoint="1400px">

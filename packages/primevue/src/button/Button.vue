@@ -44,7 +44,7 @@ const hasIcon = computed(() => {
     return props.icon || $slots.icon;
 });
 const attrs = computed(() => {
-    return mergeProps(asAttrs.value, a11yAttrs.value, getPTOptions('root'));
+    return mergeProps(asAttrs.value, a11yAttrs.value, getPTOptions('root'), asAttrs.value?.disabled ? { disabled: true } : undefined);
 });
 const asAttrs = computed(() => {
     return props.as === 'BUTTON' ? { type: 'button', disabled: disabled.value } : undefined;
