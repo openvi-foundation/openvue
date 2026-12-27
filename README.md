@@ -25,7 +25,7 @@ OpenVue is not affiliated with PrimeTek or PrimeUI. We started this project beca
 
 ## Migrating from PrimeVue
 
-**The migration tool is ready, try it out!** One command moves an existing PrimeVue v4 project to OpenVue:
+One command moves an existing PrimeVue v4 project to OpenVue:
 
 ```sh
 npx @openvue/migrate
@@ -64,14 +64,14 @@ Additional packages (`@openvue/forms`, `@openvue/nuxt-module`, `@openvue/mcp`, .
 
 ## Ecosystem
 
-The fork spans the full toolchain, each piece maintained under the [openvi-foundation](https://github.com/orgs/openvi-foundation/repositories) organization.
+These projects are all maintained by [openvi-foundation](https://github.com/orgs/openvi-foundation/repositories).
 
-| Repository                                                                | Description                                         |
-| ------------------------------------------------------------------------- | --------------------------------------------------- |
-| [openvue](https://github.com/openvi-foundation/openvue)                   | The core Vue UI component library (this repository) |
-| [openux](https://github.com/openvi-foundation/openux)                     | Shared theming and design-token package             |
-| [openicons](https://github.com/openvi-foundation/openicons)               | Icon library                                        |
-| [openvue-tailwind](https://github.com/openvi-foundation/openvue-tailwind) | Components styled with Tailwind CSS                 |
+| Repository                                                  | Description                                                                                                              |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| [openvue](https://github.com/openvi-foundation/openvue)     | The core Vue UI component library (this repository)                                                                      |
+| [openux](https://github.com/openvi-foundation/openux)       | Shared theming and design-token package                                                                                  |
+| [openicons](https://github.com/openvi-foundation/openicons) | Icon library                                                                                                             |
+| [OpenVolt](apps/volt)                                       | OpenVue components styled with Tailwind CSS, copied into your project with `npx openvolt-vue` (lives in this repository) |
 
 ## Roadmap
 
@@ -84,7 +84,7 @@ Our priority is stability first, growth second. In order:
 5. **Work through the backlog.** Open issues, accessibility and performance come before new surface area.
 6. ~~**Bring Volt back.**~~ Done: [OpenVolt](https://openvolt.openvue.dev) is live, and `npx openvolt-vue` copies the Tailwind-native components into your own codebase.
 7. ~~**Ship a new theme.**~~ Done: [Nide](https://openvue.dev/theming/styled) ships beside Aura, Lara, Material and Nora, and the [Theme Builder](https://openvue.dev/theme) builds a theme from any of them.
-8. **Release 2.0.** Composition API, Vapor mode and TypeScript at the source. Existing applications keep working: OpenVue is getting full Vapor compatibility, but traditional virtual DOM rendering and Options API support are not going anywhere.
+8. **Release 2.0.** The first release candidate is out for testing: `npm install openvue@rc @openvue/themes@rc` (needs Vue 3.5 or newer). The goals for 2.0 are Composition API and TypeScript at the source. Existing applications keep working: traditional virtual DOM rendering and Options API support are not going anywhere. Vapor mode support will follow once Vue includes it in its `latest` release.
 
 ## Contributing
 
@@ -140,4 +140,4 @@ Everyone who has helped build OpenVue since the fork: code, docs, design, bug re
 
 ## License
 
-MIT, unchanged. Every release under the MIT license stays exactly as it is. This fork doesn't affect that in any way.
+OpenVue is released under the [MIT license](LICENSE.md), the same license as PrimeVue 4.
