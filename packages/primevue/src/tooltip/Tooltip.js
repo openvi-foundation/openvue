@@ -122,24 +122,21 @@ const Tooltip = BaseTooltip.extend('tooltip', {
             el.$_pWindowResizeEvent = this.onWindowResize.bind(this, el);
         },
         unbindEvents(el) {
-            const modifiers = el.$_ptooltipModifiers;
+            // The modifiers may have changed since the events were bound, so remove both the focus and the hover events
+            el.removeEventListener('focus', el.$_ptooltipFocusEvent);
+            el.$_ptooltipFocusEvent = null;
 
-            if (modifiers.focus) {
-                el.removeEventListener('focus', el.$_ptooltipFocusEvent);
-                el.$_ptooltipFocusEvent = null;
+            el.removeEventListener('blur', el.$_ptooltipBlurEvent);
+            el.$_ptooltipBlurEvent = null;
 
-                el.removeEventListener('blur', el.$_ptooltipBlurEvent);
-                el.$_ptooltipBlurEvent = null;
-            } else {
-                el.removeEventListener('mouseenter', el.$_ptooltipMouseEnterEvent);
-                el.$_ptooltipMouseEnterEvent = null;
+            el.removeEventListener('mouseenter', el.$_ptooltipMouseEnterEvent);
+            el.$_ptooltipMouseEnterEvent = null;
 
-                el.removeEventListener('mouseleave', el.$_ptooltipMouseLeaveEvent);
-                el.$_ptooltipMouseLeaveEvent = null;
+            el.removeEventListener('mouseleave', el.$_ptooltipMouseLeaveEvent);
+            el.$_ptooltipMouseLeaveEvent = null;
 
-                el.removeEventListener('click', el.$_ptooltipClickEvent);
-                el.$_ptooltipClickEvent = null;
-            }
+            el.removeEventListener('click', el.$_ptooltipClickEvent);
+            el.$_ptooltipClickEvent = null;
 
             el.removeEventListener('keydown', el.$_ptooltipKeydownEvent);
             window.removeEventListener('resize', el.$_pWindowResizeEvent);
