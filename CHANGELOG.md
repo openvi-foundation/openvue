@@ -20,6 +20,7 @@ All packages in this repository are released together under a single version.
 ### Fixed
 
 - `@openvue/themes`: `definePreset()` now infers theme overrides for Aura, Lara, Material, Nide, and Nora. TypeScript may flag misspelled tokens or incorrect values that it previously accepted. ([#763](https://github.com/openvi-foundation/openvue/pull/763))
+- `Tooltip` no longer keeps the old hover or focus listeners when its `event` argument or modifiers change. Before, after switching from `hover` to `focus` it still opened on hover, and moving the mouse away closed it while the element had focus. ([#608](https://github.com/openvi-foundation/openvue/issues/608))
 - `Button` stays disabled while `loading` is `true` even when `disabled` is explicitly set to `false`. ([#249](https://github.com/openvi-foundation/openvue/issues/249))
 - `MultiSelect`, `TreeSelect` and `Tree` open faster with many options or nodes. ([#297](https://github.com/openvi-foundation/openvue/issues/297))
 - `InputNumber` keyboard shortcuts for select all, copy, cut and paste now work in Safari, cut removes the selected text, and pasting a formatted number such as `1,234` works. ([#65](https://github.com/openvi-foundation/openvue/issues/65))
