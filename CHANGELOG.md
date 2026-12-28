@@ -8,6 +8,10 @@ All packages in this repository are released together under a single version.
 
 ## [Unreleased]
 
+### Fixed
+
+- `Splitter` no longer throws when a `SplitterPanel` is added after mount, for example with `v-if`, and the panels get the right size when one is added or removed. ([#698](https://github.com/openvi-foundation/openvue/issues/698))
+
 ## [1.3.0] - 2026-12-27
 
 ### Added
