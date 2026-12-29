@@ -367,7 +367,11 @@ export default {
                 this.searchValue = '';
 
                 this.resetFilterOnHide && (this.filterValue = null);
-                isFocus && focus(this.$refs.focusInput);
+
+                const activeElement = document.activeElement;
+                const focusMovedOut = activeElement && activeElement !== document.body && !this.$el.contains(activeElement) && !this.overlay?.contains(activeElement);
+
+                isFocus && !focusMovedOut && focus(this.$refs.focusInput);
             };
 
             setTimeout(() => {

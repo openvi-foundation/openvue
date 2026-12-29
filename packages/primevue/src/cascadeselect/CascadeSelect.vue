@@ -210,7 +210,10 @@ export default {
                 this.activeOptionPath = [];
                 this.focusedOptionInfo = { index: -1, level: 0, parentKey: '' };
 
-                isFocus && focus(this.$refs.focusInput);
+                const activeElement = document.activeElement;
+                const focusMovedOut = activeElement && activeElement !== document.body && !this.$el.contains(activeElement) && !this.overlay?.contains(activeElement);
+
+                isFocus && !focusMovedOut && focus(this.$refs.focusInput);
             };
 
             setTimeout(() => {

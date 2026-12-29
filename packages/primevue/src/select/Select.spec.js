@@ -510,3 +510,61 @@ describe('nested overlays', () => {
         expect(wrapper.vm.overlayVisible).toBe(false);
     });
 });
+
+describe('focus after the overlay hides', () => {
+    let wrapper;
+    let nextInput;
+
+    const mountOpen = async (props) => {
+        wrapper = mount(Select, {
+            attachTo: document.body,
+            global: {
+                plugins: [PrimeVue]
+            },
+            props: {
+                options: ['A', 'B', 'C'],
+                ...props
+            }
+        });
+
+        await wrapper.trigger('click');
+    };
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        nextInput = document.createElement('input');
+        document.body.appendChild(nextInput);
+    });
+
+    afterEach(() => {
+        wrapper.unmount();
+        nextInput.remove();
+        vi.useRealTimers();
+    });
+
+    it('should leave focus on the next element when Tab selects an option', async () => {
+        await mountOpen();
+
+        const focusInput = wrapper.find({ ref: 'focusInput' });
+
+        await focusInput.trigger('keydown', { code: 'ArrowDown', key: 'ArrowDown' });
+        await focusInput.trigger('keydown', { code: 'Tab', key: 'Tab' });
+        nextInput.focus();
+        vi.runAllTimers();
+
+        expect(wrapper.emitted('update:modelValue')[0]).toEqual(['A']);
+        expect(document.activeElement).toBe(nextInput);
+    });
+
+    it('should return focus to the combobox when Escape closes the overlay from the filter', async () => {
+        await mountOpen({ filter: true });
+
+        const filterInput = wrapper.vm.$refs.filterInput.$el;
+
+        filterInput.focus();
+        filterInput.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
+        vi.runAllTimers();
+
+        expect(document.activeElement).toBe(wrapper.vm.$refs.focusInput);
+    });
+});

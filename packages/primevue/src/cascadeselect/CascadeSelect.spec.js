@@ -252,3 +252,52 @@ describe('CascadeSelect.vue', () => {
         });
     });
 });
+
+describe('focus after the overlay hides', () => {
+    let wrapper;
+    let nextInput;
+
+    beforeEach(async () => {
+        vi.useFakeTimers();
+        nextInput = document.createElement('input');
+        document.body.appendChild(nextInput);
+        wrapper = mount(CascadeSelect, {
+            attachTo: document.body,
+            global: {
+                plugins: [PrimeVue]
+            },
+            props: {
+                options: [{ name: 'Australia', cities: [{ cname: 'Sydney' }] }],
+                optionLabel: 'cname',
+                optionGroupLabel: 'name',
+                optionGroupChildren: ['cities']
+            }
+        });
+
+        await wrapper.trigger('click');
+    });
+
+    afterEach(() => {
+        wrapper.unmount();
+        nextInput.remove();
+        vi.useRealTimers();
+    });
+
+    it('should leave focus on the next element when it moves there before the overlay hides', async () => {
+        await wrapper.find({ ref: 'focusInput' }).trigger('keydown', { code: 'Escape', key: 'Escape' });
+        nextInput.focus();
+        vi.runAllTimers();
+
+        expect(document.activeElement).toBe(nextInput);
+    });
+
+    it('should return focus to the combobox when Escape closes the overlay', async () => {
+        const focusInput = wrapper.find({ ref: 'focusInput' });
+
+        focusInput.element.blur();
+        await focusInput.trigger('keydown', { code: 'Escape', key: 'Escape' });
+        vi.runAllTimers();
+
+        expect(document.activeElement).toBe(focusInput.element);
+    });
+});

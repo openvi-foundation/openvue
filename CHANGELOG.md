@@ -11,6 +11,7 @@ All packages in this repository are released together under a single version.
 ### Fixed
 
 - `Splitter` no longer throws when a `SplitterPanel` is added after mount, for example with `v-if`, and the panels get the right size when one is added or removed. ([#698](https://github.com/openvi-foundation/openvue/issues/698))
+- `Select`, `MultiSelect` and `CascadeSelect` no longer take focus back after it has moved to another element. Before, picking a `Select` option with Tab moved focus to the next element and then back to the `Select`. Escape and Enter still return focus to the component. ([#96](https://github.com/openvi-foundation/openvue/issues/96))
 
 ## [1.3.0] - 2026-12-27
 
