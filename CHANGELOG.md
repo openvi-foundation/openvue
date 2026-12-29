@@ -11,6 +11,7 @@ All packages in this repository are released together under a single version.
 ### Fixed
 
 - `Splitter` no longer throws when a `SplitterPanel` is added after mount, for example with `v-if`, and the panels get the right size when one is added or removed. ([#698](https://github.com/openvi-foundation/openvue/issues/698))
+- `DataTable` columns keep their own width when reordered. Before, dropping a column on the nearer half of another header could swap the widths of the two columns. ([#109](https://github.com/openvi-foundation/openvue/issues/109))
 
 ## [1.3.0] - 2026-12-27
 

@@ -1571,6 +1571,15 @@ export default {
                         this.columnProp(col1, 'columnKey') || this.columnProp(col2, 'columnKey') ? this.columnProp(col1, 'columnKey') === this.columnProp(col2, 'columnKey') : this.columnProp(col1, 'field') === this.columnProp(col2, 'field');
                     let dragColIndex = this.columns.findIndex((child) => isSameColumn(child, this.draggedColumn));
                     let dropColIndex = this.columns.findIndex((child) => isSameColumn(child, column));
+
+                    if (dropColIndex < dragColIndex && this.dropPosition === 1) {
+                        dropColIndex++;
+                    }
+
+                    if (dropColIndex > dragColIndex && this.dropPosition === -1) {
+                        dropColIndex--;
+                    }
+
                     let widths = [];
                     let headers = find(this.$el, 'thead[data-pc-section="thead"] > tr > th');
 
@@ -1580,14 +1589,6 @@ export default {
                     const reorderedWidths = [...remainingItems.slice(0, dropColIndex), movedItem, ...remainingItems.slice(dropColIndex)];
 
                     this.addColumnWidthStyles(reorderedWidths);
-
-                    if (dropColIndex < dragColIndex && this.dropPosition === 1) {
-                        dropColIndex++;
-                    }
-
-                    if (dropColIndex > dragColIndex && this.dropPosition === -1) {
-                        dropColIndex--;
-                    }
 
                     reorderArray(this.columns, dragColIndex, dropColIndex);
                     this.updateReorderableColumns();
