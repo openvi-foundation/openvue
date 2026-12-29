@@ -55,8 +55,8 @@ const theme = ref<ToastPassThroughOptions>({
         p-secondary:hover:bg-surface-200 p-secondary:focus-visible:outline-surface-600 dark:p-secondary:hover:bg-surface-700 dark:p-secondary:focus-visible:outline-surface-300
         p-contrast:hover:bg-surface-800 p-contrast:focus-visible:outline-surface-50 dark:p-contrast:hover:bg-surface-100 dark:p-contrast:focus-visible:outline-surface-950`,
     closeIcon: `text-base w-4 h-4`,
-    transition: ({ props }) => {
-        if (props.stacked && props.position !== 'center') {
+    transition: ({ instance, props }) => {
+        if (instance.isStacked) {
             // The position is set inline with `translate`, so the slide uses `transform`.
             const edgeClass = props.position?.startsWith('bottom') ? 'opacity-0 [transform:translateY(100%)]' : 'opacity-0 [transform:translateY(-100%)]';
             const activeClass = 'transition-[translate,scale,height,opacity,visibility,transform]! duration-300 motion-reduce:transition-none!';

@@ -268,6 +268,7 @@ export default {
         }
     },
     computed: {
+        // Also read by the Volt Toast through `instance`, which is not type checked. Update it there too when renaming this.
         isStacked() {
             return this.stacked && this.position !== 'center';
         },
