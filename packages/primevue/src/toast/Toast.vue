@@ -1,6 +1,18 @@
 <template>
     <Portal>
-        <div ref="container" :class="cx('root')" :style="sx('root', true, { position })" :data-p="dataP" @mouseenter="onStackHover" @mousemove="onStackHover" @mouseleave="onStackLeave" @focusout="onStackFocusOut" v-bind="ptmi('root')">
+        <div
+            ref="container"
+            :class="cx('root')"
+            :style="sx('root', true, { position })"
+            :data-p="dataP"
+            @pointerenter="onStackHover"
+            @pointermove="onStackHover"
+            @pointerleave="onStackLeave"
+            @pointerdown="onStackPointerDown"
+            @click="onStackClick"
+            @focusout="onStackFocusOut"
+            v-bind="ptmi('root')"
+        >
             <transition-group name="p-toast-message" tag="div" :style="sx('list', isStacked, { last: lastVisibleItem })" @enter="onEnter" @leave="onLeave" @after-leave="onAfterLeave" v-bind="{ ...ptm('transition') }">
                 <ToastMessage
                     v-for="(msg, index) of orderedMessages"
@@ -57,13 +69,14 @@ export default {
     styleElement: null,
     outsidePointerListener: null,
     returnFocusTo: null,
+    touched: false,
     watch: {
         expanded(value) {
             value ? this.bindOutsidePointerListener() : this.unbindOutsidePointerListener();
         },
         'messages.length'(length) {
             if (length === 0) {
-                // The browser may not fire mouseleave for removed elements.
+                // The browser may not fire pointerleave for removed elements.
                 this.hovered = false;
             }
 
@@ -189,13 +202,33 @@ export default {
                 this.heights = { ...this.heights, [message.id]: height };
             }
         },
-        onStackHover() {
-            if (this.isStacked && this.messages.length) {
+        onStackHover(event) {
+            // A finger does not hover, see onStackClick.
+            if (this.isStacked && this.messages.length && event.pointerType !== 'touch') {
                 this.hovered = true;
             }
         },
-        onStackLeave() {
-            this.hovered = false;
+        onStackLeave(event) {
+            // Lifting the finger also fires pointerleave, the stack stays expanded until something else is tapped.
+            if (event.pointerType !== 'touch') {
+                this.hovered = false;
+            }
+        },
+        onStackPointerDown(event) {
+            // Not every browser sets pointerType on click events.
+            this.touched = event.pointerType === 'touch';
+        },
+        onStackClick(event) {
+            // Tapping a message expands the stack, unless the tap closed it. Otherwise the timers of the others would stay paused.
+            if (this.touched && this.isStacked) {
+                const tapped = this.$refs.items?.find(({ $el }) => $el.contains(event.target));
+
+                if (tapped && this.messages.some(({ id }) => id === tapped.message.id)) {
+                    this.hovered = true;
+                }
+            }
+
+            this.touched = false;
         },
         onMessageFocusIn(event, message) {
             if (!this.isStacked) {
@@ -215,7 +248,7 @@ export default {
             }
         },
         bindOutsidePointerListener() {
-            // Touch devices do not fire mouseleave until something else is tapped.
+            // A stack expanded by touch collapses when something else is tapped.
             if (!this.outsidePointerListener) {
                 this.outsidePointerListener = (event) => {
                     if (!this.$refs.container?.contains(event.target)) {

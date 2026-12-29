@@ -213,7 +213,7 @@ describe('Toast.vue', () => {
 
         it('should keep messages over the limit hidden when expanded', async () => {
             await mountStacked();
-            await find('.p-toast').trigger('mouseenter');
+            await find('.p-toast').trigger('pointerenter');
 
             expect(styles().map(({ visibility }) => visibility)).toEqual(['', '', '', 'hidden']);
         });
@@ -222,23 +222,75 @@ describe('Toast.vue', () => {
             await mountStacked();
             const root = find('.p-toast');
 
-            await root.trigger('mouseenter');
+            await root.trigger('pointerenter');
             expect(root.classes()).toContain('p-toast-expanded');
             expect(root.attributes('data-p')).toContain('expanded');
             expect(find('.p-toast-message-behind').exists()).toBe(false);
 
-            await root.trigger('mouseleave');
+            await root.trigger('pointerleave');
             expect(root.classes()).not.toContain('p-toast-expanded');
         });
 
         it('should collapse when tapping outside', async () => {
             await mountStacked();
-            await find('.p-toast').trigger('mouseenter');
+            await find('.p-toast').trigger('pointerenter');
 
             document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
             await wrapper.vm.$nextTick();
 
             expect(wrapper.vm.expanded).toBe(false);
+        });
+
+        describe('touch', () => {
+            const touch = { pointerType: 'touch' };
+
+            // The events a browser fires for a tap, including the emulated mouse events.
+            const tap = async (target) => {
+                const root = find('.p-toast');
+
+                await root.trigger('pointerenter', touch);
+                await target.trigger('pointerdown', touch);
+                await root.trigger('pointerleave', touch);
+                await root.trigger('mouseenter');
+                await target.trigger('mousemove');
+                await target.trigger('click');
+            };
+
+            it('should expand when a message is tapped', async () => {
+                await mountStacked();
+                await tap(find('.p-toast-summary'));
+
+                expect(wrapper.vm.expanded).toBe(true);
+            });
+
+            it('should stay collapsed and keep the timers running when a message is closed', async () => {
+                vi.useFakeTimers();
+                await mountStacked({}, 3000);
+                await tap(find('.p-toast-close-button'));
+
+                expect(wrapper.vm.messages.length).toBe(3);
+                expect(wrapper.vm.expanded).toBe(false);
+
+                vi.advanceTimersByTime(3000);
+                expect(wrapper.vm.messages.length).toBe(0);
+            });
+
+            it('should stay collapsed when a container slot closes the message', async () => {
+                await mountStacked({}, undefined, { container: '<template #container="{ closeCallback }"><button class="custom-close" @click="closeCallback">Close</button></template>' });
+                await tap(find('.custom-close'));
+
+                expect(wrapper.vm.messages.length).toBe(3);
+                expect(wrapper.vm.expanded).toBe(false);
+            });
+
+            it('should stay expanded when a message is closed after expanding', async () => {
+                await mountStacked();
+                await tap(find('.p-toast-summary'));
+                await tap(find('.p-toast-close-button'));
+
+                expect(wrapper.vm.messages.length).toBe(3);
+                expect(wrapper.vm.expanded).toBe(true);
+            });
         });
 
         it('should expand on keyboard focus only', async () => {
@@ -372,7 +424,7 @@ describe('Toast.vue', () => {
 
         it('should start collapsed again after all messages are removed', async () => {
             await mountStacked();
-            await find('.p-toast').trigger('mouseenter');
+            await find('.p-toast').trigger('pointerenter');
             await wrapper.vm.onRemoveAllGroups();
             await wrapper.vm.$nextTick();
             wrapper.vm.add({ severity: 'info', summary: 'New' });
@@ -387,13 +439,13 @@ describe('Toast.vue', () => {
             const root = find('.p-toast');
 
             vi.advanceTimersByTime(2000);
-            await root.trigger('mouseenter');
+            await root.trigger('pointerenter');
             wrapper.vm.add({ id: 5, severity: 'info', summary: 'Message 5', life: 3000 });
             await wrapper.vm.$nextTick();
             vi.advanceTimersByTime(10000);
             expect(wrapper.vm.messages.length).toBe(5);
 
-            await root.trigger('mouseleave');
+            await root.trigger('pointerleave');
             vi.advanceTimersByTime(999);
             expect(wrapper.vm.messages.length).toBe(5);
             vi.advanceTimersByTime(1);
@@ -411,7 +463,7 @@ describe('Toast.vue', () => {
             const root = find('.p-toast');
             const message = find('.p-toast-message');
 
-            await root.trigger('mouseenter');
+            await root.trigger('pointerenter');
             await message.trigger('mouseenter');
             await message.trigger('mouseleave');
             vi.advanceTimersByTime(10000);
@@ -453,7 +505,7 @@ describe('Toast.vue', () => {
             await wrapper.vm.$nextTick();
             expect(styles().map(({ height }) => height)).toEqual(['40px', '40px', '40px', '40px']);
 
-            await find('.p-toast').trigger('mouseenter');
+            await find('.p-toast').trigger('pointerenter');
             expect(styles().map(({ height }) => height)).toEqual(['40px', '100px', '20px', '60px']);
 
             offsetHeight.mockRestore();
