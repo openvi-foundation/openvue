@@ -273,6 +273,19 @@ describe('Toast.vue', () => {
             expect(styles().map(({ visibility }) => visibility)).toEqual(['', 'hidden', 'hidden']);
         });
 
+        it('should only transition the visibility of messages that are being hidden', async () => {
+            await mountStacked();
+            const hidden = () => findAll('.p-toast-message-hidden').map((el) => el.find('.p-toast-summary').text());
+
+            // A message that comes back must be visible right away, otherwise it does not accept the focus.
+            expect(ToastStyle.style).toMatch(/\.p-toast-stacked \.p-toast-message \{\s*transition-property: translate, scale, height, opacity;/);
+            expect(hidden()).toEqual(['Message 1']);
+            expect(findAll('.p-toast-message')[3].attributes('data-p')).toContain('hidden');
+
+            await find('.p-toast-close-button').trigger('click');
+            expect(hidden()).toEqual([]);
+        });
+
         it('should keep messages over the limit hidden when expanded', async () => {
             await mountStacked();
             await find('.p-toast').trigger('pointerenter');
@@ -428,6 +441,17 @@ describe('Toast.vue', () => {
                 await tick();
 
                 expect(focusedSummary()).toBe('Message 2');
+            });
+
+            it('should move to a message that was over the limit', async () => {
+                await mountFocused(2);
+                expect(visible()).not.toContain('Message 1');
+
+                closeButton(2).click();
+                await tick();
+
+                expect(visible()).toContain('Message 1');
+                expect(focusedSummary()).toBe('Message 1');
             });
 
             it('should move when the focused message is removed programmatically', async () => {

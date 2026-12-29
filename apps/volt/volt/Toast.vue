@@ -28,7 +28,8 @@ const theme = ref<ToastPassThroughOptions>({
     root: `w-96 rounded-md whitespace-pre-line break-words
         p-top-center:-translate-x-1/2 p-bottom-center:-translate-x-1/2
         p-center:min-w-[20vw] p-center:-translate-x-1/2 p-center:-translate-y-1/2`,
-    message: `mb-4 p-stacked:transition-[translate,scale,height,opacity,visibility] p-stacked:duration-300 p-stacked:ease-out p-stacked:motion-reduce:transition-none
+    message: `mb-4 p-stacked:transition-[translate,scale,height,opacity] p-stacked:duration-300 p-stacked:ease-out p-stacked:motion-reduce:transition-none
+        motion-safe:p-stacked:[&[data-p~=hidden]]:transition-[translate,scale,height,opacity,visibility]
         p-stacked:[&>[data-pc-section=messagecontent]]:transition-opacity p-stacked:[&>[data-pc-section=messagecontent]]:duration-200 [&[data-p~=behind]>[data-pc-section=messagecontent]]:opacity-0
         dark:p-stacked:p-info:bg-blue-950 dark:p-stacked:p-success:bg-green-950 dark:p-stacked:p-warn:bg-yellow-950 dark:p-stacked:p-error:bg-red-950
         not-p-custom:border not-p-custom:backdrop-blur-sm dark:not-p-custom:backdrop-blur-md not-p-custom:rounded-md

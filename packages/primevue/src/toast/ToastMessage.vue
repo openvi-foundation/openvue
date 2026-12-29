@@ -1,5 +1,16 @@
 <template>
-    <div :class="[cx('message'), message.styleClass]" :style="sx('message', !!stack)" role="alert" aria-live="assertive" aria-atomic="true" :data-p="dataP" v-bind="ptm('message')" @click="onMessageClick" @mouseenter="handleMouseEnter" @mouseleave="handleMouseLeave">
+    <div
+        :class="[cx('message'), message.styleClass]"
+        :style="sx('message', !!stack)"
+        role="alert"
+        aria-live="assertive"
+        aria-atomic="true"
+        :data-p="dataP"
+        v-bind="ptm('message')"
+        @click="onMessageClick"
+        @mouseenter="handleMouseEnter"
+        @mouseleave="handleMouseLeave"
+    >
         <!-- A stack needs one element to measure, the slot can render several or only text. -->
         <div v-if="templates.container && stack" :style="sx('container')">
             <component :is="templates.container" :message="message" :closeCallback="onCloseClick" />
@@ -230,7 +241,8 @@ export default {
             return cn({
                 [this.message.severity]: this.message.severity,
                 stacked: !!this.stack,
-                behind: this.stack && this.stack.index > 0 && !this.stack.expanded
+                behind: this.stack && this.stack.index > 0 && !this.stack.expanded,
+                hidden: this.stack?.hidden
             });
         }
     },

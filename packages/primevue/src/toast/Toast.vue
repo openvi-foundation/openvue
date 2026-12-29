@@ -166,35 +166,35 @@ export default {
                 ZIndex.clear(this.$refs.container);
             }
         },
-        moveFocusFrom(el, retries = 3) {
-            const items = this.orderedMessages.map(({ id }) => this.$refs.items?.find((item) => item.message.id === id)).filter(Boolean);
-            const isOlder = (item) => el.compareDocumentPosition(item.$el) & Node.DOCUMENT_POSITION_FOLLOWING;
+        moveFocusFrom(el) {
+            const isOlder = ({ $el }) => el.compareDocumentPosition($el) & Node.DOCUMENT_POSITION_FOLLOWING;
+            const items = (this.$refs.items || []).filter(({ stack }) => stack && !stack.hidden).sort((a, b) => a.stack.index - b.stack.index);
+            // The next older message, or the closest newer one if there are none.
             const candidates = [...items.filter(isOlder), ...items.filter((item) => !isOlder(item)).reverse()];
 
-            for (const { $el, message } of candidates) {
-                const target = findSingle($el, '[data-pc-section="closebutton"]') || getFirstFocusableElement($el);
+            if (!candidates.some(this.focusMessage)) {
+                this.returnFocus();
+            }
+        },
+        focusMessage({ $el, message }) {
+            const target = findSingle($el, '[data-pc-section="closebutton"]') || getFirstFocusableElement($el);
 
-                target?.focus({ preventScroll: true });
+            target?.focus({ preventScroll: true });
 
-                if (target && target === document.activeElement) {
-                    this.focusedId = message.id;
-
-                    return;
-                }
+            if (!target || target !== document.activeElement) {
+                return false;
             }
 
-            // A message that was over the limit does not accept focus until its transition has started.
-            if (candidates.length && retries > 0 && el.contains(document.activeElement)) {
-                requestAnimationFrame(() => this.moveFocusFrom(el, retries - 1));
+            this.focusedId = message.id;
 
-                return;
-            }
-
-            const returnFocusTo = this.returnFocusTo;
+            return true;
+        },
+        returnFocus() {
+            const target = this.returnFocusTo;
 
             this.focusedId = null;
             this.returnFocusTo = null;
-            returnFocusTo?.isConnected && returnFocusTo.focus({ preventScroll: true });
+            target?.isConnected && target.focus({ preventScroll: true });
         },
         onMeasure({ message, height }) {
             if (this.heights[message.id] !== height) {

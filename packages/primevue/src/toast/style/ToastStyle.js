@@ -16,13 +16,20 @@ const severities = ['info', 'success', 'warn', 'error', 'secondary', 'contrast']
 // The transition must not include `transform`: transition-group would then run its own move animation and fight with
 // the inline position. That is also why messages are placed with `translate` and `scale`.
 //
+// `visibility` only transitions while a message is being hidden, so that it can fade out first. A message that comes back has
+// to be visible right away, otherwise it can not receive the focus when the one in front of it is closed.
+//
 // Only the default content fades out behind the front message. With a `container` slot the direct child is the whole card,
 // background included, so hiding it would make the message disappear from the stack.
 const stackedStyle = `
     .p-toast-stacked .p-toast-message {
-        transition-property: translate, scale, height, opacity, visibility;
+        transition-property: translate, scale, height, opacity;
         transition-duration: 300ms;
         transition-timing-function: ease-out;
+    }
+
+    .p-toast-stacked .p-toast-message-hidden {
+        transition-property: translate, scale, height, opacity, visibility;
     }
 
     .p-toast-stacked .p-toast-message > .p-toast-message-content {
@@ -166,7 +173,8 @@ const classes = {
             'p-toast-message-secondary': props.message.severity === 'secondary',
             'p-toast-message-contrast': props.message.severity === 'contrast',
             'p-toast-message-front': props.stack?.index === 0,
-            'p-toast-message-behind': props.stack?.index > 0 && !props.stack.expanded
+            'p-toast-message-behind': props.stack?.index > 0 && !props.stack.expanded,
+            'p-toast-message-hidden': props.stack?.hidden
         }
     ],
     messageContent: 'p-toast-message-content',
