@@ -8,6 +8,10 @@ All packages in this repository are released together under a single version.
 
 ## [Unreleased]
 
+### Added
+
+- Added `stacked` prop to `Toast` that piles messages up behind the newest one and spreads them into a list on hover or keyboard focus, pausing their `life` timers meanwhile. `visibleMessages` sets how many are shown, 3 by default. ([#765](https://github.com/openvi-foundation/openvue/issues/765))
+
 ### Fixed
 
 - `Splitter` no longer throws when a `SplitterPanel` is added after mount, for example with `v-if`, and the panels get the right size when one is added or removed. ([#698](https://github.com/openvi-foundation/openvue/issues/698))
@@ -18,7 +22,6 @@ All packages in this repository are released together under a single version.
 
 - Added `inverted` prop to `Slider` that places the maximum value at the start and the minimum value at the end. ([#726](https://github.com/openvi-foundation/openvue/issues/726))
 - Added `ticks` prop to `Slider` that shows a tick mark at every step. ([#634](https://github.com/openvi-foundation/openvue/issues/634))
-- Added `stacked` prop to `Toast` that piles messages up behind the newest one and spreads them into a list on hover or keyboard focus, pausing their `life` timers meanwhile. `visibleMessages` sets how many are shown, 3 by default. ([#765](https://github.com/openvi-foundation/openvue/issues/765))
 
 ### Changed
 
