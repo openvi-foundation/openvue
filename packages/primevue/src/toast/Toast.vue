@@ -154,17 +154,16 @@ export default {
             if (this.isStacked && this.focusedId !== null && el.contains(document.activeElement)) {
                 this.$nextTick(() => this.moveFocusFrom(el));
             }
-
-            if (this.$refs.container && this.autoZIndex && isEmpty(this.messages)) {
-                setTimeout(() => {
-                    ZIndex.clear(this.$refs.container);
-                }, 200);
-            }
         },
         onAfterLeave() {
             // Removing the focused close button does not reliably fire focusout.
             if (this.focusedId !== null && !this.$refs.container?.contains(document.activeElement)) {
                 this.focusedId = null;
+            }
+
+            // A new message may have been added while the last one was leaving.
+            if (this.$refs.container && this.autoZIndex && isEmpty(this.messages)) {
+                ZIndex.clear(this.$refs.container);
             }
         },
         moveFocusFrom(el, retries = 3) {

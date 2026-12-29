@@ -134,6 +134,68 @@ describe('Toast.vue', () => {
         });
     });
 
+    describe('z-index', () => {
+        const container = () => document.body.querySelector('.p-toast');
+        const zIndex = () => container().style.zIndex;
+        const leaving = () => container().querySelectorAll('.p-toast-message').length > wrapper.vm.messages.length;
+
+        const add = async () => {
+            wrapper.vm.add({ severity: 'info', summary: 'Message' });
+            await wrapper.vm.$nextTick();
+        };
+
+        const removeAll = async () => {
+            wrapper.vm.onRemoveAllGroups();
+            await wrapper.vm.$nextTick();
+        };
+
+        const waitForLeave = async () => {
+            while (leaving()) {
+                await new Promise((resolve) => setTimeout(resolve, 10));
+            }
+        };
+
+        beforeEach(async () => {
+            wrapper.unmount();
+            wrapper = mount(Toast, {
+                attachTo: document.body,
+                // The hooks that manage the z-index are not called by the stubs.
+                global: { plugins: [PrimeVue], stubs: { transition: false, 'transition-group': false } }
+            });
+            await wrapper.vm.$nextTick();
+        });
+
+        afterEach(() => {
+            wrapper.unmount();
+        });
+
+        it('should be kept until the last message has left', async () => {
+            await add();
+            const value = zIndex();
+
+            expect(Number(value)).toBeGreaterThan(0);
+
+            await removeAll();
+            expect(leaving()).toBe(true);
+            expect(zIndex()).toBe(value);
+
+            await waitForLeave();
+            expect(zIndex()).toBe('');
+        });
+
+        it('should be kept when a message is added while the last one is leaving', async () => {
+            await add();
+            await removeAll();
+            expect(leaving()).toBe(true);
+            await add();
+
+            await waitForLeave();
+            // The cleanup used to run 200ms after the last message was removed.
+            await new Promise((resolve) => setTimeout(resolve, 250));
+            expect(Number(zIndex())).toBeGreaterThan(0);
+        });
+    });
+
     describe('stacked', () => {
         const messages = (life) => [1, 2, 3, 4].map((id) => ({ id, severity: 'info', summary: `Message ${id}`, life }));
         const find = (selector) => new DOMWrapper(document.body).find(selector);

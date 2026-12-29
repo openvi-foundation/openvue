@@ -15,6 +15,7 @@ All packages in this repository are released together under a single version.
 ### Fixed
 
 - `Splitter` no longer throws when a `SplitterPanel` is added after mount, for example with `v-if`, and the panels get the right size when one is added or removed. ([#698](https://github.com/openvi-foundation/openvue/issues/698))
+- `Toast` no longer loses its `z-index` when a message is added right after the last one is closed. Before, it could end up behind a dialog. ([#768](https://github.com/openvi-foundation/openvue/pull/768))
 
 ## [1.3.0] - 2026-12-27
 
