@@ -39,12 +39,19 @@ pnpm --filter openvue exec vitest run src/button/Button.spec.js
 ## Submitting a pull request
 
 1. Fork the repository.
-2. Create a branch off `master` (`git checkout -b feature/your-feature-name`).
+2. Create a branch (`git checkout -b feature/your-feature-name`) off `master`, or off `composition-api` if the change only applies to 2.0 (see below).
 3. Make your change, and add or update tests for it.
 4. Run `pnpm run lint` and `pnpm run format` before committing.
 5. Add a changelog entry if the change is user-facing (see below).
 6. Reference the related issue in your PR description.
-7. Open the PR against `master`.
+7. Open the PR against the branch you started from.
+
+While 2.0 is in progress there are two active branches:
+
+- `master` is the stable 1.x line. Bug fixes and most other changes go here, and we merge them into `composition-api` ourselves.
+- `composition-api` is the 2.0 line. Use it only for changes that don't apply to 1.x, such as a bug that appears only in a 2.0 release candidate.
+
+If you're not sure, use `master`.
 
 Small, focused PRs are easier to review and get merged faster than large ones that touch many components at once.
 

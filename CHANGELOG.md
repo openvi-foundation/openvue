@@ -8,6 +8,12 @@ All packages in this repository are released together under a single version.
 
 ## [Unreleased]
 
+### Fixed
+
+- `Splitter` no longer throws when a `SplitterPanel` is added after mount, for example with `v-if`, and the panels get the right size when one is added or removed. ([#698](https://github.com/openvi-foundation/openvue/issues/698))
+
+## [1.3.0] - 2026-12-27
+
 ### Added
 
 - Added `inverted` prop to `Slider` that places the maximum value at the start and the minimum value at the end. ([#726](https://github.com/openvi-foundation/openvue/issues/726))
@@ -17,9 +23,12 @@ All packages in this repository are released together under a single version.
 ### Changed
 
 - `DataTable` header checkbox for a `selectionMode="multiple"` column now follows the same rule as the row checkboxes. With `dataKey`, rows are matched by their `dataKey` value, compared as strings, even with `compareSelectionBy="equals"`. Without `dataKey`, clicking a row or its checkbox no longer picks up in-place changes (for example with `push`) to a `shallowRef` or `markRaw` selection array. Replace the array instead: `selected.value = [...selected.value, item]`. Arrays in a `ref` or `reactive` are not affected. ([#729](https://github.com/openvi-foundation/openvue/issues/729))
+- The Nide preset has clearer borders, hover and focus styles, and 14px text in more components. It comes from `@openuxkit/themes` 1.3.1.
 
 ### Fixed
 
+- `Tooltip` no longer keeps the old hover or focus listeners when its `event` argument or modifiers change. Before, after switching from `hover` to `focus` it still opened on hover, and moving the mouse away closed it while the element had focus. ([#608](https://github.com/openvi-foundation/openvue/issues/608))
+- `Button` stays disabled while `loading` is `true` even when `disabled` is explicitly set to `false`. ([#249](https://github.com/openvi-foundation/openvue/issues/249))
 - `MultiSelect`, `TreeSelect` and `Tree` open faster with many options or nodes. ([#297](https://github.com/openvi-foundation/openvue/issues/297))
 - `InputNumber` keyboard shortcuts for select all, copy, cut and paste now work in Safari, cut removes the selected text, and pasting a formatted number such as `1,234` works. ([#65](https://github.com/openvi-foundation/openvue/issues/65))
 - `PanelMenu` no longer keeps an item highlighted after you click it and move the mouse away. The focus highlight now shows only when you use the keyboard. ([#66](https://github.com/openvi-foundation/openvue/issues/66))
@@ -31,6 +40,9 @@ All packages in this repository are released together under a single version.
 - `TreeSelect` with a preselected value now expands only the parents of the selected node. Before, it could also expand sibling branches that come before it. ([#750](https://github.com/openvi-foundation/openvue/issues/750))
 - `DataTable` with a `selectionMode="multiple"` column stays fast with many selected rows. If selected rows are copies, such as rows loaded again from a server, set `dataKey` to get the speedup. With `dataKey`, row checkboxes also update when you change a `ref` or `reactive` selection array in place. ([#729](https://github.com/openvi-foundation/openvue/issues/729))
 - Showcase: dark mode covers the whole page when `<html>` has other classes, such as ones a browser extension adds. Before, only the components turned dark. ([#756](https://github.com/openvi-foundation/openvue/pull/756))
+- OpenVolt: the CSS variables example in the Vite and Nuxt setup docs suggests `:root.app-dark` for dark mode. Before, it suggested `:root[class="app-dark"]`, which stops matching when `<html>` has other classes. ([#758](https://github.com/openvi-foundation/openvue/pull/758))
+- `ColorPicker` now shows the right color for 3-digit hex values such as `fff`. Before, `fff` was shown as blue. ([#288](https://github.com/openvi-foundation/openvue/issues/288))
+- `AutoComplete` now moves to the first suggestion when you press an arrow key while composing text with an IME, such as Korean. Before, the highlight was cleared right away. ([#361](https://github.com/openvi-foundation/openvue/issues/361))
 
 ## [1.2.0] - 2026-11-24
 
@@ -239,7 +251,8 @@ First OpenVue release, forked from PrimeVue 4.5.5.
 - Rebranded the showcase as OpenVue, with a fork notice explaining the project's relationship to PrimeVue, and removed the PrimeTek commercial pages and assets.
 - License copyright updated for the fork. The project remains MIT.
 
-[unreleased]: https://github.com/openvi-foundation/openvue/compare/1.2.0...HEAD
+[unreleased]: https://github.com/openvi-foundation/openvue/compare/1.3.0...HEAD
+[1.3.0]: https://github.com/openvi-foundation/openvue/compare/1.2.0...1.3.0
 [1.2.0]: https://github.com/openvi-foundation/openvue/compare/1.1.1...1.2.0
 [1.1.1]: https://github.com/openvi-foundation/openvue/compare/1.1.0...1.1.1
 [1.1.0]: https://github.com/openvi-foundation/openvue/compare/1.0.0...1.1.0

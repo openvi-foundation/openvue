@@ -1,6 +1,6 @@
 # OpenVue Documentation
 
-Generated: 2026-11-24
+Generated: 2026-12-27
 
 ---
 
@@ -1952,6 +1952,37 @@ The project offers an organization structure involving contributors and the core
 Every OpenVue release since the fork from PrimeVue 4.5.5, newest first. All packages ship together under one version.
 
 ## Unreleased
+
+## 1.3.0 - 2026-12-27
+
+### Added
+
+- Added `inverted` prop to `Slider` that places the maximum value at the start and the minimum value at the end. ([#726](https://github.com/openvi-foundation/openvue/issues/726))
+- Added `ticks` prop to `Slider` that shows a tick mark at every step. ([#634](https://github.com/openvi-foundation/openvue/issues/634))
+
+### Changed
+
+- `DataTable` header checkbox for a `selectionMode="multiple"` column now follows the same rule as the row checkboxes. With `dataKey`, rows are matched by their `dataKey` value, compared as strings, even with `compareSelectionBy="equals"`. Without `dataKey`, clicking a row or its checkbox no longer picks up in-place changes (for example with `push`) to a `shallowRef` or `markRaw` selection array. Replace the array instead: `selected.value = [...selected.value, item]`. Arrays in a `ref` or `reactive` are not affected. ([#729](https://github.com/openvi-foundation/openvue/issues/729))
+- The Nide preset has clearer borders, hover and focus styles, and 14px text in more components. It comes from `@openuxkit/themes` 1.3.1.
+
+### Fixed
+
+- `Tooltip` no longer keeps the old hover or focus listeners when its `event` argument or modifiers change. Before, after switching from `hover` to `focus` it still opened on hover, and moving the mouse away closed it while the element had focus. ([#608](https://github.com/openvi-foundation/openvue/issues/608))
+- `Button` stays disabled while `loading` is `true` even when `disabled` is explicitly set to `false`. ([#249](https://github.com/openvi-foundation/openvue/issues/249))
+- `MultiSelect`, `TreeSelect` and `Tree` open faster with many options or nodes. ([#297](https://github.com/openvi-foundation/openvue/issues/297))
+- `InputNumber` keyboard shortcuts for select all, copy, cut and paste now work in Safari, cut removes the selected text, and pasting a formatted number such as `1,234` works. ([#65](https://github.com/openvi-foundation/openvue/issues/65))
+- `PanelMenu` no longer keeps an item highlighted after you click it and move the mouse away. The focus highlight now shows only when you use the keyboard. ([#66](https://github.com/openvi-foundation/openvue/issues/66))
+- `Slider` left and right arrow keys now move the handle the way they point in RTL. ([#726](https://github.com/openvi-foundation/openvue/issues/726))
+- A disabled `Slider` can no longer be focused with Tab or changed with the keyboard. ([#744](https://github.com/openvi-foundation/openvue/issues/744))
+- `AutoComplete` with `forceSelection` selects only the option you click. Before, when the typed text matched another option's label, e.g. "Berlin" while clicking "Berlin 2", that option was selected first and both emitted `update:modelValue` and `option-select`. ([#600](https://github.com/openvi-foundation/openvue/issues/600))
+- `Select` keeps showing the selected option when you type a filter that hides it. Before, the placeholder was shown until the filter was cleared. ([#584](https://github.com/openvi-foundation/openvue/issues/584))
+- `OrderList`, `PickList` and `Listbox` with `multiple` are no longer slow with many selected objects and no `dataKey`. ([#730](https://github.com/openvi-foundation/openvue/issues/730))
+- `TreeSelect` with a preselected value now expands only the parents of the selected node. Before, it could also expand sibling branches that come before it. ([#750](https://github.com/openvi-foundation/openvue/issues/750))
+- `DataTable` with a `selectionMode="multiple"` column stays fast with many selected rows. If selected rows are copies, such as rows loaded again from a server, set `dataKey` to get the speedup. With `dataKey`, row checkboxes also update when you change a `ref` or `reactive` selection array in place. ([#729](https://github.com/openvi-foundation/openvue/issues/729))
+- Showcase: dark mode covers the whole page when `<html>` has other classes, such as ones a browser extension adds. Before, only the components turned dark. ([#756](https://github.com/openvi-foundation/openvue/pull/756))
+- OpenVolt: the CSS variables example in the Vite and Nuxt setup docs suggests `:root.app-dark` for dark mode. Before, it suggested `:root[class="app-dark"]`, which stops matching when `<html>` has other classes. ([#758](https://github.com/openvi-foundation/openvue/pull/758))
+- `ColorPicker` now shows the right color for 3-digit hex values such as `fff`. Before, `fff` was shown as blue. ([#288](https://github.com/openvi-foundation/openvue/issues/288))
+- `AutoComplete` now moves to the first suggestion when you press an arrow key while composing text with an IME, such as Korean. Before, the highlight was cleared right away. ([#361](https://github.com/openvi-foundation/openvue/issues/361))
 
 ## 1.2.0 - 2026-11-24
 
@@ -24061,7 +24092,7 @@ const countries = ref([
 
 ## Virtual Scroll
 
-VirtualScroller is used to render a long list of options efficiently like 100K records in this demo. The configuration is done with virtualScrollerOptions property, refer to the VirtualScroller for more information about the available options as it is used internally by Listbox. With many options or a large selection, give Listbox a fast way to compare values: bind primitive values with optionValue , or set dataKey to a unique field when v-model holds objects. Without either, each option is compared to every selected object by deep equality, which slows down as the selection grows.
+VirtualScroller is used to render a long list of options efficiently like 100K records in this demo. The configuration is done with virtualScrollerOptions property, refer to the VirtualScroller for more information about the available options as it is used internally by Listbox. With many options or a large selection, give Listbox a fast way to compare values: bind primitive values with optionValue , or set dataKey to a unique field when v-model holds objects. Without either, objects are compared by deep equality. Listbox then only compares an option with the selected objects whose top-level fields hold the same values, which stays fast as long as those fields tell the objects apart, such as an id.
 
 **Basic Usage:**
 
@@ -27191,7 +27222,7 @@ Screen Reader Value to describe the listbox can be provided with listProps by pa
 
 ## Basic
 
-OrderList requires an array as its value bound with the v-model directive and option template for its content.
+OrderList requires an array as its value bound with the v-model directive and option template for its content. Set dataKey to a unique field of the items, such as id , so that items are matched by that field, which is also the fastest way to compare them in a large list. Without it, items are matched by deep equality, so an equal copy of an item in v-model:selection also shows as selected. The move buttons only move the items themselves, not their copies.
 
 **Basic Usage:**
 
@@ -29760,7 +29791,7 @@ Screen Reader Value to describe the source listbox and target listbox can be pro
 
 ## Basic
 
-PickList requires a multidimensional array as its value bound with the v-model directive and a template for its content that gets the option instance and the index via slotProps.
+PickList requires a multidimensional array as its value bound with the v-model directive and a template for its content that gets the option instance and the index via slotProps. Set dataKey to a unique field of the items, such as id , so that items are matched by that field, which is also the fastest way to compare them in a large list. Without it, items are matched by deep equality, so an equal copy of an item in v-model:selection also shows as selected. The move and transfer buttons only move the items themselves, not their copies.
 
 **Basic Usage:**
 
@@ -33459,7 +33490,7 @@ Slider is a component to provide input with a drag handle.
 
 ## Accessibility
 
-Screen Reader Slider element component uses slider role on the handle in addition to the aria-orientation , aria-valuemin , aria-valuemax and aria-valuenow attributes. Value to describe the component can be defined using aria-labelledby and aria-label props. Keyboard Support Key Function tab Moves focus to the slider. left arrow up arrow Decrements the value. right arrow down arrow Increments the value. home Set the minimum value. end Set the maximum value. page up Increments the value by 10 steps. page down Decrements the value by 10 steps.
+Screen Reader Slider element component uses slider role on the handle in addition to the aria-orientation , aria-valuemin , aria-valuemax and aria-valuenow attributes. Value to describe the component can be defined using aria-labelledby and aria-label props. Keyboard Support Key Function tab Moves focus to the slider. right arrow up arrow Increments the value. left arrow down arrow Decrements the value. home Set the minimum value. end Set the maximum value. page up Increments the value by 10 steps. page down Decrements the value by 10 steps. The arrow keys along the slider move the handle the way they point. Left and right arrows are swapped in RTL, and the arrows along the slider are swapped when inverted is present.
 
 **Basic Usage:**
 
@@ -33620,6 +33651,36 @@ const value = ref(50);
 ```
 </details>
 
+## Inverted
+
+When inverted is present, the maximum value is placed at the start of the slider and the minimum value at the end.
+
+**Basic Usage:**
+
+```vue
+<Slider v-model="value" inverted class="w-56" />
+<Slider v-model="value" inverted orientation="vertical" class="h-56" />
+```
+
+<details>
+<summary>Composition API Example</summary>
+
+```vue
+<template>
+    <div class="card flex flex-wrap justify-center items-center gap-12">
+        <Slider v-model="value" inverted class="w-56" />
+        <Slider v-model="value" inverted orientation="vertical" class="h-56" />
+    </div>
+</template>
+
+<script setup>
+import { ref } from 'vue';
+
+const value = ref(30);
+<\/script>
+```
+</details>
+
 ## Range
 
 When range property is present, slider provides two handles to define two values. In range mode, value should be an array instead of a single value.
@@ -33676,6 +33737,37 @@ const value = ref(20);
 ```
 </details>
 
+## Ticks
+
+When ticks is present, a tick mark is displayed at every step so the possible values are visible. If the steps are too close together to tell apart, for example 100 steps on a narrow slider, no ticks are drawn.
+
+**Basic Usage:**
+
+```vue
+<Slider v-model="value" :step="10" ticks class="w-56" />
+<Slider v-model="range" :step="20" ticks range class="w-56" />
+```
+
+<details>
+<summary>Composition API Example</summary>
+
+```vue
+<template>
+    <div class="card flex flex-wrap justify-center items-center gap-12">
+        <Slider v-model="value" :step="10" ticks class="w-56" />
+        <Slider v-model="range" :step="20" ticks range class="w-56" />
+    </div>
+</template>
+
+<script setup>
+import { ref } from 'vue';
+
+const value = ref(30);
+const range = ref([20, 60]);
+<\/script>
+```
+</details>
+
 ## Vertical
 
 Default layout of slider is horizontal , use orientation property for the alternative vertical mode.
@@ -33716,8 +33808,10 @@ const value = ref(50);
 | min | number | 0 | Mininum boundary value. |
 | max | number | 100 | Maximum boundary value. |
 | orientation | HintedString<"horizontal" \| "vertical"> | horizontal | Orientation of the slider. |
+| inverted | boolean | false | Places the maximum value at the start of the slider and the minimum value at the end. |
 | step | number | 1 | Step factor to increment/decrement the value. |
 | range | boolean | false | When speficed, allows two boundary values to be picked. |
+| ticks | boolean | false | When present, a tick mark is displayed at every step. Ticks are hidden when the steps are too close together to tell apart. |
 | invalid | boolean | false | When present, it specifies that the component should have invalid state style. |
 | disabled | boolean | false | When present, it specifies that the component should be disabled. |
 | tabindex | number | - | Index of the element in tabbing order. |
@@ -33735,6 +33829,8 @@ const value = ref(50);
 |------|------|-------------|
 | root | SliderPassThroughOptionType | Used to pass attributes to the root's DOM element. |
 | range | SliderPassThroughOptionType | Used to pass attributes to the range's DOM element. |
+| ticks | SliderPassThroughOptionType | Used to pass attributes to the ticks' DOM element. |
+| tick | SliderPassThroughOptionType | Used to pass attributes to the tick's DOM element. |
 | handle | SliderPassThroughOptionType | Used to pass attributes to the handle's DOM element. |
 | startHandler | SliderPassThroughOptionType | Used to pass attributes to the start handler's DOM element. |
 | endHandler | SliderPassThroughOptionType | Used to pass attributes to the end handler's DOM element. |
@@ -33748,6 +33844,8 @@ const value = ref(50);
 |-------|-------------|
 | p-slider | Class name of the root element |
 | p-slider-range | Class name of the range element |
+| p-slider-ticks | Class name of the ticks element |
+| p-slider-tick | Class name of the tick element |
 | p-slider-handle | Class name of the handle element |
 
 ### Design Tokens

@@ -10,7 +10,7 @@ import Slider from 'openvue/slider';
 
 ## Accessibility
 
-Screen Reader Slider element component uses slider role on the handle in addition to the aria-orientation , aria-valuemin , aria-valuemax and aria-valuenow attributes. Value to describe the component can be defined using aria-labelledby and aria-label props. Keyboard Support Key Function tab Moves focus to the slider. left arrow up arrow Decrements the value. right arrow down arrow Increments the value. home Set the minimum value. end Set the maximum value. page up Increments the value by 10 steps. page down Decrements the value by 10 steps.
+Screen Reader Slider element component uses slider role on the handle in addition to the aria-orientation , aria-valuemin , aria-valuemax and aria-valuenow attributes. Value to describe the component can be defined using aria-labelledby and aria-label props. Keyboard Support Key Function tab Moves focus to the slider. right arrow up arrow Increments the value. left arrow down arrow Decrements the value. home Set the minimum value. end Set the maximum value. page up Increments the value by 10 steps. page down Decrements the value by 10 steps. The arrow keys along the slider move the handle the way they point. Left and right arrows are swapped in RTL, and the arrows along the slider are swapped when inverted is present.
 
 ```vue
 <span id="label_number">Number</span>
@@ -153,6 +153,34 @@ const value = ref(50);
 ```
 </details>
 
+## Inverted
+
+When inverted is present, the maximum value is placed at the start of the slider and the minimum value at the end.
+
+```vue
+<Slider v-model="value" inverted class="w-56" />
+<Slider v-model="value" inverted orientation="vertical" class="h-56" />
+```
+
+<details>
+<summary>Composition API Example</summary>
+
+```vue
+<template>
+    <div class="card flex flex-wrap justify-center items-center gap-12">
+        <Slider v-model="value" inverted class="w-56" />
+        <Slider v-model="value" inverted orientation="vertical" class="h-56" />
+    </div>
+</template>
+
+<script setup>
+import { ref } from 'vue';
+
+const value = ref(30);
+<\/script>
+```
+</details>
+
 ## Range
 
 When range property is present, slider provides two handles to define two values. In range mode, value should be an array instead of a single value.
@@ -205,6 +233,35 @@ const value = ref(20);
 ```
 </details>
 
+## Ticks
+
+When ticks is present, a tick mark is displayed at every step so the possible values are visible. If the steps are too close together to tell apart, for example 100 steps on a narrow slider, no ticks are drawn.
+
+```vue
+<Slider v-model="value" :step="10" ticks class="w-56" />
+<Slider v-model="range" :step="20" ticks range class="w-56" />
+```
+
+<details>
+<summary>Composition API Example</summary>
+
+```vue
+<template>
+    <div class="card flex flex-wrap justify-center items-center gap-12">
+        <Slider v-model="value" :step="10" ticks class="w-56" />
+        <Slider v-model="range" :step="20" ticks range class="w-56" />
+    </div>
+</template>
+
+<script setup>
+import { ref } from 'vue';
+
+const value = ref(30);
+const range = ref([20, 60]);
+<\/script>
+```
+</details>
+
 ## Vertical
 
 Default layout of slider is horizontal , use orientation property for the alternative vertical mode.
@@ -243,8 +300,10 @@ const value = ref(50);
 | min | number | 0 | Mininum boundary value. |
 | max | number | 100 | Maximum boundary value. |
 | orientation | HintedString<"horizontal" \| "vertical"> | horizontal | Orientation of the slider. |
+| inverted | boolean | false | Places the maximum value at the start of the slider and the minimum value at the end. |
 | step | number | 1 | Step factor to increment/decrement the value. |
 | range | boolean | false | When speficed, allows two boundary values to be picked. |
+| ticks | boolean | false | When present, a tick mark is displayed at every step. Ticks are hidden when the steps are too close together to tell apart. |
 | invalid | boolean | false | When present, it specifies that the component should have invalid state style. |
 | disabled | boolean | false | When present, it specifies that the component should be disabled. |
 | tabindex | number | - | Index of the element in tabbing order. |
@@ -262,6 +321,8 @@ const value = ref(50);
 |------|------|-------------|
 | root | SliderPassThroughOptionType | Used to pass attributes to the root's DOM element. |
 | range | SliderPassThroughOptionType | Used to pass attributes to the range's DOM element. |
+| ticks | SliderPassThroughOptionType | Used to pass attributes to the ticks' DOM element. |
+| tick | SliderPassThroughOptionType | Used to pass attributes to the tick's DOM element. |
 | handle | SliderPassThroughOptionType | Used to pass attributes to the handle's DOM element. |
 | startHandler | SliderPassThroughOptionType | Used to pass attributes to the start handler's DOM element. |
 | endHandler | SliderPassThroughOptionType | Used to pass attributes to the end handler's DOM element. |
@@ -275,6 +336,8 @@ const value = ref(50);
 |-------|-------------|
 | p-slider | Class name of the root element |
 | p-slider-range | Class name of the range element |
+| p-slider-ticks | Class name of the ticks element |
+| p-slider-tick | Class name of the tick element |
 | p-slider-handle | Class name of the handle element |
 
 ### Design Tokens

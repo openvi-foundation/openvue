@@ -10,7 +10,7 @@
 
 <!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
 
-[![All Contributors](https://img.shields.io/badge/all_contributors-20-orange.svg?style=flat-square)](#contributors-)
+[![All Contributors](https://img.shields.io/badge/all_contributors-24-orange.svg?style=flat-square)](#contributors-)
 <!-- ALL-CONTRIBUTORS-BADGE:END -->
 
 [**Documentation**](https://openvue.dev) · [**Setup**](https://openvue.dev/setup) · [**Components**](https://openvue.dev/components) · [**Migrate from PrimeVue**](https://openvue.dev/migrate) · [**Changelog**](CHANGELOG.md)
@@ -25,7 +25,7 @@ OpenVue is not affiliated with PrimeTek or PrimeUI. We started this project beca
 
 ## Migrating from PrimeVue
 
-**The migration tool is ready, try it out!** One command moves an existing PrimeVue v4 project to OpenVue:
+One command moves an existing PrimeVue v4 project to OpenVue:
 
 ```sh
 npx @openvue/migrate
@@ -64,14 +64,14 @@ Additional packages (`@openvue/forms`, `@openvue/nuxt-module`, `@openvue/mcp`, .
 
 ## Ecosystem
 
-The fork spans the full toolchain, each piece maintained under the [openvi-foundation](https://github.com/orgs/openvi-foundation/repositories) organization.
+These projects are all maintained by [openvi-foundation](https://github.com/orgs/openvi-foundation/repositories).
 
-| Repository                                                                | Description                                         |
-| ------------------------------------------------------------------------- | --------------------------------------------------- |
-| [openvue](https://github.com/openvi-foundation/openvue)                   | The core Vue UI component library (this repository) |
-| [openux](https://github.com/openvi-foundation/openux)                     | Shared theming and design-token package             |
-| [openicons](https://github.com/openvi-foundation/openicons)               | Icon library                                        |
-| [openvue-tailwind](https://github.com/openvi-foundation/openvue-tailwind) | Components styled with Tailwind CSS                 |
+| Repository                                                  | Description                                                                                                              |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| [openvue](https://github.com/openvi-foundation/openvue)     | The core Vue UI component library (this repository)                                                                      |
+| [openux](https://github.com/openvi-foundation/openux)       | Shared theming and design-token package                                                                                  |
+| [openicons](https://github.com/openvi-foundation/openicons) | Icon library                                                                                                             |
+| [OpenVolt](apps/volt)                                       | OpenVue components styled with Tailwind CSS, copied into your project with `npx openvolt-vue` (lives in this repository) |
 
 ## Roadmap
 
@@ -84,7 +84,7 @@ Our priority is stability first, growth second. In order:
 5. **Work through the backlog.** Open issues, accessibility and performance come before new surface area.
 6. ~~**Bring Volt back.**~~ Done: [OpenVolt](https://openvolt.openvue.dev) is live, and `npx openvolt-vue` copies the Tailwind-native components into your own codebase.
 7. ~~**Ship a new theme.**~~ Done: [Nide](https://openvue.dev/theming/styled) ships beside Aura, Lara, Material and Nora, and the [Theme Builder](https://openvue.dev/theme) builds a theme from any of them.
-8. **Release 2.0.** Composition API, Vapor mode and TypeScript at the source. Existing applications keep working: OpenVue is getting full Vapor compatibility, but traditional virtual DOM rendering and Options API support are not going anywhere.
+8. **Release 2.0.** The first release candidate is out for testing: `npm install openvue@rc @openvue/themes@rc` (needs Vue 3.5 or newer). The goals for 2.0 are Composition API and TypeScript at the source. Existing applications keep working: traditional virtual DOM rendering and Options API support are not going anywhere. Vapor mode support will follow once Vue includes it in its `latest` release.
 
 ## Contributing
 
@@ -109,23 +109,27 @@ Everyone who has helped build OpenVue since the fork: code, docs, design, bug re
       <td align="center" valign="top" width="12.5%"><a href="https://github.com/Bharath314"><img src="https://avatars.githubusercontent.com/u/69413757?v=4?s=64" width="64px;" alt="Bharath Valaboju"/><br /><sub><b>Bharath Valaboju</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/commits?author=Bharath314" title="Code">💻</a> <a href="https://github.com/openvi-foundation/openvue/issues?q=author%3ABharath314" title="Bug reports">🐛</a></td>
       <td align="center" valign="top" width="12.5%"><a href="https://github.com/tokainz"><img src="https://avatars.githubusercontent.com/u/74963455?v=4?s=64" width="64px;" alt="Tobias Kainz"/><br /><sub><b>Tobias Kainz</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/commits?author=tokainz" title="Code">💻</a></td>
       <td align="center" valign="top" width="12.5%"><a href="https://github.com/wahpiangle"><img src="https://avatars.githubusercontent.com/u/116425066?v=4?s=64" width="64px;" alt="Quan Ming"/><br /><sub><b>Quan Ming</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/commits?author=wahpiangle" title="Code">💻</a></td>
-      <td align="center" valign="top" width="12.5%"><a href="https://github.com/AntekOlszewski"><img src="https://avatars.githubusercontent.com/u/73691558?v=4?s=64" width="64px;" alt="AntekOlszewski"/><br /><sub><b>AntekOlszewski</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/commits?author=AntekOlszewski" title="Code">💻</a></td>
+      <td align="center" valign="top" width="12.5%"><a href="https://github.com/YunKul-Lee"><img src="https://avatars.githubusercontent.com/u/6522749?v=4?s=64" width="64px;" alt="Jake"/><br /><sub><b>Jake</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/commits?author=YunKul-Lee" title="Code">💻</a></td>
     </tr>
     <tr>
+      <td align="center" valign="top" width="12.5%"><a href="https://github.com/AntekOlszewski"><img src="https://avatars.githubusercontent.com/u/73691558?v=4?s=64" width="64px;" alt="AntekOlszewski"/><br /><sub><b>AntekOlszewski</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/commits?author=AntekOlszewski" title="Code">💻</a></td>
       <td align="center" valign="top" width="12.5%"><a href="https://sayportfolio.vercel.app/"><img src="https://avatars.githubusercontent.com/u/240962040?v=4?s=64" width="64px;" alt="Sai Asish Y"/><br /><sub><b>Sai Asish Y</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/commits?author=SAY-5" title="Code">💻</a></td>
+      <td align="center" valign="top" width="12.5%"><a href="https://github.com/rabakilgur"><img src="https://avatars.githubusercontent.com/u/30414639?v=4?s=64" width="64px;" alt="Robin"/><br /><sub><b>Robin</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/commits?author=rabakilgur" title="Code">💻</a></td>
       <td align="center" valign="top" width="12.5%"><a href="https://github.com/Tamas-hi"><img src="https://avatars.githubusercontent.com/u/36476318?v=4?s=64" width="64px;" alt="Tamás H."/><br /><sub><b>Tamás H.</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/commits?author=Tamas-hi" title="Code">💻</a></td>
       <td align="center" valign="top" width="12.5%"><a href="https://jakubpotocky.sk/"><img src="https://avatars.githubusercontent.com/u/16275303?v=4?s=64" width="64px;" alt="Jakub Potocký"/><br /><sub><b>Jakub Potocký</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/commits?author=Jacobs63" title="Code">💻</a></td>
       <td align="center" valign="top" width="12.5%"><a href="https://github.com/Pshnychnyi"><img src="https://avatars.githubusercontent.com/u/104310686?v=4?s=64" width="64px;" alt="Artem"/><br /><sub><b>Artem</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/commits?author=Pshnychnyi" title="Code">💻</a> <a href="https://github.com/openvi-foundation/openvue/issues?q=author%3APshnychnyi" title="Bug reports">🐛</a></td>
       <td align="center" valign="top" width="12.5%"><a href="https://www.doxee.com/"><img src="https://avatars.githubusercontent.com/u/2885522?v=4?s=64" width="64px;" alt="Alessandro Riccadonna"/><br /><sub><b>Alessandro Riccadonna</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/commits?author=ariccadonna-doxee" title="Code">💻</a></td>
-      <td align="center" valign="top" width="12.5%"><a href="https://github.com/rabakilgur"><img src="https://avatars.githubusercontent.com/u/30414639?v=4?s=64" width="64px;" alt="Robin"/><br /><sub><b>Robin</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/commits?author=rabakilgur" title="Code">💻</a></td>
-      <td align="center" valign="top" width="12.5%"><a href="https://github.com/pupuking723"><img src="https://avatars.githubusercontent.com/u/169750518?v=4?s=64" width="64px;" alt="pupuking723"/><br /><sub><b>pupuking723</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/commits?author=pupuking723" title="Code">💻</a></td>
-      <td align="center" valign="top" width="12.5%"><a href="https://github.com/NikoGJ"><img src="https://avatars.githubusercontent.com/u/18424051?v=4?s=64" width="64px;" alt="Nicolas Granjon"/><br /><sub><b>Nicolas Granjon</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/issues?q=author%3ANikoGJ" title="Bug reports">🐛</a></td>
+      <td align="center" valign="top" width="12.5%"><a href="https://github.com/lulu0119"><img src="https://avatars.githubusercontent.com/u/134506247?v=4?s=64" width="64px;" alt="Lulu"/><br /><sub><b>Lulu</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/commits?author=lulu0119" title="Code">💻</a></td>
     </tr>
     <tr>
+      <td align="center" valign="top" width="12.5%"><a href="https://github.com/7GMA"><img src="https://avatars.githubusercontent.com/u/104693586?v=4?s=64" width="64px;" alt="S7GMA"/><br /><sub><b>S7GMA</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/commits?author=7GMA" title="Code">💻</a></td>
+      <td align="center" valign="top" width="12.5%"><a href="https://github.com/pupuking723"><img src="https://avatars.githubusercontent.com/u/169750518?v=4?s=64" width="64px;" alt="pupuking723"/><br /><sub><b>pupuking723</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/commits?author=pupuking723" title="Code">💻</a></td>
+      <td align="center" valign="top" width="12.5%"><a href="https://github.com/NikoGJ"><img src="https://avatars.githubusercontent.com/u/18424051?v=4?s=64" width="64px;" alt="Nicolas Granjon"/><br /><sub><b>Nicolas Granjon</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/issues?q=author%3ANikoGJ" title="Bug reports">🐛</a></td>
       <td align="center" valign="top" width="12.5%"><a href="https://github.com/Mettbrot"><img src="https://avatars.githubusercontent.com/u/1036625?v=4?s=64" width="64px;" alt="Mettbrot"/><br /><sub><b>Mettbrot</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/issues?q=author%3AMettbrot" title="Bug reports">🐛</a></td>
       <td align="center" valign="top" width="12.5%"><a href="https://github.com/michaelw85"><img src="https://avatars.githubusercontent.com/u/3629094?v=4?s=64" width="64px;" alt="Michael Withagen"/><br /><sub><b>Michael Withagen</b></sub></a><br /><a href="#ideas-michaelw85" title="Ideas, Planning, & Feedback">🤔</a></td>
       <td align="center" valign="top" width="12.5%"><a href="https://caddev.info/"><img src="https://avatars.githubusercontent.com/u/93262194?v=4?s=64" width="64px;" alt="Dylan"/><br /><sub><b>Dylan</b></sub></a><br /><a href="#ideas-DJ-caddev" title="Ideas, Planning, & Feedback">🤔</a></td>
       <td align="center" valign="top" width="12.5%"><a href="https://github.com/posti85"><img src="https://avatars.githubusercontent.com/u/17066163?v=4?s=64" width="64px;" alt="José Antonio Postigo"/><br /><sub><b>José Antonio Postigo</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/issues?q=author%3Aposti85" title="Bug reports">🐛</a></td>
+      <td align="center" valign="top" width="12.5%"><a href="https://github.com/ManuelJung96"><img src="https://avatars.githubusercontent.com/u/206222230?v=4?s=64" width="64px;" alt="ManuelJung96"/><br /><sub><b>ManuelJung96</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/issues?q=author%3AManuelJung96" title="Bug reports">🐛</a></td>
     </tr>
   </tbody>
 </table>
@@ -137,4 +141,4 @@ Everyone who has helped build OpenVue since the fork: code, docs, design, bug re
 
 ## License
 
-MIT, unchanged. Every release under the MIT license stays exactly as it is. This fork doesn't affect that in any way.
+OpenVue is released under the [MIT license](LICENSE.md), the same license as PrimeVue 4.
