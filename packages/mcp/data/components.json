@@ -1,6 +1,6 @@
 {
     "version": "1.0.0",
-    "generatedAt": "2026-11-24",
+    "generatedAt": "2026-12-27",
     "components": [
         {
             "name": "accordion",
@@ -19846,7 +19846,7 @@
                 {
                     "id": "virtualscroll",
                     "label": "Virtual Scroll",
-                    "description": "VirtualScroller is used to render a long list of options efficiently like 100K records in this demo. The configuration is done with virtualScrollerOptions property, refer to the VirtualScroller for more information about the available options as it is used internally by Listbox. With many options or a large selection, give Listbox a fast way to compare values: bind primitive values with optionValue , or set dataKey to a unique field when v-model holds objects. Without either, each option is compared to every selected object by deep equality, which slows down as the selection grows.",
+                    "description": "VirtualScroller is used to render a long list of options efficiently like 100K records in this demo. The configuration is done with virtualScrollerOptions property, refer to the VirtualScroller for more information about the available options as it is used internally by Listbox. With many options or a large selection, give Listbox a fast way to compare values: bind primitive values with optionValue , or set dataKey to a unique field when v-model holds objects. Without either, objects are compared by deep equality. Listbox then only compares an option with the selected objects whose top-level fields hold the same values, which stays fast as long as those fields tell the objects apart, such as an id.",
                     "examples": {
                         "basic": "<Listbox v-model=\"selectedItem\" :options=\"items\" optionLabel=\"label\" optionValue=\"value\"\n    :virtualScrollerOptions=\"{ itemSize: 38 }\" class=\"w-full md:w-56\" listStyle=\"height:250px\" striped />",
                         "options": "<template>\n    <div class=\"card flex justify-center\">\n        <Listbox v-model=\"selectedItem\" :options=\"items\" optionLabel=\"label\" optionValue=\"value\"\n            :virtualScrollerOptions=\"{ itemSize: 38 }\" class=\"w-full md:w-56\" listStyle=\"height:250px\" striped />\n    </div>\n</template>\n\n<script>\nexport default {\n    data() {\n        return {\n            selectedItem: null,\n            items: Array.from({ length: 100000 }, (_, i) => ({ label: \\`Item #\\${i}\\`, value: i }))\n        };\n    }\n};\n<\\/script>",
@@ -22879,7 +22879,7 @@
                 {
                     "id": "basic",
                     "label": "Basic",
-                    "description": "OrderList requires an array as its value bound with the v-model directive and option template for its content.",
+                    "description": "OrderList requires an array as its value bound with the v-model directive and option template for its content. Set dataKey to a unique field of the items, such as id , so that items are matched by that field, which is also the fastest way to compare them in a large list. Without it, items are matched by deep equality, so an equal copy of an item in v-model:selection also shows as selected. The move buttons only move the items themselves, not their copies.",
                     "examples": {
                         "basic": "<OrderList v-model=\"products\" dataKey=\"id\" breakpoint=\"575px\" pt:pcListbox:root=\"w-full sm:w-56\">\n    <template #option=\"{ option }\">\n        {{ option.name }}\n    </template>\n</OrderList>",
                         "options": "<template>\n    <div class=\"card sm:flex sm:justify-center\">\n        <OrderList v-model=\"products\" dataKey=\"id\" breakpoint=\"575px\" pt:pcListbox:root=\"w-full sm:w-56\">\n            <template #option=\"{ option }\">\n                {{ option.name }}\n            </template>\n        </OrderList>\n    </div>\n</template>\n\n<script>\nimport { ProductService } from '@/service/ProductService'\nexport default {\n    data() {\n        return {\n            products: null\n        }\n    },\n    mounted() {\n        ProductService.getProductsSmall().then((data) => (this.products = data));\n    }\n};\n<\\/script>",
@@ -26250,7 +26250,7 @@
                 {
                     "id": "basic",
                     "label": "Basic",
-                    "description": "PickList requires a multidimensional array as its value bound with the v-model directive and a template for its content that gets the option instance and the index via slotProps.",
+                    "description": "PickList requires a multidimensional array as its value bound with the v-model directive and a template for its content that gets the option instance and the index via slotProps. Set dataKey to a unique field of the items, such as id , so that items are matched by that field, which is also the fastest way to compare them in a large list. Without it, items are matched by deep equality, so an equal copy of an item in v-model:selection also shows as selected. The move and transfer buttons only move the items themselves, not their copies.",
                     "examples": {
                         "basic": "<PickList v-model=\"products\" dataKey=\"id\" breakpoint=\"1400px\">\n    <template #option=\"{ option  }\">\n        {{ option.name }}\n    </template>\n</PickList>",
                         "options": "<template>\n    <div class=\"card\">\n        <PickList v-model=\"products\" dataKey=\"id\" breakpoint=\"1400px\">\n            <template #option=\"{ option  }\">\n                {{ option.name }}\n            </template>\n        </PickList>\n    </div>\n</template>\n\n<script>\nimport { ProductService } from '@/service/ProductService'\nexport default {\n    data() {\n        return {\n            products: null\n        }\n    },\n    mounted() {\n        ProductService.getProductsSmall().then((data) => (this.products = [data, []]));\n    }\n};\n<\\/script>",
@@ -29747,7 +29747,7 @@
                 {
                     "id": "accessibility",
                     "label": "Accessibility",
-                    "description": "Screen Reader Slider element component uses slider role on the handle in addition to the aria-orientation , aria-valuemin , aria-valuemax and aria-valuenow attributes. Value to describe the component can be defined using aria-labelledby and aria-label props. Keyboard Support Key Function tab Moves focus to the slider. left arrow up arrow Decrements the value. right arrow down arrow Increments the value. home Set the minimum value. end Set the maximum value. page up Increments the value by 10 steps. page down Decrements the value by 10 steps.",
+                    "description": "Screen Reader Slider element component uses slider role on the handle in addition to the aria-orientation , aria-valuemin , aria-valuemax and aria-valuenow attributes. Value to describe the component can be defined using aria-labelledby and aria-label props. Keyboard Support Key Function tab Moves focus to the slider. right arrow up arrow Increments the value. left arrow down arrow Decrements the value. home Set the minimum value. end Set the maximum value. page up Increments the value by 10 steps. page down Decrements the value by 10 steps. The arrow keys along the slider move the handle the way they point. Left and right arrows are swapped in RTL, and the arrows along the slider are swapped when inverted is present.",
                     "examples": {
                         "basic": "<span id=\"label_number\">Number</span>\n<Slider aria-labelledby=\"label_number\" />\n\n<Slider aria-label=\"Number\" />"
                     }
@@ -29801,6 +29801,16 @@
                     }
                 },
                 {
+                    "id": "inverted",
+                    "label": "Inverted",
+                    "description": "When inverted is present, the maximum value is placed at the start of the slider and the minimum value at the end.",
+                    "examples": {
+                        "basic": "<Slider v-model=\"value\" inverted class=\"w-56\" />\n<Slider v-model=\"value\" inverted orientation=\"vertical\" class=\"h-56\" />",
+                        "options": "<template>\n    <div class=\"card flex flex-wrap justify-center items-center gap-12\">\n        <Slider v-model=\"value\" inverted class=\"w-56\" />\n        <Slider v-model=\"value\" inverted orientation=\"vertical\" class=\"h-56\" />\n    </div>\n</template>\n\n<script>\nexport default {\n    data() {\n        return {\n            value: 30\n        }\n    }\n};\n<\\/script>",
+                        "composition": "<template>\n    <div class=\"card flex flex-wrap justify-center items-center gap-12\">\n        <Slider v-model=\"value\" inverted class=\"w-56\" />\n        <Slider v-model=\"value\" inverted orientation=\"vertical\" class=\"h-56\" />\n    </div>\n</template>\n\n<script setup>\nimport { ref } from 'vue';\n\nconst value = ref(30);\n<\\/script>"
+                    }
+                },
+                {
                     "id": "range",
                     "label": "Range",
                     "description": "When range property is present, slider provides two handles to define two values. In range mode, value should be an array instead of a single value.",
@@ -29818,6 +29828,16 @@
                         "basic": "<Slider v-model=\"value\" :step=\"20\" class=\"w-56\" />",
                         "options": "<template>\n    <div class=\"card flex justify-center\">\n        <Slider v-model=\"value\" :step=\"20\" class=\"w-56\" />\n    </div>\n</template>\n\n<script>\nexport default {\n    data() {\n        return {\n            value: 20\n        }\n    }\n};\n<\\/script>",
                         "composition": "<template>\n    <div class=\"card flex justify-center\">\n        <Slider v-model=\"value\" :step=\"20\" class=\"w-56\" />\n    </div>\n</template>\n\n<script setup>\nimport { ref } from 'vue';\n\nconst value = ref(20);\n<\\/script>"
+                    }
+                },
+                {
+                    "id": "ticks",
+                    "label": "Ticks",
+                    "description": "When ticks is present, a tick mark is displayed at every step so the possible values are visible. If the steps are too close together to tell apart, for example 100 steps on a narrow slider, no ticks are drawn.",
+                    "examples": {
+                        "basic": "<Slider v-model=\"value\" :step=\"10\" ticks class=\"w-56\" />\n<Slider v-model=\"range\" :step=\"20\" ticks range class=\"w-56\" />",
+                        "options": "<template>\n    <div class=\"card flex flex-wrap justify-center items-center gap-12\">\n        <Slider v-model=\"value\" :step=\"10\" ticks class=\"w-56\" />\n        <Slider v-model=\"range\" :step=\"20\" ticks range class=\"w-56\" />\n    </div>\n</template>\n\n<script>\nexport default {\n    data() {\n        return {\n            value: 30,\n            range: [20, 60]\n        }\n    }\n};\n<\\/script>",
+                        "composition": "<template>\n    <div class=\"card flex flex-wrap justify-center items-center gap-12\">\n        <Slider v-model=\"value\" :step=\"10\" ticks class=\"w-56\" />\n        <Slider v-model=\"range\" :step=\"20\" ticks range class=\"w-56\" />\n    </div>\n</template>\n\n<script setup>\nimport { ref } from 'vue';\n\nconst value = ref(30);\nconst range = ref([20, 60]);\n<\\/script>"
                     }
                 },
                 {
@@ -29870,6 +29890,12 @@
                         "description": "Orientation of the slider."
                     },
                     {
+                        "name": "inverted",
+                        "type": "boolean",
+                        "default": "false",
+                        "description": "Places the maximum value at the start of the slider and the minimum value at the end."
+                    },
+                    {
                         "name": "step",
                         "type": "number",
                         "default": "1",
@@ -29880,6 +29906,12 @@
                         "type": "boolean",
                         "default": "false",
                         "description": "When speficed, allows two boundary values to be picked."
+                    },
+                    {
+                        "name": "ticks",
+                        "type": "boolean",
+                        "default": "false",
+                        "description": "When present, a tick mark is displayed at every step. Ticks are hidden when the steps are too close together to tell apart."
                     },
                     {
                         "name": "invalid",
@@ -29956,6 +29988,16 @@
                         "description": "Used to pass attributes to the range's DOM element."
                     },
                     {
+                        "name": "ticks",
+                        "type": "SliderPassThroughOptionType",
+                        "description": "Used to pass attributes to the ticks' DOM element."
+                    },
+                    {
+                        "name": "tick",
+                        "type": "SliderPassThroughOptionType",
+                        "description": "Used to pass attributes to the tick's DOM element."
+                    },
+                    {
                         "name": "handle",
                         "type": "SliderPassThroughOptionType",
                         "description": "Used to pass attributes to the handle's DOM element."
@@ -29984,6 +30026,14 @@
                     {
                         "class": "p-slider-range",
                         "description": "Class name of the range element"
+                    },
+                    {
+                        "class": "p-slider-ticks",
+                        "description": "Class name of the ticks element"
+                    },
+                    {
+                        "class": "p-slider-tick",
+                        "description": "Class name of the tick element"
                     },
                     {
                         "class": "p-slider-handle",

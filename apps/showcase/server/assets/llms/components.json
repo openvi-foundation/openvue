@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "generatedAt": "2026-11-24",
+  "generatedAt": "2026-12-27",
   "components": [
     {
       "name": "accordion",
@@ -19846,7 +19846,7 @@
         {
           "id": "virtualscroll",
           "label": "Virtual Scroll",
-          "description": "VirtualScroller is used to render a long list of options efficiently like 100K records in this demo. The configuration is done with virtualScrollerOptions property, refer to the VirtualScroller for more information about the available options as it is used internally by Listbox. With many options or a large selection, give Listbox a fast way to compare values: bind primitive values with optionValue , or set dataKey to a unique field when v-model holds objects. Without either, each option is compared to every selected object by deep equality, which slows down as the selection grows.",
+          "description": "VirtualScroller is used to render a long list of options efficiently like 100K records in this demo. The configuration is done with virtualScrollerOptions property, refer to the VirtualScroller for more information about the available options as it is used internally by Listbox. With many options or a large selection, give Listbox a fast way to compare values: bind primitive values with optionValue , or set dataKey to a unique field when v-model holds objects. Without either, objects are compared by deep equality. Listbox then only compares an option with the selected objects whose top-level fields hold the same values, which stays fast as long as those fields tell the objects apart, such as an id.",
           "examples": {
             "basic": "<Listbox v-model=\"selectedItem\" :options=\"items\" optionLabel=\"label\" optionValue=\"value\"\n    :virtualScrollerOptions=\"{ itemSize: 38 }\" class=\"w-full md:w-56\" listStyle=\"height:250px\" striped />",
             "options": "<template>\n    <div class=\"card flex justify-center\">\n        <Listbox v-model=\"selectedItem\" :options=\"items\" optionLabel=\"label\" optionValue=\"value\"\n            :virtualScrollerOptions=\"{ itemSize: 38 }\" class=\"w-full md:w-56\" listStyle=\"height:250px\" striped />\n    </div>\n</template>\n\n<script>\nexport default {\n    data() {\n        return {\n            selectedItem: null,\n            items: Array.from({ length: 100000 }, (_, i) => ({ label: \\`Item #\\${i}\\`, value: i }))\n        };\n    }\n};\n<\\/script>",
@@ -22879,7 +22879,7 @@
         {
           "id": "basic",
           "label": "Basic",
-          "description": "OrderList requires an array as its value bound with the v-model directive and option template for its content.",
+          "description": "OrderList requires an array as its value bound with the v-model directive and option template for its content. Set dataKey to a unique field of the items, such as id , so that items are matched by that field, which is also the fastest way to compare them in a large list. Without it, items are matched by deep equality, so an equal copy of an item in v-model:selection also shows as selected. The move buttons only move the items themselves, not their copies.",
           "examples": {
             "basic": "<OrderList v-model=\"products\" dataKey=\"id\" breakpoint=\"575px\" pt:pcListbox:root=\"w-full sm:w-56\">\n    <template #option=\"{ option }\">\n        {{ option.name }}\n    </template>\n</OrderList>",
             "options": "<template>\n    <div class=\"card sm:flex sm:justify-center\">\n        <OrderList v-model=\"products\" dataKey=\"id\" breakpoint=\"575px\" pt:pcListbox:root=\"w-full sm:w-56\">\n            <template #option=\"{ option }\">\n                {{ option.name }}\n            </template>\n        </OrderList>\n    </div>\n</template>\n\n<script>\nimport { ProductService } from '@/service/ProductService'\nexport default {\n    data() {\n        return {\n            products: null\n        }\n    },\n    mounted() {\n        ProductService.getProductsSmall().then((data) => (this.products = data));\n    }\n};\n<\\/script>",
@@ -26250,7 +26250,7 @@
         {
           "id": "basic",
           "label": "Basic",
-          "description": "PickList requires a multidimensional array as its value bound with the v-model directive and a template for its content that gets the option instance and the index via slotProps.",
+          "description": "PickList requires a multidimensional array as its value bound with the v-model directive and a template for its content that gets the option instance and the index via slotProps. Set dataKey to a unique field of the items, such as id , so that items are matched by that field, which is also the fastest way to compare them in a large list. Without it, items are matched by deep equality, so an equal copy of an item in v-model:selection also shows as selected. The move and transfer buttons only move the items themselves, not their copies.",
           "examples": {
             "basic": "<PickList v-model=\"products\" dataKey=\"id\" breakpoint=\"1400px\">\n    <template #option=\"{ option  }\">\n        {{ option.name }}\n    </template>\n</PickList>",
             "options": "<template>\n    <div class=\"card\">\n        <PickList v-model=\"products\" dataKey=\"id\" breakpoint=\"1400px\">\n            <template #option=\"{ option  }\">\n                {{ option.name }}\n            </template>\n        </PickList>\n    </div>\n</template>\n\n<script>\nimport { ProductService } from '@/service/ProductService'\nexport default {\n    data() {\n        return {\n            products: null\n        }\n    },\n    mounted() {\n        ProductService.getProductsSmall().then((data) => (this.products = [data, []]));\n    }\n};\n<\\/script>",
@@ -29747,7 +29747,7 @@
         {
           "id": "accessibility",
           "label": "Accessibility",
-          "description": "Screen Reader Slider element component uses slider role on the handle in addition to the aria-orientation , aria-valuemin , aria-valuemax and aria-valuenow attributes. Value to describe the component can be defined using aria-labelledby and aria-label props. Keyboard Support Key Function tab Moves focus to the slider. left arrow up arrow Decrements the value. right arrow down arrow Increments the value. home Set the minimum value. end Set the maximum value. page up Increments the value by 10 steps. page down Decrements the value by 10 steps.",
+          "description": "Screen Reader Slider element component uses slider role on the handle in addition to the aria-orientation , aria-valuemin , aria-valuemax and aria-valuenow attributes. Value to describe the component can be defined using aria-labelledby and aria-label props. Keyboard Support Key Function tab Moves focus to the slider. right arrow up arrow Increments the value. left arrow down arrow Decrements the value. home Set the minimum value. end Set the maximum value. page up Increments the value by 10 steps. page down Decrements the value by 10 steps. The arrow keys along the slider move the handle the way they point. Left and right arrows are swapped in RTL, and the arrows along the slider are swapped when inverted is present.",
           "examples": {
             "basic": "<span id=\"label_number\">Number</span>\n<Slider aria-labelledby=\"label_number\" />\n\n<Slider aria-label=\"Number\" />"
           }
@@ -29801,6 +29801,16 @@
           }
         },
         {
+          "id": "inverted",
+          "label": "Inverted",
+          "description": "When inverted is present, the maximum value is placed at the start of the slider and the minimum value at the end.",
+          "examples": {
+            "basic": "<Slider v-model=\"value\" inverted class=\"w-56\" />\n<Slider v-model=\"value\" inverted orientation=\"vertical\" class=\"h-56\" />",
+            "options": "<template>\n    <div class=\"card flex flex-wrap justify-center items-center gap-12\">\n        <Slider v-model=\"value\" inverted class=\"w-56\" />\n        <Slider v-model=\"value\" inverted orientation=\"vertical\" class=\"h-56\" />\n    </div>\n</template>\n\n<script>\nexport default {\n    data() {\n        return {\n            value: 30\n        }\n    }\n};\n<\\/script>",
+            "composition": "<template>\n    <div class=\"card flex flex-wrap justify-center items-center gap-12\">\n        <Slider v-model=\"value\" inverted class=\"w-56\" />\n        <Slider v-model=\"value\" inverted orientation=\"vertical\" class=\"h-56\" />\n    </div>\n</template>\n\n<script setup>\nimport { ref } from 'vue';\n\nconst value = ref(30);\n<\\/script>"
+          }
+        },
+        {
           "id": "range",
           "label": "Range",
           "description": "When range property is present, slider provides two handles to define two values. In range mode, value should be an array instead of a single value.",
@@ -29818,6 +29828,16 @@
             "basic": "<Slider v-model=\"value\" :step=\"20\" class=\"w-56\" />",
             "options": "<template>\n    <div class=\"card flex justify-center\">\n        <Slider v-model=\"value\" :step=\"20\" class=\"w-56\" />\n    </div>\n</template>\n\n<script>\nexport default {\n    data() {\n        return {\n            value: 20\n        }\n    }\n};\n<\\/script>",
             "composition": "<template>\n    <div class=\"card flex justify-center\">\n        <Slider v-model=\"value\" :step=\"20\" class=\"w-56\" />\n    </div>\n</template>\n\n<script setup>\nimport { ref } from 'vue';\n\nconst value = ref(20);\n<\\/script>"
+          }
+        },
+        {
+          "id": "ticks",
+          "label": "Ticks",
+          "description": "When ticks is present, a tick mark is displayed at every step so the possible values are visible. If the steps are too close together to tell apart, for example 100 steps on a narrow slider, no ticks are drawn.",
+          "examples": {
+            "basic": "<Slider v-model=\"value\" :step=\"10\" ticks class=\"w-56\" />\n<Slider v-model=\"range\" :step=\"20\" ticks range class=\"w-56\" />",
+            "options": "<template>\n    <div class=\"card flex flex-wrap justify-center items-center gap-12\">\n        <Slider v-model=\"value\" :step=\"10\" ticks class=\"w-56\" />\n        <Slider v-model=\"range\" :step=\"20\" ticks range class=\"w-56\" />\n    </div>\n</template>\n\n<script>\nexport default {\n    data() {\n        return {\n            value: 30,\n            range: [20, 60]\n        }\n    }\n};\n<\\/script>",
+            "composition": "<template>\n    <div class=\"card flex flex-wrap justify-center items-center gap-12\">\n        <Slider v-model=\"value\" :step=\"10\" ticks class=\"w-56\" />\n        <Slider v-model=\"range\" :step=\"20\" ticks range class=\"w-56\" />\n    </div>\n</template>\n\n<script setup>\nimport { ref } from 'vue';\n\nconst value = ref(30);\nconst range = ref([20, 60]);\n<\\/script>"
           }
         },
         {
@@ -29870,6 +29890,12 @@
             "description": "Orientation of the slider."
           },
           {
+            "name": "inverted",
+            "type": "boolean",
+            "default": "false",
+            "description": "Places the maximum value at the start of the slider and the minimum value at the end."
+          },
+          {
             "name": "step",
             "type": "number",
             "default": "1",
@@ -29880,6 +29906,12 @@
             "type": "boolean",
             "default": "false",
             "description": "When speficed, allows two boundary values to be picked."
+          },
+          {
+            "name": "ticks",
+            "type": "boolean",
+            "default": "false",
+            "description": "When present, a tick mark is displayed at every step. Ticks are hidden when the steps are too close together to tell apart."
           },
           {
             "name": "invalid",
@@ -29956,6 +29988,16 @@
             "description": "Used to pass attributes to the range's DOM element."
           },
           {
+            "name": "ticks",
+            "type": "SliderPassThroughOptionType",
+            "description": "Used to pass attributes to the ticks' DOM element."
+          },
+          {
+            "name": "tick",
+            "type": "SliderPassThroughOptionType",
+            "description": "Used to pass attributes to the tick's DOM element."
+          },
+          {
             "name": "handle",
             "type": "SliderPassThroughOptionType",
             "description": "Used to pass attributes to the handle's DOM element."
@@ -29984,6 +30026,14 @@
           {
             "class": "p-slider-range",
             "description": "Class name of the range element"
+          },
+          {
+            "class": "p-slider-ticks",
+            "description": "Class name of the ticks element"
+          },
+          {
+            "class": "p-slider-tick",
+            "description": "Class name of the tick element"
           },
           {
             "class": "p-slider-handle",
@@ -40115,6 +40165,12 @@
           "id": "unreleased",
           "label": "Unreleased",
           "description": "",
+          "examples": null
+        },
+        {
+          "id": "1.3.0",
+          "label": "1.3.0 - 2026-12-27",
+          "description": "### Added\n\n- Added `inverted` prop to `Slider` that places the maximum value at the start and the minimum value at the end. ([#726](https://github.com/openvi-foundation/openvue/issues/726))\n- Added `ticks` prop to `Slider` that shows a tick mark at every step. ([#634](https://github.com/openvi-foundation/openvue/issues/634))\n\n### Changed\n\n- `DataTable` header checkbox for a `selectionMode=\"multiple\"` column now follows the same rule as the row checkboxes. With `dataKey`, rows are matched by their `dataKey` value, compared as strings, even with `compareSelectionBy=\"equals\"`. Without `dataKey`, clicking a row or its checkbox no longer picks up in-place changes (for example with `push`) to a `shallowRef` or `markRaw` selection array. Replace the array instead: `selected.value = [...selected.value, item]`. Arrays in a `ref` or `reactive` are not affected. ([#729](https://github.com/openvi-foundation/openvue/issues/729))\n- The Nide preset has clearer borders, hover and focus styles, and 14px text in more components. It comes from `@openuxkit/themes` 1.3.1.\n\n### Fixed\n\n- `Tooltip` no longer keeps the old hover or focus listeners when its `event` argument or modifiers change. Before, after switching from `hover` to `focus` it still opened on hover, and moving the mouse away closed it while the element had focus. ([#608](https://github.com/openvi-foundation/openvue/issues/608))\n- `Button` stays disabled while `loading` is `true` even when `disabled` is explicitly set to `false`. ([#249](https://github.com/openvi-foundation/openvue/issues/249))\n- `MultiSelect`, `TreeSelect` and `Tree` open faster with many options or nodes. ([#297](https://github.com/openvi-foundation/openvue/issues/297))\n- `InputNumber` keyboard shortcuts for select all, copy, cut and paste now work in Safari, cut removes the selected text, and pasting a formatted number such as `1,234` works. ([#65](https://github.com/openvi-foundation/openvue/issues/65))\n- `PanelMenu` no longer keeps an item highlighted after you click it and move the mouse away. The focus highlight now shows only when you use the keyboard. ([#66](https://github.com/openvi-foundation/openvue/issues/66))\n- `Slider` left and right arrow keys now move the handle the way they point in RTL. ([#726](https://github.com/openvi-foundation/openvue/issues/726))\n- A disabled `Slider` can no longer be focused with Tab or changed with the keyboard. ([#744](https://github.com/openvi-foundation/openvue/issues/744))\n- `AutoComplete` with `forceSelection` selects only the option you click. Before, when the typed text matched another option's label, e.g. \"Berlin\" while clicking \"Berlin 2\", that option was selected first and both emitted `update:modelValue` and `option-select`. ([#600](https://github.com/openvi-foundation/openvue/issues/600))\n- `Select` keeps showing the selected option when you type a filter that hides it. Before, the placeholder was shown until the filter was cleared. ([#584](https://github.com/openvi-foundation/openvue/issues/584))\n- `OrderList`, `PickList` and `Listbox` with `multiple` are no longer slow with many selected objects and no `dataKey`. ([#730](https://github.com/openvi-foundation/openvue/issues/730))\n- `TreeSelect` with a preselected value now expands only the parents of the selected node. Before, it could also expand sibling branches that come before it. ([#750](https://github.com/openvi-foundation/openvue/issues/750))\n- `DataTable` with a `selectionMode=\"multiple\"` column stays fast with many selected rows. If selected rows are copies, such as rows loaded again from a server, set `dataKey` to get the speedup. With `dataKey`, row checkboxes also update when you change a `ref` or `reactive` selection array in place. ([#729](https://github.com/openvi-foundation/openvue/issues/729))\n- Showcase: dark mode covers the whole page when `<html>` has other classes, such as ones a browser extension adds. Before, only the components turned dark. ([#756](https://github.com/openvi-foundation/openvue/pull/756))\n- OpenVolt: the CSS variables example in the Vite and Nuxt setup docs suggests `:root.app-dark` for dark mode. Before, it suggested `:root[class=\"app-dark\"]`, which stops matching when `<html>` has other classes. ([#758](https://github.com/openvi-foundation/openvue/pull/758))\n- `ColorPicker` now shows the right color for 3-digit hex values such as `fff`. Before, `fff` was shown as blue. ([#288](https://github.com/openvi-foundation/openvue/issues/288))\n- `AutoComplete` now moves to the first suggestion when you press an arrow key while composing text with an IME, such as Korean. Before, the highlight was cleared right away. ([#361](https://github.com/openvi-foundation/openvue/issues/361))",
           "examples": null
         },
         {

@@ -2,7 +2,7 @@
 
 CLI that adds [OpenVolt](https://github.com/openvi-foundation/openvue/tree/master/apps/volt) components to your project. OpenVolt components are OpenVue components in unstyled mode, styled with Tailwind CSS. You copy them into your codebase and own the files from then on.
 
-The component files ship inside this package. `openvolt-vue@1.2.0` always adds the OpenVolt files that match `openvue@1.2.0`, and nothing is downloaded when it runs, so it works offline and needs no git.
+The component files ship inside this package. `openvolt-vue@1.3.0` always adds the OpenVolt files that match `openvue@1.3.0`, and nothing is downloaded when it runs, so it works offline and needs no git.
 
 OpenVue and OpenVolt are not affiliated with PrimeTek or PrimeUI.
 

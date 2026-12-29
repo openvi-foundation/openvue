@@ -68,8 +68,12 @@ export default {
         this.initializePanels();
     },
     watch: {
-        panelSizeConfig() {
-            this.initializePanels();
+        panelSizeConfig: {
+            handler() {
+                this.initializePanels();
+            },
+            // initializePanels reads the panel elements, so added or removed panels must be patched first
+            flush: 'post'
         }
     },
     beforeUnmount() {
