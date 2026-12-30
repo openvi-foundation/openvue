@@ -156,15 +156,12 @@ export default {
             }
 
             if (this.blockScroll) {
-                blockBodyScroll();
+                blockBodyScroll(this);
             }
         },
         disableDocumentSettings() {
             this.unbindOutsideClickListener();
-
-            if (this.blockScroll) {
-                unblockBodyScroll();
-            }
+            unblockBodyScroll(this);
         },
         onKeydown(event) {
             if (event.code === 'Escape' && this.closeOnEscape) {

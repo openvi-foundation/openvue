@@ -12,6 +12,7 @@ All packages in this repository are released together under a single version.
 
 - `@openvue/themes`: `definePreset()` now infers theme overrides for Aura, Lara, Material, Nide, and Nora. TypeScript may flag misspelled tokens or incorrect values that it previously accepted. ([#763](https://github.com/openvi-foundation/openvue/pull/763))
 - `Splitter` no longer throws when a `SplitterPanel` is added after mount, for example with `v-if`, and the panels get the right size when one is added or removed. ([#698](https://github.com/openvi-foundation/openvue/issues/698))
+- The page behind an open modal `Dialog` no longer becomes scrollable when another overlay that blocks the scroll is closed or unmounted. This also applies to `Drawer`, full screen `Galleria`, `Image` preview and full screen `BlockUI`. ([#343](https://github.com/openvi-foundation/openvue/issues/343))
 
 ## [1.3.0] - 2026-12-27
 
