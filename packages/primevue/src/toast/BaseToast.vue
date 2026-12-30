@@ -26,6 +26,14 @@ export default {
             type: Object,
             default: null
         },
+        stacked: {
+            type: Boolean,
+            default: false
+        },
+        visibleMessages: {
+            type: Number,
+            default: 3
+        },
         closeIcon: {
             type: String,
             default: undefined

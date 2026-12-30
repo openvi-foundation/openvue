@@ -8,10 +8,15 @@ All packages in this repository are released together under a single version.
 
 ## [Unreleased]
 
+### Added
+
+- Added `stacked` prop to `Toast` that piles messages up behind the newest one and spreads them into a list on hover or keyboard focus, pausing their `life` timers meanwhile. `visibleMessages` sets how many are shown, 3 by default. ([#765](https://github.com/openvi-foundation/openvue/issues/765))
+
 ### Fixed
 
 - `@openvue/themes`: `definePreset()` now infers theme overrides for Aura, Lara, Material, Nide, and Nora. TypeScript may flag misspelled tokens or incorrect values that it previously accepted. ([#763](https://github.com/openvi-foundation/openvue/pull/763))
 - `Splitter` no longer throws when a `SplitterPanel` is added after mount, for example with `v-if`, and the panels get the right size when one is added or removed. ([#698](https://github.com/openvi-foundation/openvue/issues/698))
+- `Toast` no longer loses its `z-index` when a message is added right after the last one is closed. Before, it could end up behind a dialog. ([#768](https://github.com/openvi-foundation/openvue/pull/768))
 
 ## [1.3.0] - 2026-12-27
 

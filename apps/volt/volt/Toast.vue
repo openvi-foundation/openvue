@@ -28,7 +28,11 @@ const theme = ref<ToastPassThroughOptions>({
     root: `w-96 rounded-md whitespace-pre-line break-words
         p-top-center:-translate-x-1/2 p-bottom-center:-translate-x-1/2
         p-center:min-w-[20vw] p-center:-translate-x-1/2 p-center:-translate-y-1/2`,
-    message: `mb-4 not-p-custom:border not-p-custom:backdrop-blur-sm dark:not-p-custom:backdrop-blur-md not-p-custom:rounded-md
+    message: `mb-4 p-stacked:transition-[translate,scale,height,opacity] p-stacked:duration-300 p-stacked:ease-out p-stacked:motion-reduce:transition-none
+        motion-safe:p-stacked:[&[data-p~=hidden]]:transition-[translate,scale,height,opacity,visibility]
+        p-stacked:[&>[data-pc-section=messagecontent]]:transition-opacity p-stacked:[&>[data-pc-section=messagecontent]]:duration-200 [&[data-p~=behind]>[data-pc-section=messagecontent]]:opacity-0
+        dark:p-stacked:p-info:bg-blue-950 dark:p-stacked:p-success:bg-green-950 dark:p-stacked:p-warn:bg-yellow-950 dark:p-stacked:p-error:bg-red-950
+        not-p-custom:border not-p-custom:backdrop-blur-sm dark:not-p-custom:backdrop-blur-md not-p-custom:rounded-md
         p-info:bg-blue-50/95 p-info:border-blue-200 p-info:text-blue-600 dark:p-info:bg-blue-500/15 dark:p-info:border-blue-700/35 dark:p-info:text-blue-500
         p-success:bg-green-50/95 p-success:border-green-200 p-success:text-green-600 dark:p-success:bg-green-500/15 dark:p-success:border-green-700/35 dark:p-success:text-green-500
         p-warn:bg-yellow-50/95 p-warn:border-yellow-200 p-warn:text-yellow-600 dark:p-warn:bg-yellow-500/15 dark:p-warn:border-yellow-700/35 dark:p-warn:text-yellow-500
@@ -52,12 +56,27 @@ const theme = ref<ToastPassThroughOptions>({
         p-secondary:hover:bg-surface-200 p-secondary:focus-visible:outline-surface-600 dark:p-secondary:hover:bg-surface-700 dark:p-secondary:focus-visible:outline-surface-300
         p-contrast:hover:bg-surface-800 p-contrast:focus-visible:outline-surface-50 dark:p-contrast:hover:bg-surface-100 dark:p-contrast:focus-visible:outline-surface-950`,
     closeIcon: `text-base w-4 h-4`,
-    transition: {
-        enterFromClass: 'opacity-0 translate-y-1/2',
-        enterActiveClass: 'transition-all duration-500',
-        leaveFromClass: 'max-h-[1000px]',
-        leaveActiveClass: 'transition-all duration-500',
-        leaveToClass: 'max-h-0 opacity-0 mb-0 overflow-hidden'
+    transition: ({ instance, props }) => {
+        if (instance.isStacked) {
+            // The position is set inline with `translate`, so the slide uses `transform`.
+            const edgeClass = props.position?.startsWith('bottom') ? 'opacity-0 [transform:translateY(100%)]' : 'opacity-0 [transform:translateY(-100%)]';
+            const activeClass = 'transition-[translate,scale,height,opacity,visibility,transform]! duration-300 motion-reduce:transition-none!';
+
+            return {
+                enterFromClass: edgeClass,
+                enterActiveClass: activeClass,
+                leaveActiveClass: `${activeClass} pointer-events-none`,
+                leaveToClass: edgeClass
+            };
+        }
+
+        return {
+            enterFromClass: 'opacity-0 translate-y-1/2',
+            enterActiveClass: 'transition-all duration-500',
+            leaveFromClass: 'max-h-[1000px]',
+            leaveActiveClass: 'transition-all duration-500',
+            leaveToClass: 'max-h-0 opacity-0 mb-0 overflow-hidden'
+        };
     }
 });
 </script>
