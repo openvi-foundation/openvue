@@ -347,8 +347,8 @@ export default {
 
                 this.resetFilterOnHide && (this.filterValue = null);
 
-                const activeElement = document.activeElement;
-                const focusMovedOut = activeElement && activeElement !== document.body && !this.$el.contains(activeElement) && !this.overlay?.contains(activeElement);
+                const activeElement = this.$el.getRootNode().activeElement ?? document.activeElement;
+                const focusMovedOut = activeElement && activeElement !== document.body && !activeElement.contains(this.$el) && !this.$el.contains(activeElement) && !this.overlay?.contains(activeElement);
 
                 isFocus && !focusMovedOut && focus(this.$refs.focusInput);
             };

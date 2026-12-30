@@ -344,6 +344,11 @@ export default {
         hide(isFocus) {
             const _hide = () => {
                 this.$emit('before-hide');
+
+                const activeElement = this.$el.getRootNode().activeElement ?? document.activeElement;
+                const focusMovedOut = activeElement && activeElement !== document.body && !activeElement.contains(this.$el) && !this.$el.contains(activeElement) && !this.overlay?.contains(activeElement);
+
+                isFocus = isFocus && !focusMovedOut;
                 this.dirty = isFocus;
                 this.overlayVisible = false;
                 this.clicked = false;

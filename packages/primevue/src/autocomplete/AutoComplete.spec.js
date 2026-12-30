@@ -726,3 +726,60 @@ describe('AutoComplete.vue selection', () => {
         });
     });
 });
+
+describe('focus after the overlay hides', () => {
+    let wrapper;
+    let nextInput;
+
+    beforeEach(async () => {
+        vi.useFakeTimers();
+        nextInput = document.createElement('input');
+        document.body.appendChild(nextInput);
+        wrapper = mount(AutoComplete, {
+            attachTo: document.body,
+            global: {
+                plugins: [PrimeVue]
+            },
+            props: { suggestions: cityNames(), completeOnFocus: true }
+        });
+
+        wrapper.find('input').element.focus();
+        await openOverlay(wrapper);
+    });
+
+    afterEach(() => {
+        wrapper.unmount();
+        nextInput.remove();
+        vi.useRealTimers();
+    });
+
+    it('should leave focus on the next element when Tab selects an option', async () => {
+        const input = wrapper.find('input');
+
+        await input.trigger('keydown', { code: 'ArrowDown' });
+        await input.trigger('keydown', { code: 'Tab' });
+        nextInput.focus();
+        vi.runAllTimers();
+
+        expect(wrapper.emitted('update:modelValue')[0]).toEqual(['New York']);
+        expect(document.activeElement).toBe(nextInput);
+
+        // completeOnFocus searches again when the user comes back
+        const searches = wrapper.emitted('complete').length;
+
+        input.element.focus();
+        vi.runAllTimers();
+
+        expect(wrapper.emitted('complete')).toHaveLength(searches + 1);
+    });
+
+    it('should return focus to the input when Escape closes the overlay', async () => {
+        const input = wrapper.find('input');
+
+        input.element.blur();
+        await input.trigger('keydown', { code: 'Escape' });
+        vi.runAllTimers();
+
+        expect(document.activeElement).toBe(input.element);
+    });
+});

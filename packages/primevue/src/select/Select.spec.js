@@ -515,9 +515,9 @@ describe('focus after the overlay hides', () => {
     let wrapper;
     let nextInput;
 
-    const mountOpen = async (props) => {
+    const mountOpen = async (props, attachTo = document.body) => {
         wrapper = mount(Select, {
-            attachTo: document.body,
+            attachTo,
             global: {
                 plugins: [PrimeVue]
             },
@@ -566,5 +566,21 @@ describe('focus after the overlay hides', () => {
         vi.runAllTimers();
 
         expect(document.activeElement).toBe(wrapper.vm.$refs.focusInput);
+    });
+
+    it('should return focus to the combobox when focus is on an element that contains the component', async () => {
+        const parent = document.createElement('div');
+
+        parent.tabIndex = -1;
+        document.body.appendChild(parent);
+        await mountOpen({}, parent);
+
+        parent.focus();
+        await wrapper.trigger('click');
+        vi.runAllTimers();
+
+        expect(wrapper.vm.overlayVisible).toBe(false);
+        expect(document.activeElement).toBe(wrapper.vm.$refs.focusInput);
+        parent.remove();
     });
 });
