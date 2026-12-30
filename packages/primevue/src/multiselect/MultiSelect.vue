@@ -229,7 +229,7 @@ import { absolutePosition, addStyle, findSingle, focus, getFirstFocusableElement
 import { equals, findLastIndex, isEmpty, isNotEmpty, isPrintableCharacter, resolveFieldData } from '@openuxkit/utils/object';
 import { ZIndex } from '@openuxkit/utils/zindex';
 import { FilterService } from '@openvue/core/api';
-import { ConnectedOverlayScrollHandler, OverlayRegistry } from '@openvue/core/utils';
+import { ConnectedOverlayScrollHandler, OverlayRegistry, hasFocusMovedAway } from '@openvue/core/utils';
 import CheckIcon from '@openvue/icons/check';
 import ChevronDownIcon from '@openvue/icons/chevrondown';
 import SearchIcon from '@openvue/icons/search';
@@ -368,10 +368,7 @@ export default {
 
                 this.resetFilterOnHide && (this.filterValue = null);
 
-                const activeElement = this.$el.getRootNode().activeElement ?? document.activeElement;
-                const focusMovedOut = activeElement && activeElement !== document.body && !activeElement.contains(this.$el) && !this.$el.contains(activeElement) && !this.overlay?.contains(activeElement);
-
-                isFocus && !focusMovedOut && focus(this.$refs.focusInput);
+                isFocus && !hasFocusMovedAway(this.$el, this.overlay) && focus(this.$refs.focusInput);
             };
 
             setTimeout(() => {

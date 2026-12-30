@@ -215,7 +215,7 @@ import { cn } from '@openuxkit/utils';
 import { absolutePosition, addStyle, findSingle, focus, getOuterWidth, isTouchDevice, relativePosition } from '@openuxkit/utils/dom';
 import { equals, findLastIndex, isEmpty, isNotEmpty, resolveFieldData } from '@openuxkit/utils/object';
 import { ZIndex } from '@openuxkit/utils/zindex';
-import { ConnectedOverlayScrollHandler, OverlayRegistry } from '@openvue/core/utils';
+import { ConnectedOverlayScrollHandler, OverlayRegistry, hasFocusMovedAway } from '@openvue/core/utils';
 import ChevronDownIcon from '@openvue/icons/chevrondown';
 import SpinnerIcon from '@openvue/icons/spinner';
 import TimesIcon from '@openvue/icons/times';
@@ -345,10 +345,7 @@ export default {
             const _hide = () => {
                 this.$emit('before-hide');
 
-                const activeElement = this.$el.getRootNode().activeElement ?? document.activeElement;
-                const focusMovedOut = activeElement && activeElement !== document.body && !activeElement.contains(this.$el) && !this.$el.contains(activeElement) && !this.overlay?.contains(activeElement);
-
-                isFocus = isFocus && !focusMovedOut;
+                isFocus = isFocus && !hasFocusMovedAway(this.$el, this.overlay);
                 this.dirty = isFocus;
                 this.overlayVisible = false;
                 this.clicked = false;

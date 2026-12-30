@@ -96,7 +96,7 @@
 import { absolutePosition, addStyle, findSingle, focus, getOuterWidth, isTouchDevice, relativePosition } from '@openuxkit/utils/dom';
 import { equals, findLastIndex, isEmpty, isNotEmpty, isPrintableCharacter, isString, resolveFieldData } from '@openuxkit/utils/object';
 import { ZIndex } from '@openuxkit/utils/zindex';
-import { ConnectedOverlayScrollHandler, OverlayRegistry } from '@openvue/core/utils';
+import { ConnectedOverlayScrollHandler, OverlayRegistry, hasFocusMovedAway } from '@openvue/core/utils';
 import AngleRightIcon from '@openvue/icons/angleright';
 import ChevronDownIcon from '@openvue/icons/chevrondown';
 import SpinnerIcon from '@openvue/icons/spinner';
@@ -210,10 +210,7 @@ export default {
                 this.activeOptionPath = [];
                 this.focusedOptionInfo = { index: -1, level: 0, parentKey: '' };
 
-                const activeElement = this.$el.getRootNode().activeElement ?? document.activeElement;
-                const focusMovedOut = activeElement && activeElement !== document.body && !activeElement.contains(this.$el) && !this.$el.contains(activeElement) && !this.overlay?.contains(activeElement);
-
-                isFocus && !focusMovedOut && focus(this.$refs.focusInput);
+                isFocus && !hasFocusMovedAway(this.$el, this.overlay) && focus(this.$refs.focusInput);
             };
 
             setTimeout(() => {
