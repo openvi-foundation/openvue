@@ -164,7 +164,10 @@ export default {
             if (this.mobileActive) {
                 this.mobileActive = false;
                 setTimeout(() => {
-                    focus(this.$refs.menubutton, { preventScroll: true });
+                    const activeElement = this.$el.getRootNode().activeElement ?? document.activeElement;
+                    const focusMovedOut = activeElement && activeElement !== document.body && !activeElement.contains(this.$el) && !this.$el.contains(activeElement);
+
+                    !focusMovedOut && focus(this.$refs.menubutton, { preventScroll: true });
                 }, 1);
             }
 

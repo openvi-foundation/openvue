@@ -208,7 +208,11 @@ export default {
         hide() {
             this.$emit('before-hide');
             this.overlayVisible = false;
-            this.$refs.focusInput.focus();
+
+            const activeElement = this.$el.getRootNode().activeElement ?? document.activeElement;
+            const focusMovedOut = activeElement && activeElement !== document.body && !activeElement.contains(this.$el) && !this.$el.contains(activeElement) && !this.overlay?.contains(activeElement);
+
+            !focusMovedOut && this.$refs.focusInput.focus();
         },
         onFocus(event) {
             this.focused = true;
