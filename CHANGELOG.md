@@ -12,6 +12,8 @@ All packages in this repository are released together under a single version.
 
 - `@openvue/themes`: `definePreset()` now infers theme overrides for Aura, Lara, Material, Nide, and Nora. TypeScript may flag misspelled tokens or incorrect values that it previously accepted. ([#763](https://github.com/openvi-foundation/openvue/pull/763))
 - `Splitter` no longer throws when a `SplitterPanel` is added after mount, for example with `v-if`, and the panels get the right size when one is added or removed. ([#698](https://github.com/openvi-foundation/openvue/issues/698))
+- `Select`, `MultiSelect`, `CascadeSelect` and `AutoComplete` no longer take focus back after it has moved to another element. Before, picking a `Select` or `AutoComplete` option with Tab moved focus to the next element and then back to the component. Escape and Enter still return focus to the component. ([#96](https://github.com/openvi-foundation/openvue/issues/96))
+- `TreeSelect` no longer takes focus back when you close it by clicking another input. The mobile menu of `Menubar` and `MegaMenu` no longer takes focus back to the menu button when you leave it with Tab or by clicking another element.
 
 ## [1.3.0] - 2026-12-27
 
