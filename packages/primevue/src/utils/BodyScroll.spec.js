@@ -1,6 +1,7 @@
 import { enableAutoUnmount, mount } from '@vue/test-utils';
 import PrimeVue from 'openvue/config';
 import { blockBodyScroll, unblockBodyScroll } from 'openvue/utils';
+import { nextTick } from 'vue';
 import BlockUI from '../blockui/BlockUI.vue';
 import Dialog from '../dialog/Dialog.vue';
 import Drawer from '../drawer/Drawer.vue';
@@ -88,6 +89,18 @@ describe('body scroll', () => {
         expect(isBlocked()).toBe(true);
 
         image.unmount();
+        expect(isBlocked()).toBe(false);
+    });
+
+    it('is released when a Drawer is unmounted while it is still opening', async () => {
+        const drawer = mount(Drawer, { global: { plugins: [PrimeVue], stubs: { teleport: false, transition: false } }, attachTo: document.body, props: { visible: true, blockScroll: true } });
+
+        await nextTick();
+        expect(document.querySelector('.p-drawer-enter-active')).not.toBeNull();
+
+        // Vue still calls the after-enter hook once the animation would have ended
+        drawer.unmount();
+        await settle();
         expect(isBlocked()).toBe(false);
     });
 

@@ -101,6 +101,11 @@ export default {
             }
         },
         onAfterEnter() {
+            // Vue also calls this when the drawer was unmounted during its enter transition
+            if (!this.container) {
+                return;
+            }
+
             this.enableDocumentSettings();
             this.$emit('after-show');
         },
