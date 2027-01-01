@@ -1,28 +1,78 @@
-/* The page's close: a centred statement and the two actions, nothing else. The footer follows directly. */
 .landing-community {
-    padding-top: 2rem;
+    border-top: 1px solid var(--border-color);
 
-    .community-content {
+    .community-list {
         display: flex;
         flex-direction: column;
-        align-items: center;
-        max-width: 44rem;
-        margin: 0 auto;
-        text-align: center;
+        gap: 2.5rem;
+        margin: 0;
     }
 
-    .community-actions {
+    dt {
+        margin-bottom: 1rem;
+        font-size: 1.0625rem;
+        font-weight: 600;
+        color: var(--high-contrast-text-color);
+    }
+
+    dd {
         display: flex;
         flex-wrap: wrap;
-        justify-content: center;
-        gap: 0.75rem;
-        margin-top: 2rem;
+        margin: 0;
+
+        a {
+            border-radius: 50%;
+            @include focus-visible();
+        }
     }
 
-    @media screen and (max-width: 639px) {
-        .community-actions {
-            gap: 0.5rem;
-            margin-top: 1.5rem;
+    img {
+        display: block;
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: 50%;
+        background: var(--hover-background);
+    }
+
+    .community-maintainers {
+        gap: 1.25rem 2.5rem;
+
+        a {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.75rem;
+            border-radius: 6px;
+            line-height: 1.4;
+
+            &:hover .community-name {
+                text-decoration: underline;
+                text-underline-offset: 4px;
+            }
         }
+    }
+
+    .community-name,
+    .community-username {
+        display: block;
+    }
+
+    .community-name {
+        font-weight: 600;
+        color: var(--text-color);
+    }
+
+    .community-username {
+        color: var(--text-secondary-color);
+    }
+
+    .community-contributors {
+        gap: 0.5rem;
+    }
+
+    .community-links {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 2rem;
+        margin-top: 1.5rem;
     }
 }

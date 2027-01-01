@@ -1,17 +1,11 @@
 <template>
     <DocSectionText v-bind="$attrs" />
-
-    <!-- Answers render with v-show, so every question and answer is in the server HTML and matches the FAQPage JSON-LD. -->
-    <Accordion :value="['0']" multiple class="alt-faq" @click="onClick">
-        <AccordionPanel v-for="(entry, index) in faqEntries" :key="entry.question" :value="String(index)">
-            <AccordionHeader>
-                <span class="alt-faq-question">{{ entry.question }}</span>
-            </AccordionHeader>
-            <AccordionContent>
-                <p class="alt-faq-answer" v-html="entry.answer"></p>
-            </AccordionContent>
-        </AccordionPanel>
-    </Accordion>
+    <div class="doc-section-description" @click="onClick">
+        <template v-for="entry of faqEntries" :key="entry.question">
+            <h3>{{ entry.question }}</h3>
+            <p v-html="entry.answer"></p>
+        </template>
+    </div>
 </template>
 
 <script>
@@ -29,7 +23,7 @@ export default {
         onClick(event) {
             const link = event.target.closest('a[href^="/"]');
 
-            if (link) {
+            if (link && !event.metaKey && !event.ctrlKey && !event.shiftKey) {
                 event.preventDefault();
                 this.$router.push(link.getAttribute('href'));
             }

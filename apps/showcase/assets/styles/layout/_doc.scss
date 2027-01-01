@@ -102,16 +102,11 @@
     min-width: 0;
     max-width: var(--docs-measure);
 
-    /* Each documented section opens on a hairline, so a long component page scans as a list of parts. */
     > section:not(.components-category) {
-        padding-block: 2.5rem 2rem;
+        padding-block: 1rem 0;
 
         + section {
-            border-top: 1px solid var(--border-color);
-        }
-
-        &:first-of-type {
-            padding-top: 1rem;
+            padding-top: 4rem;
         }
     }
 }
@@ -191,7 +186,7 @@
     p {
         font-size: 1.125rem;
         line-height: 1.6;
-        max-width: 48rem;
+        max-width: var(--docs-text-measure);
         color: var(--text-secondary-color);
         margin: 0;
 
@@ -235,13 +230,18 @@
     letter-spacing: -0.012em;
 
     &:is(h2) {
-        font-size: 1.5rem;
-        margin-bottom: 0.875rem;
+        font-size: 1.75rem;
+        margin-bottom: 1rem;
     }
 
     &:is(h3) {
+        font-size: 1.375rem;
+        margin-top: 2.5rem;
+    }
+
+    &:is(h4) {
         font-size: 1.1875rem;
-        margin-top: 2.25rem;
+        margin-top: 2rem;
     }
     scroll-margin-top: calc(var(--topbar-height) + 2.5rem);
 
@@ -277,8 +277,18 @@
 }
 
 .doc-section-description {
+    >p,
+    >ul,
+    >ol {
+        max-width: var(--docs-text-measure);
+    }
+
+    >h3 {
+        margin-top: 2rem;
+    }
+
     >p {
-        font-size: 1.125rem;
+        font-size: 1.1429rem;
         line-height: 1.7;
 
         i {
@@ -291,7 +301,8 @@
     }
 
     li {
-        font-size: 1.125rem;
+        font-size: 1.1429rem;
+        line-height: 1.7;
 
         i {
             @include mark();

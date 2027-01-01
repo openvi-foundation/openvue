@@ -2,11 +2,12 @@
     <div :ref="containerRef" class="layout-topbar">
         <div class="layout-topbar-inner">
             <div class="layout-topbar-logo-container">
-                <OpenVueNuxtLink to="/" class="layout-topbar-logo" aria-label="OpenVue logo">
-                    <img src="/open_vue_logo.svg" alt="OpenVue" width="66" height="31" />
+                <OpenVueNuxtLink to="/" class="layout-topbar-logo" aria-label="OpenVue home">
+                    <img src="/open_vue_logo.svg" alt="" width="66" height="31" />
+                    <span class="layout-topbar-name">OpenVue</span>
                 </OpenVueNuxtLink>
-                <OpenVueNuxtLink to="/" class="layout-topbar-icon" aria-label="OpenVue logo">
-                    <img src="/open_vue_logo.svg" alt="OpenVue" width="53" height="25" />
+                <OpenVueNuxtLink to="/" class="layout-topbar-icon" aria-label="OpenVue home">
+                    <img src="/open_vue_logo.svg" alt="" width="53" height="25" />
                 </OpenVueNuxtLink>
             </div>
 
@@ -27,7 +28,7 @@
                     <button type="button" class="topbar-item search-item" aria-label="Search" @click="openSearch">
                         <i class="pi pi-search"></i>
                         <span class="search-item-label">Search</span>
-                        <span class="search-item-hint" aria-hidden="true">⌘K</span>
+                        <span class="search-item-hint" aria-hidden="true">{{ searchHint }}</span>
                     </button>
                 </li>
                 <li>
@@ -38,7 +39,7 @@
                     </a>
                 </li>
                 <li>
-                    <button type="button" class="topbar-item" @click="toggleDarkMode">
+                    <button type="button" class="topbar-item" :aria-label="$appState.darkTheme ? 'Switch to light mode' : 'Switch to dark mode'" @click="toggleDarkMode">
                         <i :class="['pi', { 'pi-moon': $appState.darkTheme, 'pi-sun': !$appState.darkTheme }]"></i>
                     </button>
                 </li>
@@ -111,11 +112,14 @@ export default {
                 { label: 'Templates', href: 'https://deni.openvue.dev/', icon: 'pi pi-desktop' },
                 { label: 'OpenVolt', href: 'https://openvolt.openvue.dev/', icon: 'pi pi-bolt' }
             ],
+            searchHint: '⌘K',
             mobileMenuActive: false
         };
     },
     desktopQuery: null,
     mounted() {
+        if (!/Mac|iPhone|iPad/.test(navigator.platform)) this.searchHint = 'Ctrl K';
+
         this.bindScrollListener();
 
         this.desktopQuery = window.matchMedia('(min-width: 1024px)');

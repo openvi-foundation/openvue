@@ -7,12 +7,14 @@
     /* No reading cap: the content fills the space between the sidebar and the outline, so the outline's
        right edge lines up with the topbar's. Set a length here to bring a cap back. */
     --docs-measure: none;
+    --docs-text-measure: 42rem;
 }
 
 .layout-content {
     display: flex;
     max-width: var(--docs-max-width);
     margin: 0 auto;
+    font-feature-settings: "cv02", "cv03", "cv04";
     padding: var(--topbar-height) var(--docs-gutter) 0;
 
     .layout-content-slot {

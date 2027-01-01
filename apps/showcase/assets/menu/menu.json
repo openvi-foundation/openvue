@@ -14,8 +14,7 @@
                 },
                 {
                     "name": "PrimeVue Migration",
-                    "to": "/migrate",
-                    "badge": "NEW"
+                    "to": "/migrate"
                 },
                 {
                     "name": "PrimeVue Alternative",
@@ -499,8 +498,7 @@
                 },
                 {
                     "name": "Theme Designer",
-                    "to": "/designer",
-                    "badge": "NEW"
+                    "to": "/designer"
                 },
                 {
                     "name": "Tailwind CSS",
@@ -529,13 +527,11 @@
             "children": [
                 {
                     "name": "Chart.js",
-                    "to": "/chart",
-                    "badge": "NEW"
+                    "to": "/chart"
                 },
                 {
                     "name": "Playground",
-                    "to": "/chart/playground",
-                    "badge": "NEW"
+                    "to": "/chart/playground"
                 }
             ]
         },
@@ -549,8 +545,7 @@
                 },
                 {
                     "name": "Animations",
-                    "to": "/guides/animations",
-                    "badge": "NEW"
+                    "to": "/guides/animations"
                 },
                 {
                     "name": "Dynamic Imports",
