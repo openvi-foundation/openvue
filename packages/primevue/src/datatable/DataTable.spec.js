@@ -2505,3 +2505,146 @@ describe('DataTable multiple selection', () => {
         });
     });
 });
+
+describe('DataTable row editing with sort or filter', () => {
+    const mountTable = (props = {}) => {
+        const Host = defineComponent({
+            components: { DataTable, Column },
+            data: () => ({
+                rows: [
+                    { id: 1, name: 'B', price: 10 },
+                    { id: 2, name: 'C', price: 20 },
+                    { id: 3, name: 'D', price: 30 }
+                ],
+                editingRows: [],
+                tableProps: props
+            }),
+            methods: {
+                onSave({ data, newData }) {
+                    this.rows = this.rows.map((row) => (row.id === data.id ? newData : row));
+                }
+            },
+            template: `
+                <DataTable :value="rows" editMode="row" v-model:editingRows="editingRows" v-bind="tableProps" @row-edit-save="onSave">
+                    <Column field="id" />
+                    <Column field="name"><template #editor="{ data, field }"><input v-model="data[field]" class="name" /></template></Column>
+                    <Column field="price"><template #editor="{ data, field }"><input v-model.number="data[field]" class="price" /></template></Column>
+                    <Column :rowEditor="true" />
+                </DataTable>
+            `
+        });
+
+        return mount(Host, { global: { plugins: [PrimeVue] } });
+    };
+
+    const ids = (wrapper) => wrapper.findAll('tbody > tr').map((row) => Number(row.find('td').text()));
+    const rowOf = (wrapper, id) => wrapper.findAll('tbody > tr')[ids(wrapper).indexOf(id)];
+    const click = (wrapper, id, action) => rowOf(wrapper, id).find(`.p-datatable-row-editor-${action}`).trigger('click');
+    const type = (wrapper, id, field, value) => rowOf(wrapper, id).find(`input.${field}`).setValue(value);
+    const typed = (wrapper, id, field) => rowOf(wrapper, id).find(`input.${field}`).element.value;
+
+    const filters = { global: { value: null, matchMode: FilterMatchMode.CONTAINS } };
+    const modes = [
+        ['sortField', { sortField: 'name', sortOrder: 1 }],
+        ['multiSortMeta', { sortMode: 'multiple', multiSortMeta: [{ field: 'name', order: 1 }] }],
+        ['filters', { filters }]
+    ];
+
+    describe.each([
+        ['with dataKey', { dataKey: 'id' }],
+        ['without dataKey', {}]
+    ])('%s', (_, keyProps) => {
+        it.each(modes)('should keep the edits of other rows when a row is saved (%s)', async (_, props) => {
+            const wrapper = mountTable({ ...keyProps, ...props });
+
+            await click(wrapper, 1, 'init');
+            await click(wrapper, 2, 'init');
+            await type(wrapper, 1, 'price', 11);
+            await type(wrapper, 2, 'price', 22);
+            await click(wrapper, 1, 'save');
+
+            expect(wrapper.vm.rows[0].price).toBe(11);
+            expect(typed(wrapper, 2, 'price')).toBe('22');
+        });
+
+        it.each(modes)('should restore the original value when a row is cancelled after another row is saved (%s)', async (_, props) => {
+            const wrapper = mountTable({ ...keyProps, ...props });
+
+            await click(wrapper, 1, 'init');
+            await click(wrapper, 2, 'init');
+            await click(wrapper, 1, 'save');
+            await type(wrapper, 2, 'price', 25);
+            await click(wrapper, 2, 'cancel');
+
+            expect(wrapper.vm.rows[1].price).toBe(20);
+
+            await click(wrapper, 2, 'init');
+
+            expect(typed(wrapper, 2, 'price')).toBe('20');
+        });
+
+        it('should keep the edits with their row when saving changes the sort order', async () => {
+            const wrapper = mountTable({ ...keyProps, sortField: 'name', sortOrder: 1 });
+
+            await click(wrapper, 1, 'init');
+            await click(wrapper, 2, 'init');
+            await type(wrapper, 1, 'name', 'Z');
+            await type(wrapper, 2, 'price', 22);
+            await click(wrapper, 1, 'save');
+
+            expect(ids(wrapper)).toEqual([2, 3, 1]);
+            expect(typed(wrapper, 2, 'price')).toBe('22');
+
+            await click(wrapper, 2, 'save');
+
+            expect(wrapper.vm.rows.map(({ id, price }) => [id, price])).toEqual([
+                [1, 10],
+                [2, 22],
+                [3, 30]
+            ]);
+        });
+
+        it('should start from the row data when editing was ended while the row was filtered out', async () => {
+            const wrapper = mountTable({ ...keyProps, filters, globalFilterFields: ['name'] });
+
+            await click(wrapper, 2, 'init');
+            await type(wrapper, 2, 'price', 22);
+            await wrapper.setData({ tableProps: { filters: { global: { value: 'B', matchMode: FilterMatchMode.CONTAINS } } } });
+
+            expect(ids(wrapper)).toEqual([1]);
+
+            await wrapper.setData({ editingRows: [] });
+            await wrapper.setData({ tableProps: { filters } });
+            await click(wrapper, 2, 'init');
+
+            expect(typed(wrapper, 2, 'price')).toBe('20');
+        });
+
+        it('should keep the edits when the rows are replaced with equal copies', async () => {
+            const wrapper = mountTable({ ...keyProps, sortField: 'name', sortOrder: 1 });
+
+            await click(wrapper, 2, 'init');
+            await type(wrapper, 2, 'price', 22);
+            await wrapper.setData({ rows: wrapper.vm.rows.map((row) => ({ ...row })) });
+
+            expect(typed(wrapper, 2, 'price')).toBe('22');
+
+            await click(wrapper, 2, 'cancel');
+
+            expect(wrapper.vm.rows[1].price).toBe(20);
+        });
+    });
+
+    it('should edit equal rows separately without dataKey', async () => {
+        const wrapper = mountTable();
+
+        await wrapper.setData({ rows: [1, 1].map((id) => ({ id, name: '', price: 0 })) });
+        await click(wrapper, 1, 'init');
+
+        const inputs = wrapper.findAll('input.price');
+
+        expect(inputs).toHaveLength(2);
+        await inputs[0].setValue(5);
+        expect(inputs[1].element.value).toBe('0');
+    });
+});

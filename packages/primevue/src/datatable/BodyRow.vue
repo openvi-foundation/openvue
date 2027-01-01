@@ -51,7 +51,7 @@
                     :rowspan="rowGroupMode === 'rowspan' ? calculateRowGroupSize(col) : null"
                     :editMode="editMode"
                     :editing="editMode === 'row' && isRowEditing"
-                    :editingMeta="editingMeta"
+                    :editingMeta="rowEditingMeta"
                     :virtualScrollerContentProps="virtualScrollerContentProps"
                     :ariaControls="expandedRowId + '_' + rowIndex + '_expansion'"
                     :name="nameAttributeSelector"
@@ -247,7 +247,7 @@ export default {
             default: null
         },
         editingMeta: {
-            type: Object,
+            type: [Object, Map],
             default: null
         },
         templates: {
@@ -475,7 +475,7 @@ export default {
             this.$emit('row-edit-cancel', event);
         },
         onEditingMetaChange(event) {
-            this.$emit('editing-meta-change', event);
+            this.$emit('editing-meta-change', { ...event, key: this.editingMetaKey });
         },
         getVirtualScrollerProp(option, options) {
             options = options || this.virtualScrollerContentProps;
@@ -531,6 +531,24 @@ export default {
             }
 
             return false;
+        },
+        editingMetaKey() {
+            if (this.editMode !== 'row') return this.rowIndex;
+
+            // Sorting and filtering move rows to another index, so the edits of a row are stored by the row itself.
+            const key = this.dataKey ? resolveFieldData(this.rowData, this.dataKey) : null;
+
+            return isNotEmpty(key) ? String(key) : toRaw(this.rowData);
+        },
+        rowEditingMeta() {
+            if (!this.editingMeta?.size) return null;
+
+            const meta = this.editingMeta.get(this.editingMetaKey);
+
+            if (meta || this.dataKey || !this.isRowEditing) return meta || null;
+
+            // Without dataKey, a row that was replaced with an equal copy, e.g. loaded again, is still being edited.
+            return [...this.editingMeta.values()].find(({ row }) => this.equals(this.rowData, row)) || null;
         },
         isRowGroupExpanded() {
             if (this.expandableRowGroups && this.expandedRowGroups) {

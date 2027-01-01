@@ -216,7 +216,7 @@ export default {
             default: null
         },
         editingMeta: {
-            type: Object,
+            type: [Object, Map],
             default: null
         },
         templates: {
