@@ -536,7 +536,7 @@ export default {
     },
     computed: {
         editingRowData() {
-            return this.editingMeta[this.rowIndex] ? this.editingMeta[this.rowIndex].data : this.rowData;
+            return this.editingMeta ? this.editingMeta.data : this.rowData;
         },
         field() {
             return this.columnProp('field');

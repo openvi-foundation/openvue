@@ -430,7 +430,7 @@ export default {
             d_selectionKeys: null,
             d_columnOrder: null,
             d_editingRowKeys: null,
-            d_editingMeta: {},
+            d_editingMeta: new Map(),
             d_filters: this.cloneFilters(this.filters),
             d_columns: new HelperSet({ type: 'Column' }),
             d_columnGroups: new HelperSet({ type: 'ColumnGroup' }),
@@ -495,6 +495,8 @@ export default {
                 if (this.dataKey) {
                     this.updateEditingRowKeys(newValue);
                 }
+
+                this.removeEndedRowEdits(newValue);
             }
         },
         filters: {
@@ -616,7 +618,7 @@ export default {
             }
         },
         sortSingle(value) {
-            this.clearEditingMetaData();
+            this.clearCellEditingMetaData();
 
             if (this.groupRowsBy && this.groupRowsBy === this.sortField) {
                 this.d_multiSortMeta = [
@@ -646,7 +648,7 @@ export default {
             return data;
         },
         sortMultiple(value) {
-            this.clearEditingMetaData();
+            this.clearCellEditingMetaData();
 
             if (this.groupRowsBy && (this.d_groupRowsSortMeta || (this.d_multiSortMeta.length && this.groupRowsBy === this.d_multiSortMeta[0].field))) {
                 const firstSortMeta = this.d_multiSortMeta[0];
@@ -714,7 +716,7 @@ export default {
                 return;
             }
 
-            this.clearEditingMetaData();
+            this.clearCellEditingMetaData();
 
             let activeFilters = this.getActiveFilters(this.filters);
             let globalFilterFieldsArray;
@@ -2048,25 +2050,38 @@ export default {
             this.$emit('row-edit-cancel', event);
         },
         onEditingMetaChange(event) {
-            let { data, field, index, editing } = event;
-            let editingMeta = { ...this.d_editingMeta };
-            let meta = editingMeta[index];
+            let { data, field, key, editing } = event;
+            let editingMeta = new Map(toRaw(this.d_editingMeta));
+            let meta = editingMeta.get(key);
 
             if (editing) {
-                !meta && (meta = editingMeta[index] = { data: { ...data }, fields: [] });
-                meta['fields'].push(field);
+                !meta && editingMeta.set(key, (meta = { row: data, data: { ...data }, fields: [] }));
+                !meta['fields'].includes(field) && meta['fields'].push(field);
             } else if (meta) {
                 const fields = meta['fields'].filter((f) => f !== field);
 
-                !fields.length ? delete editingMeta[index] : (meta['fields'] = fields);
+                !fields.length ? editingMeta.delete(key) : (meta['fields'] = fields);
             }
 
             this.d_editingMeta = editingMeta;
         },
         clearEditingMetaData() {
             if (this.editMode) {
-                this.d_editingMeta = {};
+                this.d_editingMeta = new Map();
             }
+        },
+        clearCellEditingMetaData() {
+            // Row edits are stored by row, so they stay valid when sorting or filtering changes the row indexes.
+            if (this.editMode === 'cell') {
+                this.clearEditingMetaData();
+            }
+        },
+        removeEndedRowEdits(editingRows) {
+            if (this.editMode !== 'row' || !this.d_editingMeta.size) return;
+
+            const isEditing = ({ row }) => (this.dataKey ? this.d_editingRowKeys?.[String(resolveFieldData(row, this.dataKey))] !== undefined : this.findIndex(row, editingRows) > -1);
+
+            this.d_editingMeta = new Map([...toRaw(this.d_editingMeta)].filter(([, meta]) => isEditing(meta)));
         },
         createLazyLoadEvent(event) {
             return {
