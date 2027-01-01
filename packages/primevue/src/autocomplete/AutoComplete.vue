@@ -29,6 +29,7 @@
             @blur="onBlur"
             @keydown="onKeyDown"
             @input="onInput"
+            @beforeinput="onBeforeInput"
             @change="onChange"
             :unstyled="unstyled"
             :data-p-has-dropdown="dropdown"
@@ -106,6 +107,7 @@
                     @blur="onBlur"
                     @keydown="onKeyDown"
                     @input="onInput"
+                    @beforeinput="onBeforeInput"
                     @change="onChange"
                     v-bind="ptm('input')"
                 />
@@ -259,6 +261,7 @@ const $fields = {
     searchTimeout: undefined,
     dirty: undefined,
     startRangeIndex: undefined,
+    textBeforeInput: undefined,
     list: undefined
 };
 const vRipple = toPlatformDirective(Ripple);
@@ -461,6 +464,13 @@ function onKeyDown(event) {
         return;
     }
 
+    // The key that commits an IME composition is not a command for the overlay yet.
+    if (event.isComposing) {
+        props.multiple && event.stopPropagation();
+
+        return;
+    }
+
     switch (event.code) {
         case 'ArrowDown':
             onArrowDownKey(event);
@@ -527,13 +537,23 @@ function onKeyDown(event) {
     $state.clicked = false;
 }
 
+function onBeforeInput(event) {
+    $fields.textBeforeInput = event.target.value;
+}
+
 function onInput(event) {
     if (props.typeahead) {
+        let query = event.target.value;
+        const textBeforeInput = $fields.textBeforeInput;
+
+        $fields.textBeforeInput = null;
+
+        // Committing an IME composition, e.g. with an arrow key, fires input again with the same text.
+        if (query === textBeforeInput) return;
+
         if ($fields.searchTimeout) {
             clearTimeout($fields.searchTimeout);
         }
-
-        let query = event.target.value;
 
         if (!props.multiple) {
             updateModel(event, query);
@@ -1252,6 +1272,7 @@ register({
     onFocus,
     onBlur,
     onKeyDown,
+    onBeforeInput,
     onInput,
     onChange,
     onMultipleContainerFocus,

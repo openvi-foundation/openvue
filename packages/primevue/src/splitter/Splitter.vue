@@ -506,7 +506,9 @@ watch(
     () => panelSizeConfig.value,
     () => {
         initializePanels();
-    }
+    },
+    // initializePanels reads the panel elements, so added or removed panels must be patched first
+    { flush: 'post' }
 );
 
 finishSetup();
