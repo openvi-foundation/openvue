@@ -113,7 +113,7 @@ export default {
                 { label: 'Docs', to: '/introduction', panel: 'docs', icon: 'pi pi-book' },
                 { label: 'Components', to: '/components', panel: 'components', icon: 'pi pi-th-large' },
                 { label: 'Theme Builder', to: '/theme', icon: 'pi pi-palette' },
-                { label: 'Migration', to: '/migrate', icon: 'pi pi-arrow-right-arrow-left', resource: true },
+                { label: 'Migration', to: '/migrate', icon: 'pi pi-arrow-right-arrow-left' },
                 { label: 'Templates', href: 'https://deni.openvue.dev/', icon: 'pi pi-desktop', resource: true },
                 { label: 'OpenVolt', href: 'https://openvolt.openvue.dev/', icon: 'pi pi-bolt', resource: true }
             ],
