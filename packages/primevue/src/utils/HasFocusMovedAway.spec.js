@@ -52,6 +52,18 @@ describe('hasFocusMovedAway', () => {
         expect(hasFocusMovedAway(el, overlay)).toBe(false);
     });
 
+    it('should be false when focus is on a parent of the overlay', () => {
+        const target = document.body.appendChild(document.createElement('div'));
+
+        target.tabIndex = -1;
+        target.appendChild(overlay);
+        target.focus();
+
+        expect(document.activeElement).toBe(target);
+        expect(hasFocusMovedAway(el, overlay)).toBe(false);
+        target.remove();
+    });
+
     describe('in a shadow DOM', () => {
         let root;
 
