@@ -61,7 +61,10 @@
                     </div>
                 </div>
             </div>
-            <Button as="router-link" to="/theme" label="Theme Builder" icon="pi pi-arrow-right" iconPos="right" fluid @click="closePanel" />
+            <div class="flex flex-col gap-2">
+                <Button as="router-link" to="/theme" label="Theme Builder" icon="pi pi-arrow-right" iconPos="right" fluid @click="closePanel" />
+                <Button v-if="showDesigner" label="Theme Designer" icon="pi pi-sliders-h" iconPos="right" severity="secondary" variant="outlined" fluid @click="openDesigner" />
+            </div>
         </div>
     </div>
 </template>
@@ -74,6 +77,12 @@ import { PRIMARY_COLORS, SURFACES, primaryLabel, swatchColor } from '@/service/t
 import { PRESET_OPTIONS, applySitePreset, loadedPresets, presetExtension, releaseSiteTheme, selectedPreset } from '@/service/theme/presets';
 
 export default {
+    props: {
+        showDesigner: {
+            type: Boolean,
+            default: true
+        }
+    },
     data() {
         return {
             presetOptions: PRESET_OPTIONS,
@@ -88,6 +97,10 @@ export default {
         // The panel is opened by StyleClass on the topbar button; it stays open across client-side navigation unless hidden here.
         closePanel() {
             this.$el.classList.add('hidden');
+        },
+        openDesigner() {
+            this.closePanel();
+            this.$appState.designer.active = true;
         },
         updateColors(type, color) {
             this.releaseSiteTheme();

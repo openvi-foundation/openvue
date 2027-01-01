@@ -13,12 +13,23 @@
 
             <nav class="layout-topbar-nav" aria-label="Primary">
                 <ul>
-                    <li v-for="link in navLinks" :key="link.label">
-                        <a v-if="link.href" :href="link.href" target="_blank" rel="noopener noreferrer" class="layout-topbar-nav-link">
-                            <span>{{ link.label }}</span>
-                            <i class="pi pi-external-link" aria-hidden="true"></i>
-                        </a>
-                        <OpenVueNuxtLink v-else :to="link.to" class="layout-topbar-nav-link">{{ link.label }}</OpenVueNuxtLink>
+                    <li v-for="link in primaryLinks" :key="link.label">
+                        <OpenVueNuxtLink :to="link.to" class="layout-topbar-nav-link">{{ link.label }}</OpenVueNuxtLink>
+                    </li>
+                    <li ref="resources" @keydown.esc="closeResources(true)" @focusout="onResourcesFocusOut">
+                        <button ref="resourcesButton" type="button" class="layout-topbar-nav-link" aria-controls="topbar-resources" :aria-expanded="resourcesActive" @click="toggleResources">
+                            <span>Resources</span>
+                            <i class="pi pi-chevron-down" aria-hidden="true"></i>
+                        </button>
+                        <ul v-show="resourcesActive" id="topbar-resources" class="layout-topbar-nav-panel">
+                            <li v-for="link in resourceLinks" :key="link.label">
+                                <a v-if="link.href" :href="link.href" target="_blank" rel="noopener noreferrer" @click="closeResources()">
+                                    <span>{{ link.label }}</span>
+                                    <i class="pi pi-external-link" aria-hidden="true"></i>
+                                </a>
+                                <OpenVueNuxtLink v-else :to="link.to" @click="closeResources()">{{ link.label }}</OpenVueNuxtLink>
+                            </li>
+                        </ul>
                     </li>
                 </ul>
             </nav>
@@ -32,9 +43,8 @@
                     </button>
                 </li>
                 <li>
-                    <a href="https://github.com/openvi-foundation/openvue" target="_blank" rel="noopener noreferrer" class="topbar-item star-item" aria-label="Give a Star on GitHub">
+                    <a href="https://github.com/openvi-foundation/openvue" target="_blank" rel="noopener noreferrer" class="topbar-item star-item" aria-label="OpenVue on GitHub">
                         <i class="pi pi-github"></i>
-                        <span class="star-item-label">Give a Star</span>
                         <span v-if="starsLabel" class="star-item-count">{{ starsLabel }}</span>
                     </a>
                 </li>
@@ -53,12 +63,7 @@
                     >
                         <i class="pi pi-palette"></i>
                     </button>
-                    <AppConfigurator />
-                </li>
-                <li v-if="showDesigner">
-                    <button type="button" class="topbar-item" @click="toggleDesigner" aria-label="Theme Designer" title="Theme Designer">
-                        <i class="pi pi-sliders-h"></i>
-                    </button>
+                    <AppConfigurator :showDesigner="showDesigner" />
                 </li>
                 <li v-if="showMenuButton" class="menu-button">
                     <button type="button" class="topbar-item menu-button" @click="toggleMobileMenu" aria-haspopup="dialog" :aria-expanded="mobileMenuActive" aria-label="Menu">
@@ -88,8 +93,8 @@ export default {
             type: Boolean,
             default: true
         },
-        // The designer drawer is mounted by the documentation layout, so the button is hidden on
-        // pages that use the bare layout and would have nothing to open.
+        // The designer drawer is mounted by the documentation layout, so its button in the settings
+        // panel is hidden on pages that use the bare layout and would have nothing to open.
         showDesigner: {
             type: Boolean,
             default: true
@@ -108,13 +113,22 @@ export default {
                 { label: 'Docs', to: '/introduction', panel: 'docs', icon: 'pi pi-book' },
                 { label: 'Components', to: '/components', panel: 'components', icon: 'pi pi-th-large' },
                 { label: 'Theme Builder', to: '/theme', icon: 'pi pi-palette' },
-                { label: 'Migration', to: '/migrate', icon: 'pi pi-arrow-right-arrow-left' },
-                { label: 'Templates', href: 'https://deni.openvue.dev/', icon: 'pi pi-desktop' },
-                { label: 'OpenVolt', href: 'https://openvolt.openvue.dev/', icon: 'pi pi-bolt' }
+                { label: 'Migration', to: '/migrate', icon: 'pi pi-arrow-right-arrow-left', resource: true },
+                { label: 'Templates', href: 'https://deni.openvue.dev/', icon: 'pi pi-desktop', resource: true },
+                { label: 'OpenVolt', href: 'https://openvolt.openvue.dev/', icon: 'pi pi-bolt', resource: true }
             ],
             searchHint: '⌘K',
-            mobileMenuActive: false
+            mobileMenuActive: false,
+            resourcesActive: false
         };
+    },
+    computed: {
+        primaryLinks() {
+            return this.navLinks.filter((link) => !link.resource);
+        },
+        resourceLinks() {
+            return this.navLinks.filter((link) => link.resource);
+        }
     },
     desktopQuery: null,
     mounted() {
@@ -130,6 +144,7 @@ export default {
             this.unbindScrollListener();
         }
 
+        this.unbindOutsideClickListener();
         this.desktopQuery?.removeEventListener('change', this.onDesktopChange);
     },
     methods: {
@@ -148,8 +163,24 @@ export default {
         toggleDarkMode() {
             EventBus.emit('dark-mode-toggle', { dark: !this.$appState.darkTheme });
         },
-        toggleDesigner() {
-            this.$appState.designer.active = !this.$appState.designer.active;
+        toggleResources() {
+            if (this.resourcesActive) {
+                this.closeResources();
+            } else {
+                this.resourcesActive = true;
+                this.bindOutsideClickListener();
+            }
+        },
+        closeResources(restoreFocus = false) {
+            if (!this.resourcesActive) return;
+
+            this.resourcesActive = false;
+            this.unbindOutsideClickListener();
+
+            if (restoreFocus) this.$refs.resourcesButton.focus();
+        },
+        onResourcesFocusOut(event) {
+            if (event.relatedTarget && !this.$refs.resources.contains(event.relatedTarget)) this.closeResources();
         },
         bindScrollListener() {
             if (!this.scrollListener) {
@@ -172,9 +203,7 @@ export default {
         bindOutsideClickListener() {
             if (!this.outsideClickListener) {
                 this.outsideClickListener = (event) => {
-                    if (this.isOutsideTopbarMenuClicked(event)) {
-                        this.unbindOutsideClickListener();
-                    }
+                    if (!this.$refs.resources.contains(event.target)) this.closeResources();
                 };
 
                 document.addEventListener('click', this.outsideClickListener);
@@ -185,9 +214,6 @@ export default {
                 document.removeEventListener('click', this.outsideClickListener);
                 this.outsideClickListener = null;
             }
-        },
-        isOutsideTopbarMenuClicked(event) {
-            return !(this.$refs.topbarMenu.isSameNode(event.target) || this.$refs.topbarMenu.contains(event.target));
         },
         containerRef(el) {
             this.container = el;

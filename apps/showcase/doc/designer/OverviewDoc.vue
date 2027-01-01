@@ -6,8 +6,8 @@
         </p>
         <p>
             It is part of OpenVue and licensed MIT, like the rest of the library. There is no account, no license key, no theme limit and no paid tier. Open it from the
-            <i class="pi pi-sliders-h" />
-            icon in the top bar on any page.
+            <i class="pi pi-palette" />
+            menu in the top bar of any documentation page.
         </p>
         <p>
             The designer edits a <b>preset</b>, the same object you would otherwise hand-write and pass to <i>definePreset</i>. Nothing it produces is designer-specific: an exported theme is ordinary source code with no runtime dependency on this
