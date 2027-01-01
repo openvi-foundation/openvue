@@ -1,22 +1,18 @@
 [
     {
         "question": "Is OpenVue a drop-in replacement for PrimeVue 4?",
-        "answer": "Yes. OpenVue is a fork of PrimeVue 4.5.5 with the same components and public API. Switching renames packages and imports, and <a href=\"/migrate\" class=\"doc-link\">@openvue/migrate</a> does that for you in one command."
+        "answer": "For PrimeVue 4.5.5, yes. The components and public API are the same and only the package names change. The <a href=\"/migrate\" class=\"doc-link\">migration tool</a> renames them in your project."
     },
     {
         "question": "Is OpenVue free for commercial use?",
-        "answer": "Yes. OpenVue is MIT licensed, with no paid tier, no per-developer fee and no revenue limits."
+        "answer": "Yes. All packages are MIT licensed and there is no paid version."
     },
     {
         "question": "Does OpenVue work with Nuxt and Tailwind CSS?",
-        "answer": "Yes. The <a href=\"/nuxt\" class=\"doc-link\">Nuxt module</a> auto-imports components and works with SSR, and OpenVue integrates with <a href=\"/tailwind\" class=\"doc-link\">Tailwind CSS</a> in both styled and unstyled modes."
+        "answer": "Yes. There is a <a href=\"/nuxt\" class=\"doc-link\">Nuxt module</a> with auto-imports and SSR support, and <a href=\"/tailwind\" class=\"doc-link\">Tailwind CSS</a> works in both styled and unstyled mode."
     },
     {
         "question": "Can I migrate a PrimeVue 5 project?",
-        "answer": "The migration tool supports PrimeVue 4.x projects only, since 4.5.5 is the fork point. Projects on version 5 need to be checked by hand."
-    },
-    {
-        "question": "Who maintains OpenVue?",
-        "answer": "The <a href=\"/team\" class=\"doc-link\">OpenVi Foundation</a>, an independent group of developers who use the library in production, together with outside contributors. OpenVue is not affiliated with PrimeTek."
+        "answer": "Not with the migration tool, which supports PrimeVue 4 only. A project on version 5 has to be checked and changed by hand."
     }
 ]

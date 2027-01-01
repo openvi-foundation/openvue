@@ -1,18 +1,9 @@
 <template>
     <DocSectionText v-bind="$attrs">
         <p>
-            We used PrimeVue daily for years, across projects big and small. PrimeVue 4.5.5, released in April 2026, was the last open source version, and new development moved to a commercial license. Thousands of teams still have it in their
-            dependency tree, and every one of them deserves a version that keeps getting security fixes, Vue compatibility updates, and accessibility work.
+            PrimeVue 4.5.5, released in April 2026, was the last version developed under the MIT license. PrimeVue 4 now receives security fixes only, and development continues in PrimeVue 5 under a commercial license. OpenVue was started in July
+            2026 to keep developing version 4 as an open source project.
         </p>
-        <p>
-            So we picked it up. OpenVue continues the PrimeVue 4 line with the same components and API, more than 80 of them, accessible and themeable. It is MIT licensed, and it stays that way. If you are coming from PrimeVue, the
-            <NuxtLink to="/primevue-alternative" class="doc-link">PrimeVue alternative</NuxtLink> page explains what changes and what does not.
-        </p>
+        <p class="mb-0">OpenVue has the same components and API, and every release is MIT licensed. The <NuxtLink to="/primevue-alternative">PrimeVue alternative</NuxtLink> page compares it with PrimeVue 4 and 5.</p>
     </DocSectionText>
 </template>
-
-<script>
-export default {
-    inheritAttrs: false
-};
-</script>

@@ -24,7 +24,7 @@
             <div class="footer-container flex flex-wrap gap-y-12">
                 <div class="w-full lg:w-4/12 pe-8">
                     <img src="/open_vue_logo.svg" class="footer-logo" alt="OpenVue" width="66" height="31" />
-                    <p class="footer-tagline">A community fork of PrimeVue 4.5.5, maintained under the MIT license.</p>
+                    <p class="footer-tagline">A community fork of PrimeVue 4.5.5.</p>
                     <a href="https://www.openvi.dev/" class="footer-link inline-flex items-center gap-2 mt-4" target="_blank" rel="noopener noreferrer">
                         <span>openvi.dev</span>
                         <i class="pi pi-external-link !text-xs"></i>
@@ -86,7 +86,8 @@ export default {
                     links: [
                         { label: 'Get Started', to: '/setup' },
                         { label: 'Components', to: '/components' },
-                        { label: 'Theming', to: '/theming/styled' }
+                        { label: 'Theming', to: '/theming/styled' },
+                        { label: 'Nuxt', to: '/nuxt' }
                     ]
                 },
                 {
@@ -94,15 +95,14 @@ export default {
                     links: [
                         { label: 'Issues', href: `${REPO}/issues`, external: true },
                         { label: 'Changelog', to: '/changelog' },
-                        { label: 'Source Code', href: REPO, external: true }
+                        { label: 'About', to: '/team' }
                     ]
                 },
                 {
                     title: 'Migration',
                     links: [
                         { label: 'From PrimeVue v4', to: '/migrate' },
-                        { label: 'Codemod', href: 'https://www.npmjs.com/package/@openvue/migrate', external: true },
-                        { label: 'Nuxt', to: '/nuxt' }
+                        { label: 'Codemod', href: 'https://www.npmjs.com/package/@openvue/migrate', external: true }
                     ]
                 },
                 {
@@ -110,8 +110,7 @@ export default {
                     links: [
                         { label: 'GitHub', href: REPO, external: true },
                         { label: 'Discussions', href: `${REPO}/discussions`, external: true },
-                        { label: 'Contributing', to: '/contribution' },
-                        { label: 'About', to: '/team' }
+                        { label: 'Contributing', to: '/contribution' }
                     ]
                 }
             ]

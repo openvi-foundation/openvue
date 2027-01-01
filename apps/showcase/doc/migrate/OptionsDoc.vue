@@ -1,5 +1,6 @@
 <template>
     <DocSectionText v-bind="$attrs">
+        <p>Options that select a mode, and <i>--yes</i>, run the migration without questions. The same happens in CI.</p>
         <div class="doc-tablewrapper">
             <table class="doc-table">
                 <thead>
@@ -11,33 +12,31 @@
                 <tbody>
                     <tr>
                         <td><i>[dir]</i></td>
-                        <td>Directory to migrate (defaults to the current directory)</td>
+                        <td>The folder to migrate. The default is the current folder</td>
                     </tr>
                     <tr>
                         <td><i>--mode &lt;mode&gt;</i></td>
-                        <td><i>full</i>, <i>files-only</i> or <i>dry</i>; runs without prompting</td>
+                        <td><i>full</i>, <i>files-only</i> or <i>dry</i></td>
                     </tr>
                     <tr>
                         <td><i>--dry</i></td>
-                        <td>Report what would change without writing any files</td>
+                        <td>List the files that would change without writing them. Same as <i>--mode dry</i></td>
                     </tr>
                     <tr>
                         <td><i>--no-install</i></td>
-                        <td>Rewrite files but do not run the package manager install</td>
+                        <td>Change the files without installing. Same as <i>--mode files-only</i></td>
                     </tr>
                     <tr>
                         <td><i>--force</i></td>
-                        <td>Do not stop on an uncommitted git working tree</td>
+                        <td>Continue even if there are uncommitted changes</td>
                     </tr>
                     <tr>
                         <td><i>--yes</i>, <i>-y</i></td>
-                        <td>Skip prompts and use defaults (full migration)</td>
+                        <td>Run the full migration without questions</td>
                     </tr>
                 </tbody>
             </table>
         </div>
-        <p>
-            In interactive mode a dirty git tree only asks for confirmation. Non-interactively (with a mode flag, <i>--yes</i> or in CI) it stops unless you pass <i>--force</i>, so the migration stays a single reviewable, revertible diff.
-        </p>
+        <p class="mb-0">Without questions, the migration stops if there are uncommitted changes, unless you add <i>--force</i>. A dry run does not list the references that have to be changed by hand.</p>
     </DocSectionText>
 </template>
