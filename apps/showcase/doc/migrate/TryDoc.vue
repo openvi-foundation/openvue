@@ -1,25 +1,25 @@
 <template>
     <DocSectionText v-bind="$attrs">
+        <p>You can run your application on OpenVue before you migrate. In <i>package.json</i>, replace the version of <i>primevue</i> with an alias to OpenVue and install. Your imports stay the same.</p>
+        <DocSectionCode :code="code" hideToggleCode hideStackBlitz />
         <p>
-            If you just want to evaluate OpenVue first, add an override yourself instead of running the codemod; no source changes needed. Use <i>overrides</i> for npm and bun, or <i>resolutions</i> for yarn.
+            This works with npm, pnpm, Yarn and Bun. Theme functions such as <i>updatePreset</i> and <i>usePreset</i> have no effect during the test if you import them from <i>@primeuix/themes</i>. They work again after the migration, when the import
+            is <i>@openvue/themes</i>.
         </p>
-        <p>On pnpm, put the same <i>overrides</i> entry in <i>pnpm-workspace.yaml</i> instead, because pnpm 11 no longer reads the <i>pnpm</i> field from <i>package.json</i>.</p>
-        <p>Once you decide to stay, run <i>npx @openvue/migrate</i> for the real rename.</p>
+        <p class="mb-0">Before you run the migration, restore the original PrimeVue version in <i>package.json</i> and install again. The migration stops if it finds the alias.</p>
     </DocSectionText>
-    <DocSectionCode :code="code" hideToggleCode hideStackBlitz />
 </template>
 
 <script>
 import pkg from '../../../../packages/primevue/package.json';
 
-/* Always the current release, read from the package so it never goes stale. */
 export default {
     data() {
         return {
             code: {
                 basic: `
 {
-    "overrides": {
+    "dependencies": {
         "primevue": "npm:openvue@${pkg.version}"
     }
 }

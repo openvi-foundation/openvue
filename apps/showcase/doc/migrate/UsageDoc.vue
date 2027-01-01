@@ -1,19 +1,17 @@
 <template>
     <DocSectionText v-bind="$attrs">
-        <p>Migration is a single command, run from the root of your project. For monorepos, run it at the workspace root.</p>
-        <p>Run in a terminal, it shows a plan with the detected package manager, PrimeVue version, the files and references it will change, and your git status, then asks how to proceed:</p>
-        <ul class="leading-relaxed">
-            <li><b>Full migration</b>: rewrite files and run your package manager's install (detected from the lockfile) so the project builds immediately.</li>
-            <li><b>Files only</b>: rewrite files and dependencies but leave <i>node_modules</i> alone; you run the install yourself.</li>
-            <li><b>Dry run</b>: show everything, write nothing.</li>
+        <p>Run the command in the root of your project. In a monorepo, run it in the workspace root.</p>
+        <DocSectionCode :code="code" hideToggleCode hideStackBlitz />
+        <p>It shows the detected PrimeVue version and package manager, the number of files and references to change, and whether you have uncommitted changes. Then you choose how to continue:</p>
+        <ul class="list-disc ps-6 mb-4 flex flex-col gap-2">
+            <li><b>Full migration</b> changes the files and runs the install command of your package manager.</li>
+            <li><b>Files only</b> changes the files and leaves the install to you.</li>
+            <li><b>Dry run</b> lists the files it would change and writes nothing.</li>
         </ul>
-        <p>Pass a mode flag (<i>--mode</i>, <i>--dry</i>, <i>--no-install</i>) or <i>--yes</i> to skip the prompt; any non-terminal run such as CI or piped output is non-interactive as well.</p>
-        <p>
-            <b>Already installed OpenVue yourself?</b> If <i>openvue</i> is found in your <i>package.json</i> or <i>node_modules</i>, the tool switches to sources-only mode: dependencies and <i>node_modules</i> are left completely untouched, no install
-            runs, and only source-file imports are rewritten.
+        <p class="mb-0">
+            If <i>openvue</i> is already installed, only source files are changed. Dependencies stay as they are, so install the other OpenVue packages you need yourself, for example <i>@openvue/themes</i>, and remove the PrimeVue ones.
         </p>
     </DocSectionText>
-    <DocSectionCode :code="code" hideToggleCode hideStackBlitz />
 </template>
 
 <script>
