@@ -134,7 +134,7 @@
 import { absolutePosition, addStyle, find, findSingle, focus, getFirstFocusableElement, getFocusableElements, getLastFocusableElement, getOuterWidth, isTouchDevice, relativePosition } from '@openuxkit/utils/dom';
 import { isEmpty, isNotEmpty } from '@openuxkit/utils/object';
 import { ZIndex } from '@openuxkit/utils/zindex';
-import { ConnectedOverlayScrollHandler, OverlayRegistry } from '@openvue/core/utils';
+import { ConnectedOverlayScrollHandler, OverlayRegistry, hasFocusMovedAway } from '@openvue/core/utils';
 import ChevronDownIcon from '@openvue/icons/chevrondown';
 import TimesIcon from '@openvue/icons/times';
 import Chip from 'openvue/chip';
@@ -208,7 +208,8 @@ export default {
         hide() {
             this.$emit('before-hide');
             this.overlayVisible = false;
-            this.$refs.focusInput.focus();
+
+            !hasFocusMovedAway(this.$el, this.overlay) && this.$refs.focusInput.focus();
         },
         onFocus(event) {
             this.focused = true;

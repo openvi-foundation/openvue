@@ -149,3 +149,46 @@ describe('Menubar.vue safe triangle', () => {
         expect(isActive('Edit')).toBe(true);
     });
 });
+
+describe('focus when the mobile menu closes', () => {
+    let wrapper;
+    let nextInput;
+
+    beforeEach(async () => {
+        vi.useFakeTimers();
+        nextInput = document.createElement('input');
+        document.body.appendChild(nextInput);
+        wrapper = mount(Menubar, {
+            attachTo: document.body,
+            props: {
+                model: [{ label: 'File' }, { label: 'Edit' }]
+            }
+        });
+
+        await wrapper.find('[role="button"]').trigger('click');
+        vi.runAllTimers();
+    });
+
+    afterEach(() => {
+        wrapper.unmount();
+        nextInput.remove();
+        vi.useRealTimers();
+    });
+
+    it('should leave focus on the next element when Tab closes the menu', async () => {
+        await wrapper.find('[role="menubar"]').trigger('keydown', { code: 'Tab' });
+        nextInput.focus();
+        vi.runAllTimers();
+
+        expect(wrapper.vm.mobileActive).toBe(false);
+        expect(document.activeElement).toBe(nextInput);
+    });
+
+    it('should return focus to the menu button when an item is selected', async () => {
+        await wrapper.find('li[aria-label="File"] > [data-pc-section="itemcontent"]').trigger('click');
+        vi.runAllTimers();
+
+        expect(wrapper.vm.mobileActive).toBe(false);
+        expect(document.activeElement).toBe(wrapper.vm.$refs.menubutton);
+    });
+});
