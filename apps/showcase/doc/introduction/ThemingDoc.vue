@@ -1,9 +1,9 @@
 <template>
     <DocSectionText v-bind="$attrs">
-        <p class="mb-0">
-            OpenVue can be styled in two modes, styled or unstyled. Styled mode is based on pre-skinned components with opinionated theme variants such as the Aura, Lara, Material, Nora and Nide presets, all driven by design tokens rather than
-            hardcoded CSS. Unstyled mode leaves the styling to you while keeping the functionality and accessibility intact, through a pluggable architecture that works with CSS libraries like Tailwind CSS, Bootstrap and Bulma, or with your own
-            custom CSS. This design is future proof, as OpenVue can be styled with any CSS library without depending on one in its core.
-        </p>
+        <p>Components can be used in two modes:</p>
+        <ul class="list-disc ps-6 mb-0 flex flex-col gap-2">
+            <li><NuxtLink to="/theming/styled">Styled</NuxtLink> starts from a preset (Aura, Lara, Material, Nora or Nide) that you adjust with design tokens.</li>
+            <li><NuxtLink to="/theming/unstyled">Unstyled</NuxtLink> keeps the behavior and accessibility and leaves the look to you, with Tailwind CSS or your own styles.</li>
+        </ul>
     </DocSectionText>
 </template>

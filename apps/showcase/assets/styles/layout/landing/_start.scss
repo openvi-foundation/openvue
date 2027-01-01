@@ -1,0 +1,44 @@
+.landing-start {
+    .start-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 3rem;
+
+        @media screen and (min-width: 1024px) {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 4rem;
+        }
+    }
+
+    .start-setup {
+        min-width: 0;
+
+        h3 {
+            margin: 0;
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: var(--high-contrast-text-color);
+        }
+
+        ol {
+            margin: 0;
+            padding: 0;
+            list-style: none;
+        }
+
+        li {
+            margin-top: 1.5rem;
+        }
+
+        pre[class*='language-'] code {
+            padding-block: 1rem;
+        }
+    }
+
+    .start-file {
+        margin-bottom: 0.5rem;
+        font-size: 1rem;
+        font-weight: 500;
+        color: var(--text-secondary-color);
+    }
+}

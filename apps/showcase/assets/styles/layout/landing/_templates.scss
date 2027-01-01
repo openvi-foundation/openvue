@@ -1,82 +1,26 @@
-/* The Deni screenshot at full width in a browser frame, rising out of the same recessed stage as the hero.
-   Pins name the OpenVue components where they appear in the app and link to their docs. */
 .landing-templates {
-    .template-head {
-        display: flex;
-        flex-wrap: wrap;
-        align-items: flex-end;
-        justify-content: space-between;
-        gap: 1.5rem 3rem;
-        margin-bottom: 3rem;
-
-        .landing-section-header {
-            margin-bottom: 0;
-        }
-    }
+    border-top: 1px solid var(--border-color);
+    border-bottom: 1px solid var(--border-color);
+    background: var(--ground-background);
 
     .template-actions {
         display: flex;
         flex-wrap: wrap;
         gap: 0.75rem;
-    }
-
-    .template-stage {
-        padding: 3.5rem 3.5rem 0 3.5rem;
-        overflow: hidden;
-        border: 1px solid var(--border-color);
-        border-radius: 24px;
-        background: var(--ground-background);
-    }
-
-    .template-window {
-        overflow: hidden;
-        border: 1px solid var(--border-color);
-        border-bottom: 0 none;
-        border-radius: 12px 12px 0 0;
-        background: var(--card-background);
-        box-shadow: var(--home-templates-block-shadow);
-    }
-
-    .template-window-bar {
-        display: flex;
-        justify-content: center;
-        padding: 0.625rem 1rem;
-        border-bottom: 1px solid var(--border-color);
-    }
-
-    .template-window-url {
-        display: inline-flex;
-        align-items: center;
-        gap: 0.5rem;
-        padding: 0.25rem 1.25rem;
-        border-radius: 8px;
-        background: var(--hover-background);
-        font-size: 0.8125rem;
-        font-weight: 500;
-        color: var(--text-secondary-color);
-
-        i {
-            font-size: 0.6875rem;
-        }
+        margin-top: 2rem;
     }
 
     .template-shot {
         position: relative;
+        overflow: hidden;
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
 
         img {
             display: block;
             width: 100%;
             height: auto;
         }
-    }
-
-    .template-swipe-hint {
-        display: none;
-        margin: 0.875rem 0 0 0;
-        font-size: 0.875rem;
-        font-weight: 500;
-        text-align: center;
-        color: var(--text-secondary-color);
     }
 
     .template-pin {
@@ -86,15 +30,12 @@
         border: 1px solid var(--border-color);
         border-radius: 8px;
         background: var(--card-background);
-        box-shadow: var(--home-templates-block-shadow);
-        font-size: 0.8125rem;
+        font-size: 0.875rem;
         font-weight: 600;
         line-height: 1.2;
         white-space: nowrap;
         color: var(--text-color);
-        transition:
-            translate 0.25s cubic-bezier(0.16, 1, 0.3, 1),
-            background-color 0.2s;
+        transition: background-color 0.2s;
         @include focus-visible();
 
         &.is-end {
@@ -108,42 +49,31 @@
         }
     }
 
-    @media screen and (max-width: 1023px) {
-        .template-stage {
-            padding: 2rem 2rem 0 2rem;
-        }
+    .template-swipe-hint {
+        display: none;
+        margin: 0.875rem 0 0 0;
+        font-size: 1rem;
+        color: var(--text-secondary-color);
+    }
 
+    @media screen and (max-width: 1023px) {
         .template-pin {
             padding: 0.25rem 0.5rem;
             font-size: 0.75rem;
         }
     }
 
-    /* Phones: the shot is too small for pins to point at anything readable. */
+    /* Phones: the shot is shown at a readable scale and scrolls sideways, without the pins. */
     @media screen and (max-width: 639px) {
-        .template-head {
-            margin-bottom: 1.75rem;
-        }
-
         .template-actions {
             gap: 0.5rem;
-        }
-
-        .template-stage {
-            padding: 1.25rem 1.25rem 0 1.25rem;
-            border-radius: 16px;
-        }
-
-        .template-window-bar {
-            padding: 0.375rem 0.5rem;
+            margin-top: 1.5rem;
         }
 
         .template-pin {
             display: none;
         }
 
-        /* At phone width the whole dashboard is too small to read, so it is shown at a readable scale
-           and scrolls sideways inside the window. */
         .template-shot {
             overflow-x: auto;
             overscroll-behavior-x: contain;

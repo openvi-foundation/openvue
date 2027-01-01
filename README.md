@@ -10,7 +10,7 @@
 
 <!-- ALL-CONTRIBUTORS-BADGE:START - Do not remove or modify this section -->
 
-[![All Contributors](https://img.shields.io/badge/all_contributors-24-orange.svg?style=flat-square)](#contributors-)
+[![All Contributors](https://img.shields.io/badge/all_contributors-27-orange.svg?style=flat-square)](#contributors-)
 <!-- ALL-CONTRIBUTORS-BADGE:END -->
 
 [**Documentation**](https://openvue.dev) · [**Setup**](https://openvue.dev/setup) · [**Components**](https://openvue.dev/components) · [**Migrate from PrimeVue**](https://openvue.dev/migrate) · [**Changelog**](CHANGELOG.md)
@@ -123,10 +123,15 @@ Everyone who has helped build OpenVue since the fork: code, docs, design, bug re
     </tr>
     <tr>
       <td align="center" valign="top" width="12.5%"><a href="https://github.com/7GMA"><img src="https://avatars.githubusercontent.com/u/104693586?v=4?s=64" width="64px;" alt="S7GMA"/><br /><sub><b>S7GMA</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/commits?author=7GMA" title="Code">💻</a></td>
+      <td align="center" valign="top" width="12.5%"><a href="https://github.com/Aelverin"><img src="https://avatars.githubusercontent.com/u/367147179?v=4?s=64" width="64px;" alt="Aelverin"/><br /><sub><b>Aelverin</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/commits?author=Aelverin" title="Code">💻</a></td>
+      <td align="center" valign="top" width="12.5%"><a href="https://github.com/mxkuznetsov"><img src="https://avatars.githubusercontent.com/u/100627029?v=4?s=64" width="64px;" alt="M Kuznetsov"/><br /><sub><b>M Kuznetsov</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/commits?author=mxkuznetsov" title="Code">💻</a></td>
+      <td align="center" valign="top" width="12.5%"><a href="https://github.com/SplexArtss"><img src="https://avatars.githubusercontent.com/u/87092554?v=4?s=64" width="64px;" alt="Yinuzo"/><br /><sub><b>Yinuzo</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/commits?author=SplexArtss" title="Code">💻</a></td>
       <td align="center" valign="top" width="12.5%"><a href="https://github.com/pupuking723"><img src="https://avatars.githubusercontent.com/u/169750518?v=4?s=64" width="64px;" alt="pupuking723"/><br /><sub><b>pupuking723</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/commits?author=pupuking723" title="Code">💻</a></td>
       <td align="center" valign="top" width="12.5%"><a href="https://github.com/NikoGJ"><img src="https://avatars.githubusercontent.com/u/18424051?v=4?s=64" width="64px;" alt="Nicolas Granjon"/><br /><sub><b>Nicolas Granjon</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/issues?q=author%3ANikoGJ" title="Bug reports">🐛</a></td>
       <td align="center" valign="top" width="12.5%"><a href="https://github.com/Mettbrot"><img src="https://avatars.githubusercontent.com/u/1036625?v=4?s=64" width="64px;" alt="Mettbrot"/><br /><sub><b>Mettbrot</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/issues?q=author%3AMettbrot" title="Bug reports">🐛</a></td>
       <td align="center" valign="top" width="12.5%"><a href="https://github.com/michaelw85"><img src="https://avatars.githubusercontent.com/u/3629094?v=4?s=64" width="64px;" alt="Michael Withagen"/><br /><sub><b>Michael Withagen</b></sub></a><br /><a href="#ideas-michaelw85" title="Ideas, Planning, & Feedback">🤔</a></td>
+    </tr>
+    <tr>
       <td align="center" valign="top" width="12.5%"><a href="https://caddev.info/"><img src="https://avatars.githubusercontent.com/u/93262194?v=4?s=64" width="64px;" alt="Dylan"/><br /><sub><b>Dylan</b></sub></a><br /><a href="#ideas-DJ-caddev" title="Ideas, Planning, & Feedback">🤔</a></td>
       <td align="center" valign="top" width="12.5%"><a href="https://github.com/posti85"><img src="https://avatars.githubusercontent.com/u/17066163?v=4?s=64" width="64px;" alt="José Antonio Postigo"/><br /><sub><b>José Antonio Postigo</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/issues?q=author%3Aposti85" title="Bug reports">🐛</a></td>
       <td align="center" valign="top" width="12.5%"><a href="https://github.com/ManuelJung96"><img src="https://avatars.githubusercontent.com/u/206222230?v=4?s=64" width="64px;" alt="ManuelJung96"/><br /><sub><b>ManuelJung96</b></sub></a><br /><a href="https://github.com/openvi-foundation/openvue/issues?q=author%3AManuelJung96" title="Bug reports">🐛</a></td>

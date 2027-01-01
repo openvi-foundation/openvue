@@ -16,6 +16,13 @@ export declare class HelperSet {
     get(parentInstance?: any, slots?: any): any[] | null | undefined;
 }
 
+/**
+ * Whether focus moved to an element unrelated to the component, so closing its overlay should not take it back.
+ * @param el Root element of the component.
+ * @param overlay Overlay of the component, if it is rendered outside the root element.
+ */
+export declare function hasFocusMovedAway(el: Element, overlay?: Element | null): boolean;
+
 export declare const OverlayRegistry: {
     /**
      * Registers an open overlay and the element of the component that owns it.

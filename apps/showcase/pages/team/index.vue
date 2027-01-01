@@ -1,20 +1,12 @@
 <template>
     <div>
-        <DocSeo title="About OpenVue | Maintained by the OpenVi Foundation" description="OpenVue is the MIT-licensed continuation of PrimeVue 4, maintained in the open by the OpenVi Foundation alongside OpenUXKit, OpenIcons and OpenVolt." />
+        <DocSeo title="About OpenVue | Maintained by the OpenVi Foundation" description="Who maintains OpenVue, how decisions are made and how to contact the project. OpenVue is an MIT-licensed fork of PrimeVue 4 by the OpenVi Foundation." />
 
         <div class="doc">
-            <div class="doc-main alt-page">
+            <div class="doc-main">
                 <div class="doc-intro">
                     <h1>About OpenVue</h1>
-                    <p>
-                        OpenVue is maintained by the <a href="https://openvi.dev" target="_blank" rel="noopener noreferrer" class="doc-link">OpenVi Foundation</a>, an independent, community-run organization that keeps open source UI libraries for the
-                        web released, documented and MIT licensed. We are not affiliated with PrimeTek.
-                    </p>
-
-                    <div class="alt-hero-actions">
-                        <Button as="a" href="https://openvi.dev/about" target="_blank" rel="noopener noreferrer" label="About the foundation" icon="pi pi-arrow-up-right" iconPos="right" />
-                        <Button as="router-link" to="/contribution" label="Contribute to OpenVue" severity="secondary" variant="outlined" />
-                    </div>
+                    <p>OpenVue is an open source UI library for Vue and Nuxt, maintained by the OpenVi Foundation. It is not affiliated with PrimeTek.</p>
                 </div>
                 <DocSections :docs="docs" />
             </div>
@@ -26,6 +18,8 @@
 <script>
 import FoundationDoc from '@/doc/team/FoundationDoc.vue';
 import GetInvolvedDoc from '@/doc/team/GetInvolvedDoc.vue';
+import GovernanceDoc from '@/doc/team/GovernanceDoc.vue';
+import MaintainersDoc from '@/doc/team/MaintainersDoc.vue';
 import WhyDoc from '@/doc/team/WhyDoc.vue';
 
 export default {
@@ -34,8 +28,13 @@ export default {
             docs: [
                 {
                     id: 'why',
-                    label: 'Why OpenVue Exists',
+                    label: 'Background',
                     component: WhyDoc
+                },
+                {
+                    id: 'maintainers',
+                    label: 'Maintainers',
+                    component: MaintainersDoc
                 },
                 {
                     id: 'foundation',
@@ -43,8 +42,13 @@ export default {
                     component: FoundationDoc
                 },
                 {
+                    id: 'governance',
+                    label: 'Governance',
+                    component: GovernanceDoc
+                },
+                {
                     id: 'getinvolved',
-                    label: 'Get Involved',
+                    label: 'Contact and Contributing',
                     component: GetInvolvedDoc
                 }
             ]

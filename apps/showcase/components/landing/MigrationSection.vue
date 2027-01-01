@@ -3,13 +3,7 @@
         <div class="migration-grid">
             <div class="migration-content">
                 <h2 class="landing-section-title">Coming from PrimeVue 4?</h2>
-                <p class="landing-section-detail">Same components, props, slots, themes and pass-through API. Only the package names change, and one command rewrites them for you.</p>
-                <ul class="migration-points">
-                    <li v-for="point of points" :key="point">
-                        <i class="pi pi-check" aria-hidden="true"></i>
-                        <span>{{ point }}</span>
-                    </li>
-                </ul>
+                <p class="landing-section-detail">Your components, props, slots and themes stay the same. One command renames the packages across your project, monorepos included, and lists anything it could not change.</p>
                 <div class="migration-command">
                     <span class="migration-command-prompt" aria-hidden="true">$</span>
                     <code class="migration-command-text">{{ command }}</code>
@@ -17,9 +11,9 @@
                         <i :class="['pi', copied ? 'pi-check' : 'pi-copy']"></i>
                     </button>
                 </div>
-                <OpenVueNuxtLink to="/migrate" class="migration-link">
-                    <span>Read the migration guide</span>
-                    <i class="pi pi-arrow-right"></i>
+                <OpenVueNuxtLink to="/migrate" class="landing-link">
+                    Read the migration guide
+                    <i class="pi pi-arrow-right" aria-hidden="true"></i>
                 </OpenVueNuxtLink>
             </div>
 
@@ -37,7 +31,6 @@
                         </TabPanel>
                     </TabPanels>
                 </Tabs>
-                <div class="migration-diff-footer">Nothing else in your code changes.</div>
             </div>
         </div>
     </section>
@@ -60,7 +53,6 @@ export default {
             copyTimeout: null,
             activeFile: 'package.json',
             signs: { del: '-', add: '+' },
-            points: ['Renames dependencies in every package.json, monorepos included', 'Rewrites imports in .js, .ts and .vue files and your Nuxt or Vite config', 'Lists anything it could not change, with file and line'],
             files: [
                 {
                     name: 'package.json',

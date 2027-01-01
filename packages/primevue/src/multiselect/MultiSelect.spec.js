@@ -1267,3 +1267,57 @@ describe('MultiSelect.vue', () => {
         });
     });
 });
+
+describe('focus after the overlay hides', () => {
+    let wrapper;
+    let nextInput;
+
+    const mountOpen = async (props) => {
+        wrapper = mount(MultiSelect, {
+            attachTo: document.body,
+            global: {
+                plugins: [PrimeVue]
+            },
+            props: {
+                options: ['A', 'B', 'C'],
+                ...props
+            }
+        });
+
+        await wrapper.trigger('click');
+    };
+
+    beforeEach(() => {
+        vi.useFakeTimers();
+        nextInput = document.createElement('input');
+        document.body.appendChild(nextInput);
+    });
+
+    afterEach(() => {
+        wrapper.unmount();
+        nextInput.remove();
+        vi.useRealTimers();
+    });
+
+    it('should leave focus on the next element when it moves there before the overlay hides', async () => {
+        await mountOpen();
+
+        await wrapper.find({ ref: 'focusInput' }).trigger('keydown', { code: 'Escape', key: 'Escape' });
+        nextInput.focus();
+        vi.runAllTimers();
+
+        expect(document.activeElement).toBe(nextInput);
+    });
+
+    it('should return focus to the combobox when Escape closes the overlay from the filter', async () => {
+        await mountOpen({ filter: true });
+
+        const filterInput = wrapper.vm.$refs.filterInput.$el;
+
+        filterInput.focus();
+        filterInput.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', bubbles: true }));
+        vi.runAllTimers();
+
+        expect(document.activeElement).toBe(wrapper.vm.$refs.focusInput);
+    });
+});

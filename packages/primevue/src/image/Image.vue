@@ -88,6 +88,8 @@ export default {
         };
     },
     beforeUnmount() {
+        unblockBodyScroll(this);
+
         if (this.mask) {
             ZIndex.clear(this.container);
         }
@@ -101,7 +103,7 @@ export default {
         },
         onImageClick() {
             if (this.preview) {
-                blockBodyScroll();
+                blockBodyScroll(this);
                 this.maskVisible = true;
                 setTimeout(() => {
                     this.previewVisible = true;
@@ -167,7 +169,7 @@ export default {
             !this.isUnstyled && addClass(this.mask, 'p-overlay-mask-leave-active');
         },
         onLeave() {
-            unblockBodyScroll();
+            unblockBodyScroll(this);
             this.$emit('hide');
         },
         onAfterLeave(el) {
@@ -185,7 +187,7 @@ export default {
             this.previewVisible = false;
             this.rotate = 0;
             this.scale = 1;
-            unblockBodyScroll();
+            unblockBodyScroll(this);
         }
     },
     computed: {

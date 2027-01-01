@@ -25,6 +25,15 @@
     }
 }
 
+/* The homepage bar shares the column of the sections below it. */
+@media screen and (min-width: 1200px) {
+    .landing .layout-topbar-inner {
+        max-width: calc(1280px + 3rem);
+        margin: 0 auto;
+        padding: 0 1.5rem;
+    }
+}
+
 .layout-topbar {
     position: fixed;
     top: 0;
@@ -68,6 +77,8 @@
 
     .layout-topbar-logo {
         display: inline-flex;
+        align-items: center;
+        gap: 0.625rem;
 
         svg {
             width: 120px;
@@ -77,6 +88,13 @@
             height: 30px;
             width: auto;
         }
+    }
+
+    .layout-topbar-name {
+        font-size: 1.25rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--high-contrast-text-color);
     }
 
     .layout-topbar-icon {
@@ -346,5 +364,12 @@
                 }
             }
         }
+    }
+}
+
+/* The full nav, the wordmark and the 16rem search do not fit together below this width. */
+@media screen and (min-width: 1200px) and (max-width: 1399px) {
+    .layout-topbar-inner .topbar-items .search-item {
+        width: 11rem;
     }
 }

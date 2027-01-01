@@ -1,6 +1,6 @@
 <template>
     <div>
-        <DocSeo title="Contribution - OpenVue" description="How to contribute to OpenVue: report a bug, propose a component, set up the monorepo and open a pull request." />
+        <DocSeo title="Contribution - OpenVue" description="How to contribute to OpenVue: report a bug, set up the repository and open a pull request." />
 
         <div class="doc">
             <div class="doc-main">
@@ -8,7 +8,7 @@
                     <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4 mb-4">
                         <div class="flex-1">
                             <h1>Contribution Guide</h1>
-                            <p>Welcome to the OpenVue Contribution Guide and thank you for considering contributing.</p>
+                            <p>How to report bugs, set up the project and open a pull request.</p>
                         </div>
                         <DocCopyMarkdown docType="page" class="flex-shrink-0" />
                     </div>
@@ -22,54 +22,47 @@
 
 <script>
 import DocCopyMarkdown from '@/components/doc/DocCopyMarkdown.vue';
-import BenefitsDoc from '@/doc/contribution/BenefitsDoc.vue';
-import CLADoc from '@/doc/contribution/CLADoc.vue';
-import CommunicationDoc from '@/doc/contribution/CommunicationDoc.vue';
-import HelpNeededDoc from '@/doc/contribution/HelpNeededDoc.vue';
-import IntroductionDoc from '@/doc/contribution/IntroductionDoc.vue';
-import KeyPointsDoc from '@/doc/contribution/KeyPointsDoc.vue';
-import PathwayDoc from '@/doc/contribution/PathwayDoc.vue';
+import IssuesDoc from '@/doc/contribution/IssuesDoc.vue';
+import MaintainersDoc from '@/doc/contribution/MaintainersDoc.vue';
+import PullRequestsDoc from '@/doc/contribution/PullRequestsDoc.vue';
+import SetupDoc from '@/doc/contribution/SetupDoc.vue';
+import StructureDoc from '@/doc/contribution/StructureDoc.vue';
+import WaysToHelpDoc from '@/doc/contribution/WaysToHelpDoc.vue';
 
 export default {
     components: { DocCopyMarkdown },
     data() {
         return {
-            checked: false,
             docs: [
                 {
-                    id: 'introduction',
-                    label: 'Introduction',
-                    component: IntroductionDoc
+                    id: 'waystohelp',
+                    label: 'Ways to Help',
+                    component: WaysToHelpDoc
                 },
                 {
-                    id: 'helpneeded',
-                    label: 'Help Needed',
-                    component: HelpNeededDoc
+                    id: 'issues',
+                    label: 'Reporting Issues',
+                    component: IssuesDoc
                 },
                 {
-                    id: 'keypoints',
-                    label: 'Key Points',
-                    component: KeyPointsDoc
+                    id: 'setup',
+                    label: 'Development Setup',
+                    component: SetupDoc
                 },
                 {
-                    id: 'communication',
-                    label: 'Communication',
-                    component: CommunicationDoc
+                    id: 'structure',
+                    label: 'Project Structure',
+                    component: StructureDoc
                 },
                 {
-                    id: 'pathway',
-                    label: 'Pathway',
-                    component: PathwayDoc
+                    id: 'pullrequests',
+                    label: 'Pull Requests',
+                    component: PullRequestsDoc
                 },
                 {
-                    id: 'benefits',
-                    label: 'Benefits',
-                    component: BenefitsDoc
-                },
-                {
-                    id: 'cla',
-                    label: 'CLA',
-                    component: CLADoc
+                    id: 'maintainers',
+                    label: 'Becoming a Maintainer',
+                    component: MaintainersDoc
                 }
             ]
         };

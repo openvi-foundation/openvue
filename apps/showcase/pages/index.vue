@@ -7,6 +7,7 @@
         <MigrationSection />
         <FeaturesSection />
         <TemplatesSection />
+        <StartSection />
         <CommunitySection />
         <AppFooter />
         <Toast />
@@ -18,8 +19,9 @@ import pkg from '../../../packages/primevue/package.json';
 import AnnouncementBar from '@/components/landing/AnnouncementBar.vue';
 import CommunitySection from '@/components/landing/CommunitySection.vue';
 import FeaturesSection from '@/components/landing/FeaturesSection.vue';
-import MigrationSection from '@/components/landing/MigrationSection.vue';
 import HeroSection from '@/components/landing/HeroSection.vue';
+import MigrationSection from '@/components/landing/MigrationSection.vue';
+import StartSection from '@/components/landing/StartSection.vue';
 import TemplatesSection from '@/components/landing/TemplatesSection.vue';
 
 export default {
@@ -89,9 +91,10 @@ export default {
         AnnouncementBar,
         HeroSection,
         MigrationSection,
+        FeaturesSection,
         TemplatesSection,
-        CommunitySection,
-        FeaturesSection
+        StartSection,
+        CommunitySection
     }
 };
 </script>
