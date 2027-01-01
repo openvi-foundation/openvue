@@ -10,7 +10,7 @@
         }
 
         /* Search and star collapse to icons here, so the nav still fits on a tighter rhythm. */
-        .layout-topbar-nav ul {
+        .layout-topbar-nav > ul {
             gap: 1.125rem;
         }
 
@@ -21,10 +21,7 @@
         .topbar-items .star-item {
             width: 2.5rem;
             padding: 0;
-            justify-content: center;
 
-            /* Collapsed to an icon square, so the label and the count both go. */
-            .star-item-label,
             .star-item-count {
                 display: none;
             }
@@ -32,6 +29,7 @@
 
         .topbar-items .search-item {
             width: 2.5rem;
+            margin-inline-end: 0;
             padding: 0;
             justify-content: center;
 
