@@ -796,6 +796,7 @@ const searchItems = (event) => {
 | disabled | boolean | false | When present, it specifies that the component should be disabled. |
 | variant | null \| HintedString<"outlined" \| "filled"> | null | Specifies the input variant of the component. |
 | dataKey | string | - | A property to uniquely identify an option. |
+| selectionEquals | Function | - |  |
 | minLength | number | 1 | Minimum number of characters to initiate a search. |
 | delay | number | 300 | Delay between keystrokes to wait before sending a query. |
 | appendTo | HTMLElement \| HintedString<"body" \| "self"> | body | A valid query selector or an HTMLElement to specify where the overlay gets attached. Special keywords are 'body' for document body and 'self' for the element itself. |

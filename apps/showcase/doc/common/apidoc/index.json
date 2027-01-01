@@ -4085,6 +4085,13 @@
                             "description": "A property to uniquely identify an option."
                         },
                         {
+                            "name": "selectionEquals",
+                            "optional": true,
+                            "readonly": false,
+                            "type": "Function",
+                            "default": ""
+                        },
+                        {
                             "name": "minLength",
                             "optional": true,
                             "readonly": false,
@@ -4759,6 +4766,34 @@
                             "description": "Callback to invoke when the overlay is hidden."
                         }
                     ]
+                },
+                "AutoCompleteMethods": {
+                    "relatedProp": "",
+                    "props": [],
+                    "methods": [
+                        {
+                            "name": "show",
+                            "parameters": [
+                                {
+                                    "name": "isFocus",
+                                    "optional": true,
+                                    "type": "boolean"
+                                }
+                            ],
+                            "returnType": "void"
+                        },
+                        {
+                            "name": "hide",
+                            "parameters": [
+                                {
+                                    "name": "isFocus",
+                                    "optional": true,
+                                    "type": "boolean"
+                                }
+                            ],
+                            "returnType": "void"
+                        }
+                    ]
                 }
             }
         },
@@ -4819,6 +4854,9 @@
                 },
                 "AutoCompleteEmitsOptions": {
                     "description": "Defines valid emits in AutoComplete component.",
+                    "props": []
+                },
+                "AutoCompleteMethods": {
                     "props": []
                 }
             }
@@ -10434,6 +10472,44 @@
                             "description": "Emitted when the page changes."
                         }
                     ]
+                },
+                "CarouselMethods": {
+                    "relatedProp": "",
+                    "props": [],
+                    "methods": [
+                        {
+                            "name": "navForward",
+                            "parameters": [
+                                {
+                                    "name": "event",
+                                    "optional": true,
+                                    "type": "Event"
+                                },
+                                {
+                                    "name": "index",
+                                    "optional": true,
+                                    "type": "number"
+                                }
+                            ],
+                            "returnType": "void"
+                        },
+                        {
+                            "name": "navBackward",
+                            "parameters": [
+                                {
+                                    "name": "event",
+                                    "optional": true,
+                                    "type": "Event"
+                                },
+                                {
+                                    "name": "index",
+                                    "optional": true,
+                                    "type": "number"
+                                }
+                            ],
+                            "returnType": "void"
+                        }
+                    ]
                 }
             }
         },
@@ -10477,6 +10553,9 @@
                 },
                 "CarouselEmitsOptions": {
                     "description": "Defines valid emits in Carousel component.",
+                    "props": []
+                },
+                "CarouselMethods": {
                     "props": []
                 }
             }
@@ -11722,6 +11801,34 @@
                             "description": "Callback to invoke when the overlay is hidden."
                         }
                     ]
+                },
+                "CascadeSelectMethods": {
+                    "relatedProp": "",
+                    "props": [],
+                    "methods": [
+                        {
+                            "name": "show",
+                            "parameters": [
+                                {
+                                    "name": "isFocus",
+                                    "optional": true,
+                                    "type": "boolean"
+                                }
+                            ],
+                            "returnType": "void"
+                        },
+                        {
+                            "name": "hide",
+                            "parameters": [
+                                {
+                                    "name": "isFocus",
+                                    "optional": true,
+                                    "type": "boolean"
+                                }
+                            ],
+                            "returnType": "void"
+                        }
+                    ]
                 }
             }
         },
@@ -11770,6 +11877,9 @@
                 },
                 "CascadeSelectEmitsOptions": {
                     "description": "Defines valid emits in CascadeSelect component.",
+                    "props": []
+                },
+                "CascadeSelectMethods": {
                     "props": []
                 }
             }
@@ -21111,6 +21221,13 @@
                             "description": "Name of the field that uniquely identifies the a record in the data."
                         },
                         {
+                            "name": "selectionEquals",
+                            "optional": true,
+                            "readonly": false,
+                            "type": "Function",
+                            "default": ""
+                        },
+                        {
                             "name": "rows",
                             "optional": true,
                             "readonly": false,
@@ -22397,6 +22514,12 @@
                     "props": [],
                     "methods": [
                         {
+                            "name": "resetPage",
+                            "parameters": [],
+                            "returnType": "void",
+                            "description": "Return to the first page and emit update:first."
+                        },
+                        {
                             "name": "exportCSV",
                             "parameters": [
                                 {
@@ -22414,6 +22537,11 @@
                             ],
                             "returnType": "void",
                             "description": "Exports the data to CSV format."
+                        },
+                        {
+                            "name": "getVirtualScrollerRef",
+                            "parameters": [],
+                            "returnType": "any"
                         }
                     ]
                 }
@@ -23514,6 +23642,17 @@
                             "description": "Callback to invoke when page changes, the event object contains information about the new state."
                         }
                     ]
+                },
+                "DataViewMethods": {
+                    "relatedProp": "",
+                    "props": [],
+                    "methods": [
+                        {
+                            "name": "resetPage",
+                            "parameters": [],
+                            "returnType": "void"
+                        }
+                    ]
                 }
             }
         },
@@ -23554,6 +23693,9 @@
                 },
                 "DataViewEmitsOptions": {
                     "description": "Defines valid slots in DataView component.",
+                    "props": []
+                },
+                "DataViewMethods": {
                     "props": []
                 }
             }
@@ -26987,6 +27129,28 @@
                             "description": "Fired when a dialog drag completes."
                         }
                     ]
+                },
+                "DialogMethods": {
+                    "relatedProp": "",
+                    "props": [],
+                    "methods": [
+                        {
+                            "name": "maximize",
+                            "parameters": [
+                                {
+                                    "name": "event",
+                                    "optional": true,
+                                    "type": "Event"
+                                }
+                            ],
+                            "returnType": "void"
+                        },
+                        {
+                            "name": "close",
+                            "parameters": [],
+                            "returnType": "void"
+                        }
+                    ]
                 }
             }
         },
@@ -27027,6 +27191,9 @@
                 },
                 "DialogEmitsOptions": {
                     "description": "Defines valid emits in Dialog component.",
+                    "props": []
+                },
+                "DialogMethods": {
                     "props": []
                 }
             }
@@ -28539,6 +28706,17 @@
                             "description": "Callback to invoke after drawer is shown."
                         }
                     ]
+                },
+                "DrawerMethods": {
+                    "relatedProp": "",
+                    "props": [],
+                    "methods": [
+                        {
+                            "name": "hide",
+                            "parameters": [],
+                            "returnType": "void"
+                        }
+                    ]
                 }
             }
         },
@@ -28575,6 +28753,9 @@
                 },
                 "DrawerEmitsOptions": {
                     "description": "Defines valid emits in Drawer component.",
+                    "props": []
+                },
+                "DrawerMethods": {
                     "props": []
                 }
             }
@@ -30240,6 +30421,23 @@
                             "description": "Callback to invoke when a tab gets expanded or collapsed."
                         }
                     ]
+                },
+                "FieldsetMethods": {
+                    "relatedProp": "",
+                    "props": [],
+                    "methods": [
+                        {
+                            "name": "toggle",
+                            "parameters": [
+                                {
+                                    "name": "event",
+                                    "optional": false,
+                                    "type": "Event"
+                                }
+                            ],
+                            "returnType": "void"
+                        }
+                    ]
                 }
             }
         },
@@ -30276,6 +30474,9 @@
                 },
                 "FieldsetEmitsOptions": {
                     "description": "Defines valid emits in Fildset component.",
+                    "props": []
+                },
+                "FieldsetMethods": {
                     "props": []
                 }
             }
@@ -31360,6 +31561,16 @@
                             "parameters": [],
                             "returnType": "void",
                             "description": "Upload file."
+                        },
+                        {
+                            "name": "choose",
+                            "parameters": [],
+                            "returnType": "void"
+                        },
+                        {
+                            "name": "clear",
+                            "parameters": [],
+                            "returnType": "void"
                         }
                     ]
                 }
@@ -35532,6 +35743,34 @@
                             "description": "Callback to invoke when inplace is closed."
                         }
                     ]
+                },
+                "InplaceMethods": {
+                    "relatedProp": "",
+                    "props": [],
+                    "methods": [
+                        {
+                            "name": "open",
+                            "parameters": [
+                                {
+                                    "name": "event",
+                                    "optional": true,
+                                    "type": "Event"
+                                }
+                            ],
+                            "returnType": "void"
+                        },
+                        {
+                            "name": "close",
+                            "parameters": [
+                                {
+                                    "name": "event",
+                                    "optional": true,
+                                    "type": "Event"
+                                }
+                            ],
+                            "returnType": "void"
+                        }
+                    ]
                 }
             }
         },
@@ -35568,6 +35807,9 @@
                 },
                 "InplaceEmitsOptions": {
                     "description": "Defines valid emits in Inplace component.",
+                    "props": []
+                },
+                "InplaceMethods": {
                     "props": []
                 }
             }
@@ -38368,9 +38610,10 @@
                         {
                             "name": "getFormatter",
                             "optional": false,
-                            "readonly": false,
-                            "type": "Function",
-                            "default": ""
+                            "readonly": true,
+                            "type": "undefined | NumberFormat",
+                            "default": "",
+                            "description": "Returns Intl.NumberFormat object."
                         }
                     ],
                     "methods": []
@@ -42551,6 +42794,13 @@
                             "description": "A property to uniquely identify an option."
                         },
                         {
+                            "name": "selectionEquals",
+                            "optional": true,
+                            "readonly": false,
+                            "type": "Function",
+                            "default": ""
+                        },
+                        {
                             "name": "multiple",
                             "optional": true,
                             "readonly": false,
@@ -43788,6 +44038,44 @@
                             "description": "Callback to invoke when the component loses focus."
                         }
                     ]
+                },
+                "MegaMenuMethods": {
+                    "relatedProp": "",
+                    "props": [],
+                    "methods": [
+                        {
+                            "name": "toggle",
+                            "parameters": [
+                                {
+                                    "name": "event",
+                                    "optional": false,
+                                    "type": "Event"
+                                }
+                            ],
+                            "returnType": "void"
+                        },
+                        {
+                            "name": "show",
+                            "parameters": [],
+                            "returnType": "void"
+                        },
+                        {
+                            "name": "hide",
+                            "parameters": [
+                                {
+                                    "name": "event",
+                                    "optional": true,
+                                    "type": "Event"
+                                },
+                                {
+                                    "name": "isFocus",
+                                    "optional": true,
+                                    "type": "boolean"
+                                }
+                            ],
+                            "returnType": "void"
+                        }
+                    ]
                 }
             }
         },
@@ -43832,6 +44120,9 @@
                 },
                 "MegaMenuEmitsOptions": {
                     "description": "Defines valid emits in MegaMenu component.",
+                    "props": []
+                },
+                "MegaMenuMethods": {
                     "props": []
                 }
             }
@@ -45336,6 +45627,44 @@
                     "relatedProp": "",
                     "props": [],
                     "methods": []
+                },
+                "MenubarMethods": {
+                    "relatedProp": "",
+                    "props": [],
+                    "methods": [
+                        {
+                            "name": "toggle",
+                            "parameters": [
+                                {
+                                    "name": "event",
+                                    "optional": false,
+                                    "type": "Event"
+                                }
+                            ],
+                            "returnType": "void"
+                        },
+                        {
+                            "name": "show",
+                            "parameters": [],
+                            "returnType": "void"
+                        },
+                        {
+                            "name": "hide",
+                            "parameters": [
+                                {
+                                    "name": "event",
+                                    "optional": true,
+                                    "type": "Event"
+                                },
+                                {
+                                    "name": "isFocus",
+                                    "optional": true,
+                                    "type": "boolean"
+                                }
+                            ],
+                            "returnType": "void"
+                        }
+                    ]
                 }
             }
         },
@@ -45380,6 +45709,9 @@
                 },
                 "MenubarEmitsOptions": {
                     "description": "Defines valid emits in Menubar component.",
+                    "props": []
+                },
+                "MenubarMethods": {
                     "props": []
                 }
             }
@@ -47398,6 +47730,13 @@
                             "type": "string",
                             "default": "",
                             "description": "A property to uniquely identify an option."
+                        },
+                        {
+                            "name": "selectionEquals",
+                            "optional": true,
+                            "readonly": false,
+                            "type": "Function",
+                            "default": ""
                         },
                         {
                             "name": "showClear",
@@ -51708,6 +52047,23 @@
                             "description": "Callback to invoke when a tab toggle."
                         }
                     ]
+                },
+                "PanelMethods": {
+                    "relatedProp": "",
+                    "props": [],
+                    "methods": [
+                        {
+                            "name": "toggle",
+                            "parameters": [
+                                {
+                                    "name": "event",
+                                    "optional": false,
+                                    "type": "Event"
+                                }
+                            ],
+                            "returnType": "void"
+                        }
+                    ]
                 }
             }
         },
@@ -51748,6 +52104,9 @@
                 },
                 "PanelEmitsOptions": {
                     "description": "Defines valid emits in Panel component.",
+                    "props": []
+                },
+                "PanelMethods": {
                     "props": []
                 }
             }
@@ -59659,6 +60018,28 @@
                     "relatedProp": "",
                     "props": [],
                     "methods": []
+                },
+                "ScrollPanelMethods": {
+                    "relatedProp": "",
+                    "props": [],
+                    "methods": [
+                        {
+                            "name": "refresh",
+                            "parameters": [],
+                            "returnType": "void"
+                        },
+                        {
+                            "name": "scrollTop",
+                            "parameters": [
+                                {
+                                    "name": "top",
+                                    "optional": false,
+                                    "type": "number"
+                                }
+                            ],
+                            "returnType": "void"
+                        }
+                    ]
                 }
             }
         },
@@ -59690,6 +60071,9 @@
                     "props": []
                 },
                 "ScrollPanelEmitsOptions": {
+                    "props": []
+                },
+                "ScrollPanelMethods": {
                     "props": []
                 }
             }
@@ -63783,6 +64167,22 @@
                             "description": "Callback to invoke when the component loses focus."
                         }
                     ]
+                },
+                "SpeedDialMethods": {
+                    "relatedProp": "",
+                    "props": [],
+                    "methods": [
+                        {
+                            "name": "show",
+                            "parameters": [],
+                            "returnType": "void"
+                        },
+                        {
+                            "name": "hide",
+                            "parameters": [],
+                            "returnType": "void"
+                        }
+                    ]
                 }
             }
         },
@@ -63827,6 +64227,9 @@
                 },
                 "SpeedDialEmitsOptions": {
                     "description": "Defines valid emits in SpeedDial component.",
+                    "props": []
+                },
+                "SpeedDialMethods": {
                     "props": []
                 }
             }
@@ -80742,6 +81145,17 @@
                             "description": "Callback to invoke when a row is selected with a ContextMenu."
                         }
                     ]
+                },
+                "TreeTableMethods": {
+                    "relatedProp": "",
+                    "props": [],
+                    "methods": [
+                        {
+                            "name": "resetPage",
+                            "parameters": [],
+                            "returnType": "void"
+                        }
+                    ]
                 }
             }
         },
@@ -80834,6 +81248,9 @@
                 },
                 "TreeTableEmitsOptions": {
                     "description": "Defines valid emits in TreeTable component.",
+                    "props": []
+                },
+                "TreeTableMethods": {
                     "props": []
                 }
             }

@@ -680,6 +680,7 @@ const onChange = (event) => {
 | overlayStyle | any | - | Inline style of the overlay. |
 | overlayClass | any | - | Style class of the overlay. |
 | dataKey | string | - | A property to uniquely identify an option. |
+| selectionEquals | Function | - |  |
 | showClear | boolean | false | When enabled, a clear icon is displayed to clear the value. |
 | clearIcon | string | - | Icon to display in clear button. |
 | resetFilterOnClear | boolean | false | Clears the filter value when clicking on the clear icon. |

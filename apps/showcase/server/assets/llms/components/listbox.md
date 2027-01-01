@@ -426,6 +426,7 @@ const items = ref(Array.from({ length: 100000 }, (_, i) => ({ label: \`Item #\${
 | disabled | boolean | false | When specified, disables the component. |
 | fluid | boolean | null | Spans 100% width of the container when enabled. |
 | dataKey | string | - | A property to uniquely identify an option. |
+| selectionEquals | Function | - |  |
 | multiple | boolean | false | When specified, allows selecting multiple values. |
 | metaKeySelection | boolean | false | Defines how multiple items can be selected, when true metaKey needs to be pressed to select or unselect an item and when set to false selection of each item can be toggled individually. On touch enabled devices, metaKeySelection is turned off automatically. |
 | filter | boolean | false | When specified, displays a filter input at header. |

@@ -1,6 +1,6 @@
 {
     "name": "@openvue/forms",
-    "version": "2.0.0-rc.0",
+    "version": "2.0.0-rc.1",
     "author": "OpenVue Contributors",
     "description": "Form state management and validation for OpenVue, with resolvers for Zod, Yup, Valibot, Joi and Superstruct.",
     "keywords": [

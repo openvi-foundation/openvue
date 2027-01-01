@@ -1,6 +1,6 @@
 {
     "name": "@openvue/themes",
-    "version": "2.0.0-rc.0",
+    "version": "2.0.0-rc.1",
     "author": "OpenVue Contributors",
     "description": "Design-token theme presets for OpenVue, including Aura, Lara, Material, Nora and Nide.",
     "keywords": [

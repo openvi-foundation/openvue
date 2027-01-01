@@ -1,6 +1,6 @@
 {
     "version": "1.0.0",
-    "generatedAt": "2026-12-27",
+    "generatedAt": "2027-01-01",
     "components": [
         {
             "name": "accordion",
@@ -709,6 +709,12 @@
                         "type": "string",
                         "default": "-",
                         "description": "A property to uniquely identify an option."
+                    },
+                    {
+                        "name": "selectionEquals",
+                        "type": "Function",
+                        "default": "-",
+                        "description": ""
                     },
                     {
                         "name": "minLength",
@@ -8340,6 +8346,12 @@
                         "type": "keyof T | Function",
                         "default": "-",
                         "description": "Name of the field that uniquely identifies the a record in the data."
+                    },
+                    {
+                        "name": "selectionEquals",
+                        "type": "Function",
+                        "default": "-",
+                        "description": ""
                     },
                     {
                         "name": "rows",
@@ -19947,6 +19959,12 @@
                         "description": "A property to uniquely identify an option."
                     },
                     {
+                        "name": "selectionEquals",
+                        "type": "Function",
+                        "default": "-",
+                        "description": ""
+                    },
+                    {
                         "name": "multiple",
                         "type": "boolean",
                         "default": "false",
@@ -22089,6 +22107,12 @@
                         "type": "string",
                         "default": "-",
                         "description": "A property to uniquely identify an option."
+                    },
+                    {
+                        "name": "selectionEquals",
+                        "type": "Function",
+                        "default": "-",
+                        "description": ""
                     },
                     {
                         "name": "showClear",

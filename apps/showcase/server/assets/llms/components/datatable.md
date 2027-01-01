@@ -1346,6 +1346,7 @@ const getSeverity = (product) => {
 |------|------|---------|-------------|
 | value | null \| readonly T[] | - | An array of objects to display. |
 | dataKey | keyof T \| Function | - | Name of the field that uniquely identifies the a record in the data. |
+| selectionEquals | Function | - |  |
 | rows | number | 0 | Number of rows to display per page. |
 | first | number | 0 | Index of the first row to be displayed. |
 | totalRecords | number | 0 | Number of total records, defaults to length of value when not defined. |
