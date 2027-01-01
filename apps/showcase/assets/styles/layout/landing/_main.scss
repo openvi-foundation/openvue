@@ -105,6 +105,27 @@
         }
     }
 
+    .landing-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        margin-top: 1rem;
+        border-radius: 4px;
+        font-size: 1.0625rem;
+        font-weight: 600;
+        color: var(--landing-accent-text);
+        @include focus-visible();
+
+        i {
+            font-size: 0.8125rem;
+        }
+
+        &:hover {
+            text-decoration: underline;
+            text-underline-offset: 4px;
+        }
+    }
+
     .landing-section-title {
         margin: 0;
         font-size: clamp(2rem, 1.4rem + 2vw, 3rem);
@@ -117,7 +138,7 @@
 
     .landing-section-detail {
         margin: 1rem 0 0 0;
-        font-size: 1.125rem;
+        font-size: 1.1875rem;
         font-weight: 500;
         line-height: 1.6;
         text-wrap: pretty;

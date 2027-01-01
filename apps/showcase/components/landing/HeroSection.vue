@@ -30,11 +30,11 @@
             <!-- Real components, not screenshots: they follow the theme picked above and the palette and dark mode set in the topbar. -->
             <div class="hero-stage">
                 <div class="hero-col">
-                    <div class="hero-card">
+                    <div class="hero-card is-calendar">
                         <div class="hero-card-title">Release date</div>
                         <DatePicker v-model="releaseDate" inline class="hero-calendar" />
                     </div>
-                    <div class="hero-card">
+                    <div class="hero-card is-otp">
                         <div>
                             <div class="hero-card-title">Verify your email</div>
                             <p class="hero-card-text">Enter the 4 digit code we sent you.</p>
@@ -45,7 +45,7 @@
                 </div>
 
                 <div class="hero-col">
-                    <div class="hero-card">
+                    <div class="hero-card is-project">
                         <div class="hero-card-title">New project</div>
                         <div class="hero-field">
                             <label for="hero-project-name">Project name</label>
@@ -68,7 +68,7 @@
                             <Button label="Create" size="small" icon="pi pi-check" :disabled="!project.name" @click="createProject" />
                         </div>
                     </div>
-                    <div class="hero-card">
+                    <div class="hero-card is-storage">
                         <div class="flex items-center justify-between gap-4">
                             <div class="hero-card-title">Storage</div>
                             <Tag :value="`${storageUsed} of 100 GB`" severity="secondary" />
@@ -78,7 +78,7 @@
                 </div>
 
                 <div class="hero-col">
-                    <div class="hero-card">
+                    <div class="hero-card is-notifications">
                         <div class="hero-card-title">Notifications</div>
                         <div v-for="item of notifications" :key="item.id" class="hero-toggle-row">
                             <label :for="`hero-notify-${item.id}`">
@@ -88,14 +88,14 @@
                             <ToggleSwitch v-model="item.enabled" :inputId="`hero-notify-${item.id}`" />
                         </div>
                     </div>
-                    <div class="hero-card">
+                    <div class="hero-card is-files">
                         <div class="hero-card-title">Project files</div>
                         <Tree v-model:expandedKeys="expandedFiles" :value="files" class="hero-tree" />
                     </div>
                 </div>
 
                 <div class="hero-col">
-                    <div class="hero-card">
+                    <div class="hero-card is-team">
                         <div class="flex items-center justify-between gap-4">
                             <div class="hero-card-title">Team</div>
                             <Tag :value="`${seats} seats`" severity="secondary" />
@@ -106,16 +106,20 @@
                         </AvatarGroup>
                         <Slider v-model="seats" :min="avatars.length" :max="50" aria-label="Seats" />
                     </div>
-                    <div class="hero-card">
+                    <div class="hero-card is-color">
                         <div class="flex items-center justify-between gap-4">
                             <div class="hero-card-title">Brand color</div>
                             <span class="hero-color-value">#{{ brandColor }}</span>
                         </div>
                         <ColorPicker v-model="brandColor" inline class="hero-colorpicker" aria-label="Brand color" />
                     </div>
-                    <div class="hero-card">
+                    <div class="hero-card is-rating">
                         <div class="hero-card-title">How was setup?</div>
                         <Rating v-model="rating" />
+                    </div>
+                    <div class="hero-card is-volume">
+                        <div class="hero-card-title">Volume</div>
+                        <Knob v-model="volume" :size="110" class="self-center" aria-label="Volume" />
                     </div>
                 </div>
             </div>
@@ -173,7 +177,8 @@ export default {
             avatars: ['avatar-02', 'avatar-04', 'avatar-07', 'avatar-11'],
             seats: 12,
             brandColor: '10b981',
-            rating: 4
+            rating: 4,
+            volume: 65
         };
     },
     computed: {

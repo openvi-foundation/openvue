@@ -1,6 +1,20 @@
-/* Centred statement over a wide stage of live components. The stage is the page's one repeated material:
-   a recessed well (hover background, hairline, large radius) that holds real OpenVue components on cards.
-   The bento tiles further down use the same well for their demos. */
+/* Desktop spots for the hero cards, in rem: left edge from the page centre, top, width, layer, and the viewport
+   width from which the card shows. They form one group under the theme switch: the larger cards sit in front,
+   the small ones (layer 0) are tucked behind their edges. Overlaps only cover card padding, never a control. */
+// prettier-ignore
+$hero-spots: (
+    'files': (-53.5, 46, 15, 0, 1520px),
+    'otp': (-39.5, 41, 15, 0, 0),
+    'rating': (-23, 37.75, 11.25, 0, 0),
+    'calendar': (-25.5, 43, 20.5, 1, 0),
+    'project': (-5.5, 40.5, 21, 2, 0),
+    'storage': (14.5, 37.5, 15.5, 0, 0),
+    'team': (29, 40, 12, 0, 0),
+    'notifications': (18.5, 48.5, 16.75, 1, 0),
+    'color': (34.5, 51, 15.25, 1, 1440px),
+    'volume': (48.5, 45, 12, 0, 1720px)
+);
+
 .landing-hero {
     position: relative;
     padding: 5.5rem 1.5rem 0 1.5rem;
@@ -114,12 +128,7 @@
         height: 40rem;
         padding: 1.25rem 1.25rem 0 1.25rem;
         overflow: hidden;
-        border: 1px solid var(--landing-stage-border);
-        border-bottom: 0 none;
-        border-radius: 20px 20px 0 0;
-        background: var(--landing-stage-background);
-        /* The columns end at different heights; the fade turns the ragged edge into a stage that runs on under the fold. */
-        mask-image: linear-gradient(to bottom, #000 calc(100% - 7rem), transparent);
+        mask-image: linear-gradient(to bottom, #000 calc(100% - 9rem), transparent);
     }
 
     .hero-col {
@@ -127,7 +136,7 @@
         flex-direction: column;
         gap: 1rem;
         min-width: 0;
-        animation: hero-col-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+        animation: hero-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
 
         /* Staggered tops give the stage its mosaic; the delays follow the same order. */
         &:nth-child(1) {
@@ -265,10 +274,111 @@
         font-size: 0.875rem;
     }
 
+    /* The panel insets its swatches by 8px; pull it back so they line up with the title. */
+    .hero-colorpicker {
+        margin: 0 -8px;
+    }
+
     .hero-colorpicker .p-colorpicker-panel {
         width: 100%;
         border: 0 none;
         background: transparent;
+    }
+
+    @media screen and (min-width: 1200px) {
+        height: 68rem;
+        padding-top: 4rem;
+
+        .hero-stage-wrap {
+            margin-top: 3.25rem;
+        }
+
+        .hero-theme-switch {
+            margin-bottom: 0;
+        }
+
+        .hero-stage {
+            position: absolute;
+            inset: 0;
+            display: block;
+            height: auto;
+            padding: 0;
+            pointer-events: none;
+        }
+
+        .hero-col {
+            display: contents;
+        }
+
+        .hero-card {
+            position: absolute;
+            pointer-events: auto;
+            box-shadow: var(--home-float-shadow);
+            animation: hero-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+        }
+
+        $i: 0;
+
+        @each $name, $spot in $hero-spots {
+            $i: $i + 1;
+            $layer: nth($spot, 4);
+            $from: nth($spot, 5);
+
+            .is-#{$name} {
+                z-index: $layer;
+                left: calc(50% + #{nth($spot, 1) * 1rem});
+                top: nth($spot, 2) * 1rem;
+                width: nth($spot, 3) * 1rem;
+
+                @if $layer == 0 {
+                    animation:
+                        hero-rise 0.9s cubic-bezier(0.16, 1, 0.3, 1) both,
+                        hero-card-float #{7 + ($i % 4) * 0.8}s ease-in-out #{($i % 5) * -1.7}s infinite alternate;
+                }
+
+                @if $from != 0 {
+                    @media (max-width: #{$from - 1px}) {
+                        display: none;
+                    }
+                }
+            }
+        }
+
+        .hero-stage:hover .hero-card,
+        .hero-stage:focus-within .hero-card {
+            animation-play-state: running, paused;
+        }
+
+        .hero-stage .hero-card:focus-within {
+            z-index: 3;
+        }
+
+        /* The two front cards are set larger than the rest. */
+        .is-calendar,
+        .is-project {
+            gap: 1.25rem;
+            padding: 1.5rem;
+            box-shadow: var(--home-front-shadow);
+
+            .hero-card-title {
+                font-size: 1.125rem;
+            }
+        }
+
+        .is-project {
+            font-size: 1rem;
+
+            .hero-field > label,
+            .hero-field > span {
+                font-size: 0.9375rem;
+            }
+        }
+
+        .is-calendar .hero-calendar .p-datepicker-day {
+            width: 2.125rem;
+            height: 2.125rem;
+            font-size: 0.9375rem;
+        }
     }
 
     /* Tablets: two columns. */
@@ -344,10 +454,6 @@
             scroll-snap-type: x mandatory;
             scroll-padding: 0 1rem;
             scrollbar-width: none;
-            border-right: 0 none;
-            border-left: 0 none;
-            border-bottom: 1px solid var(--border-color);
-            border-radius: 0;
             mask-image: none;
 
             &::-webkit-scrollbar {
@@ -367,15 +473,26 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
-        .hero-col {
+        .hero-col,
+        .hero-stage .hero-card {
             animation: none;
         }
     }
 }
 
-@keyframes hero-col-rise {
+@keyframes hero-rise {
     from {
         translate: 0 2rem;
         opacity: 0.4;
+    }
+}
+
+@keyframes hero-card-float {
+    from {
+        transform: translateY(-0.25rem);
+    }
+
+    to {
+        transform: translateY(0.25rem);
     }
 }
