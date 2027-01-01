@@ -1478,6 +1478,47 @@ describe('DataTable.vue', () => {
         expect(wrapper.find('.p-datatable-row-reorder-indicator-down').exists()).toBe(true);
     });
 
+    // dropPosition: -1 drops on the left half of the target header, 1 on the right half.
+    it.each([
+        { drag: 1, drop: 3, dropPosition: -1, order: ['a', 'c', 'b', 'd'], widths: [10, 30, 20, 40] },
+        { drag: 1, drop: 3, dropPosition: 1, order: ['a', 'c', 'd', 'b'], widths: [10, 30, 40, 20] },
+        { drag: 3, drop: 1, dropPosition: 1, order: ['a', 'b', 'd', 'c'], widths: [10, 20, 40, 30] },
+        { drag: 3, drop: 1, dropPosition: -1, order: ['a', 'd', 'b', 'c'], widths: [10, 40, 20, 30] }
+    ])('should keep each width with its column when column $drag is dropped on column $drop at $dropPosition', async ({ drag, drop, dropPosition, order, widths }) => {
+        wrapper = mount(DataTable, {
+            global: {
+                plugins: [PrimeVue],
+                components: { Column }
+            },
+            props: {
+                value: [{ a: 1, b: 2, c: 3, d: 4 }],
+                reorderableColumns: true
+            },
+            slots: {
+                default: `
+                    <Column field="a" header="a" />
+                    <Column field="b" header="b" />
+                    <Column field="c" header="c" />
+                    <Column field="d" header="d" />
+                `
+            }
+        });
+
+        const table = wrapper.vm;
+        const headers = wrapper.findAll('th').map((header) => header.element);
+
+        headers.forEach((header, index) => Object.defineProperty(header, 'offsetWidth', { value: (index + 1) * 10 }));
+
+        table.draggedColumn = table.columns[drag];
+        table.draggedColumnElement = headers[drag];
+        table.dropPosition = dropPosition;
+        table.onColumnHeaderDrop({ originalEvent: { preventDefault: () => {}, target: headers[drop] }, column: table.columns[drop] });
+        await nextTick();
+
+        expect(wrapper.findAll('th').map((header) => header.text())).toEqual(order);
+        expect(appliedWidths(table)).toEqual(widths);
+    });
+
     // row reorder
     it('should exist', () => {
         wrapper = mount(DataTable, {

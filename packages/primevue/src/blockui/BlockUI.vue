@@ -37,10 +37,7 @@ export default {
             ZIndex.clear(this.mask);
             remove(this.mask);
 
-            if (this.fullScreen) {
-                unblockBodyScroll();
-            }
-
+            unblockBodyScroll(this);
             this.mask = null;
         }
     },
@@ -70,7 +67,7 @@ export default {
                 });
 
                 document.body.appendChild(this.mask);
-                blockBodyScroll();
+                blockBodyScroll(this);
                 document.activeElement.blur();
             } else {
                 this.mask = createElement('div', {
@@ -128,11 +125,7 @@ export default {
             if (mask) {
                 ZIndex.clear(mask);
                 remove(mask);
-
-                if (this.fullScreen) {
-                    unblockBodyScroll();
-                }
-
+                unblockBodyScroll(this);
                 this.mask = null;
             }
 

@@ -52,17 +52,17 @@
             "contributions": ["code"]
         },
         {
-            "login": "wahpiangle",
-            "name": "Quan Ming",
-            "avatar_url": "https://avatars.githubusercontent.com/u/116425066?v=4",
-            "profile": "https://github.com/wahpiangle",
-            "contributions": ["code"]
-        },
-        {
             "login": "YunKul-Lee",
             "name": "Jake",
             "avatar_url": "https://avatars.githubusercontent.com/u/6522749?v=4",
             "profile": "https://github.com/YunKul-Lee",
+            "contributions": ["code"]
+        },
+        {
+            "login": "wahpiangle",
+            "name": "Quan Ming",
+            "avatar_url": "https://avatars.githubusercontent.com/u/116425066?v=4",
+            "profile": "https://github.com/wahpiangle",
             "contributions": ["code"]
         },
         {
@@ -133,6 +133,20 @@
             "name": "Aelverin",
             "avatar_url": "https://avatars.githubusercontent.com/u/367147179?v=4",
             "profile": "https://github.com/Aelverin",
+            "contributions": ["code"]
+        },
+        {
+            "login": "mxkuznetsov",
+            "name": "M Kuznetsov",
+            "avatar_url": "https://avatars.githubusercontent.com/u/100627029?v=4",
+            "profile": "https://github.com/mxkuznetsov",
+            "contributions": ["code"]
+        },
+        {
+            "login": "SplexArtss",
+            "name": "Yinuzo",
+            "avatar_url": "https://avatars.githubusercontent.com/u/87092554?v=4",
+            "profile": "https://github.com/SplexArtss",
             "contributions": ["code"]
         },
         {
