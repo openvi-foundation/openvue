@@ -68,13 +68,13 @@ $hero-spots: (
         max-width: 100%;
         margin-top: 1.5rem;
         padding: 0.375rem 0.375rem 0.375rem 1rem;
-        border-radius: 10px;
+        border-radius: 8px;
         background-color: var(--hover-background);
     }
 
     .hero-install-command {
         font-family: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
-        font-size: 0.875rem;
+        font-size: 1rem;
         color: var(--text-color);
         white-space: nowrap;
         overflow-x: auto;
@@ -420,7 +420,7 @@ $hero-spots: (
         }
 
         .hero-install-command {
-            font-size: 0.8125rem;
+            font-size: 0.875rem;
         }
 
         .hero-install-copy {
