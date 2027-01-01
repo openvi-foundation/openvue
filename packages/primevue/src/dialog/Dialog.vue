@@ -224,18 +224,16 @@ export default {
             }
 
             if (!this.modal) {
-                this.maximized ? blockBodyScroll() : unblockBodyScroll();
+                this.maximized ? blockBodyScroll(this) : unblockBodyScroll(this);
             }
         },
         enableDocumentSettings() {
             if (this.modal || (!this.modal && this.blockScroll) || (this.maximizable && this.maximized)) {
-                blockBodyScroll();
+                blockBodyScroll(this);
             }
         },
         unbindDocumentState() {
-            if (this.modal || (!this.modal && this.blockScroll) || (this.maximizable && this.maximized)) {
-                unblockBodyScroll();
-            }
+            unblockBodyScroll(this);
         },
         onKeyDown(event) {
             if (event.code === 'Escape' && this.closeOnEscape && !event.isComposing) {

@@ -81074,13 +81074,27 @@
             "values": {
                 "blockBodyScroll": {
                     "name": "blockBodyScroll",
-                    "parameters": [],
-                    "returnType": "void"
+                    "parameters": [
+                        {
+                            "name": "owner",
+                            "type": "object",
+                            "description": "What needs the block, such as a component instance."
+                        }
+                    ],
+                    "returnType": "void",
+                    "description": "Blocks the scroll of the body until every owner has released it."
                 },
                 "unblockBodyScroll": {
                     "name": "unblockBodyScroll",
-                    "parameters": [],
-                    "returnType": "void"
+                    "parameters": [
+                        {
+                            "name": "owner",
+                            "type": "object",
+                            "description": "The owner that was passed to blockBodyScroll."
+                        }
+                    ],
+                    "returnType": "void",
+                    "description": "Releases the block of the given owner. Does nothing if the owner does not hold one."
                 }
             }
         }
