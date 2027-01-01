@@ -53,10 +53,6 @@
 <script>
 import menudata from '@/assets/menu/menu.json';
 
-/* Groups long enough to bury everything below them start closed, unless the reader is inside one.
-   Every other group stays open so the whole map of the docs is visible without clicking. */
-const COLLAPSIBLE_BY_DEFAULT = ['Components'];
-
 const normalize = (path) => (path && path.length > 1 ? path.replace(/\/$/, '') : path);
 
 const containsRoute = (group, path) => {
@@ -96,7 +92,7 @@ export default {
         isCollapsed(group) {
             if (group.name in this.toggled) return this.toggled[group.name];
 
-            return COLLAPSIBLE_BY_DEFAULT.includes(group.name) && !containsRoute(group, this.currentPath);
+            return !containsRoute(group, this.currentPath);
         },
         toggle(group) {
             this.toggled = { ...this.toggled, [group.name]: !this.isCollapsed(group) };

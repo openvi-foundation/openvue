@@ -1,5 +1,3 @@
-/* Docs sidebar: a flat map of every page, grouped under plain headings. Only groups that would
-   bury the rest (Components) collapse, and only until the reader is inside them. */
 .layout-sidebar {
     position: sticky;
     top: var(--topbar-height);
@@ -48,7 +46,7 @@
         border-radius: 6px;
         background: transparent;
         color: var(--high-contrast-text-color);
-        font-size: 0.9375rem;
+        font-size: 1rem;
         font-weight: 600;
         line-height: 1.5;
         text-align: start;
@@ -87,10 +85,10 @@
         display: flex;
         align-items: center;
         gap: 0.5rem;
-        padding: 0.25rem 0.5rem;
+        padding: 0.3125rem 0.5rem;
         border-radius: 6px;
-        color: var(--text-secondary-color);
-        font-size: 0.9375rem;
+        color: var(--sidebar-link-color);
+        font-size: 1rem;
         line-height: 1.5;
         transition: color 0.15s, background-color 0.15s;
         --p-focus-ring-offset: -1px;
@@ -135,7 +133,7 @@
         display: block;
         padding: 0.25rem 0.5rem;
         color: var(--high-contrast-text-color);
-        font-size: 0.875rem;
+        font-size: 0.9375rem;
         font-weight: 600;
     }
 

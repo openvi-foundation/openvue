@@ -1,89 +1,63 @@
 <template>
     <DocSectionText v-bind="$attrs">
-        <p>If you run PrimeVue 4 today, you have three realistic paths.</p>
-
-        <div class="alt-options">
-            <section class="alt-option" aria-labelledby="alt-option-stay">
-                <h3 id="alt-option-stay" class="alt-option-title">Stay on PrimeVue 4.5.5</h3>
-                <dl class="alt-option-facts">
-                    <div>
-                        <dt>License</dt>
-                        <dd>MIT</dd>
-                    </div>
-                    <div>
-                        <dt>Cost</dt>
-                        <dd>Free</dd>
-                    </div>
-                    <div>
-                        <dt>Updates</dt>
-                        <dd class="is-weak">Security fixes only</dd>
-                    </div>
-                    <div>
-                        <dt>Effort</dt>
-                        <dd>None</dd>
-                    </div>
-                </dl>
-            </section>
-
-            <section class="alt-option" aria-labelledby="alt-option-upgrade">
-                <h3 id="alt-option-upgrade" class="alt-option-title">Upgrade to PrimeVue 5</h3>
-                <dl class="alt-option-facts">
-                    <div>
-                        <dt>License</dt>
-                        <dd class="is-weak">PrimeUI license</dd>
-                    </div>
-                    <div>
-                        <dt>Cost</dt>
-                        <dd class="is-weak">Paid per developer, free Community tier for eligible small organizations</dd>
-                    </div>
-                    <div>
-                        <dt>Updates</dt>
-                        <dd>Active, by PrimeTek</dd>
-                    </div>
-                    <div>
-                        <dt>Effort</dt>
-                        <dd class="is-weak">A major version upgrade</dd>
-                    </div>
-                </dl>
-            </section>
-
-            <section class="alt-option is-openvue" aria-labelledby="alt-option-openvue">
-                <h3 id="alt-option-openvue" class="alt-option-title">Switch to OpenVue</h3>
-                <dl class="alt-option-facts">
-                    <div>
-                        <dt>License</dt>
-                        <dd>MIT</dd>
-                    </div>
-                    <div>
-                        <dt>Cost</dt>
-                        <dd>Free</dd>
-                    </div>
-                    <div>
-                        <dt>Updates</dt>
-                        <dd>Active, by the community</dd>
-                    </div>
-                    <div>
-                        <dt>Effort</dt>
-                        <dd>One command</dd>
-                    </div>
-                </dl>
-                <OpenVueNuxtLink to="/migrate" class="alt-option-link">
-                    <span>Read the migration guide</span>
-                    <span class="pi pi-arrow-right" aria-hidden="true"></span>
-                </OpenVueNuxtLink>
-            </section>
+        <p>PrimeVue 4 receives security fixes only. New PrimeVue development continues in version 5, which uses the commercial PrimeUI license.</p>
+        <div class="doc-tablewrapper mb-6">
+            <table class="doc-table">
+                <thead>
+                    <tr>
+                        <th><span class="sr-only">Criteria</span></th>
+                        <th>PrimeVue 4</th>
+                        <th>PrimeVue 5</th>
+                        <th>OpenVue</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <th scope="row">License</th>
+                        <td>MIT</td>
+                        <td>PrimeUI license</td>
+                        <td>MIT</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Cost</th>
+                        <td>Free</td>
+                        <td>Paid per developer, or free with a Community License</td>
+                        <td>Free</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">License key</th>
+                        <td>Not needed</td>
+                        <td>Required</td>
+                        <td>Not needed</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Updates</th>
+                        <td>Security fixes</td>
+                        <td>Features and fixes</td>
+                        <td>Features and fixes</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Maintainer</th>
+                        <td>PrimeTek</td>
+                        <td>PrimeTek</td>
+                        <td>OpenVi Foundation and contributors</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Moving from 4.5.5</th>
+                        <td>Nothing to do</td>
+                        <td>Major version upgrade</td>
+                        <td>Package rename</td>
+                    </tr>
+                </tbody>
+            </table>
         </div>
-
-        <p class="alt-after">
-            PrimeVue 5 is a good fit if you want vendor support and the PrimeUI license works for your organization. Check
-            <a href="https://primeui.dev/nextchapter" target="_blank" rel="noopener noreferrer" class="doc-link">primeui.dev</a> for current terms. Staying on 4.5.5 works for apps that are finished, but bugs you hit there will stay unfixed. OpenVue
-            is for teams that want to keep their code, keep MIT and keep getting fixes.
+        <p>
+            The PrimeVue 5 Community License covers organizations with less than $1 million in annual revenue, less than $3 million in outside funding, fewer than 5 developers and fewer than 10 employees. Individuals, students, non-profits and
+            non-commercial open source projects also qualify. It has to be renewed every year. See the <a href="https://primeui.dev/licenses" target="_blank" rel="noopener noreferrer">PrimeUI licenses</a> for the full terms.
+        </p>
+        <p class="mb-0">
+            Staying on PrimeVue 4 is reasonable for an application that is no longer being developed. PrimeVue 5 suits teams that want commercial support and can work with its license. OpenVue is meant for PrimeVue 4 applications that are still in
+            development and need fixes under the MIT license.
         </p>
     </DocSectionText>
 </template>
-
-<script>
-export default {
-    inheritAttrs: false
-};
-</script>

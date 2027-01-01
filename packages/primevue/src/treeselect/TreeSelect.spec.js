@@ -182,3 +182,54 @@ describe('TreeSelect.vue', () => {
         });
     });
 });
+
+describe('focus when the overlay hides', () => {
+    let wrapper;
+    let otherInput;
+
+    beforeEach(async () => {
+        vi.useFakeTimers();
+        otherInput = document.createElement('input');
+        document.body.appendChild(otherInput);
+        wrapper = mount(TreeSelect, {
+            attachTo: document.body,
+            global: {
+                plugins: [PrimeVue]
+            },
+            props: {
+                options: [{ key: '0', label: 'Documents' }]
+            }
+        });
+
+        await wrapper.trigger('click');
+        wrapper.vm.onOverlayAfterEnter();
+        vi.runAllTimers();
+    });
+
+    afterEach(() => {
+        wrapper.vm.onOverlayLeave();
+        wrapper.unmount();
+        otherInput.remove();
+        vi.useRealTimers();
+    });
+
+    it('should leave focus on another element when a click on it closes the overlay', () => {
+        otherInput.focus();
+        otherInput.click();
+
+        expect(wrapper.vm.overlayVisible).toBe(false);
+        expect(document.activeElement).toBe(otherInput);
+    });
+
+    it('should return focus to the combobox when a node is selected', () => {
+        const node = wrapper.vm.overlay.querySelector('[role="treeitem"]');
+
+        node.focus();
+        expect(document.activeElement).toBe(node);
+
+        node.querySelector('[data-pc-section="nodecontent"]').click();
+
+        expect(wrapper.vm.overlayVisible).toBe(false);
+        expect(document.activeElement).toBe(wrapper.vm.$refs.focusInput);
+    });
+});

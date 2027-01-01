@@ -62,7 +62,7 @@
 import { findSingle, focus, isTouchDevice } from '@openuxkit/utils/dom';
 import { findLastIndex, isEmpty, isNotEmpty, isPrintableCharacter, resolve } from '@openuxkit/utils/object';
 import { ZIndex } from '@openuxkit/utils/zindex';
-import { SafeTriangle } from '@openvue/core/utils';
+import { SafeTriangle, hasFocusMovedAway } from '@openvue/core/utils';
 import BarsIcon from '@openvue/icons/bars';
 import BaseMegaMenu from './BaseMegaMenu.vue';
 import MegaMenuSub from './MegaMenuSub.vue';
@@ -164,7 +164,7 @@ export default {
             if (this.mobileActive) {
                 this.mobileActive = false;
                 setTimeout(() => {
-                    focus(this.$refs.menubutton, { preventScroll: true });
+                    !hasFocusMovedAway(this.$el) && focus(this.$refs.menubutton, { preventScroll: true });
                 }, 1);
             }
 
