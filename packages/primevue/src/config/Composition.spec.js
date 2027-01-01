@@ -109,6 +109,16 @@ describe('Composition API compatibility', () => {
             expect(table.value.rows).toBe(1);
         });
 
+        it('can be spied on, except for props', () => {
+            const select = mountWithRef(Select, { options: ['A'] });
+            const show = vi.spyOn(select.value, 'show').mockReturnValue('mocked');
+
+            expect(select.value.show()).toBe('mocked');
+            expect(show).toHaveBeenCalledTimes(1);
+            expect(Reflect.defineProperty(select.value, 'options', { value: [], configurable: true })).toBe(false);
+            expect(select.value.options).toEqual(['A']);
+        });
+
         it('keep exposed members, Vue built-ins and global properties', () => {
             const menu = mountWithRef(TieredMenu, { model: [{ label: 'A' }] });
 

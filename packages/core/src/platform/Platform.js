@@ -62,7 +62,10 @@ function createRefProxy(instance, facade) {
         },
         // props are read-only from outside, as in 1.x
         set: (_, key, value) => !(key in props) && Reflect.set(facade, key, value),
-        has: (_, key) => key in facade || (!!instance.exposed && key in instance.exposed) || key in proxy
+        has: (_, key) => key in facade || (!!instance.exposed && key in instance.exposed) || key in proxy,
+        // vi.spyOn reads and defines the member as an own property
+        getOwnPropertyDescriptor: (_, key) => (key in facade && !(key in props) ? { value: facade[key], writable: true, enumerable: true, configurable: true } : undefined),
+        defineProperty: (_, key, descriptor) => 'value' in descriptor && !(key in props) && Reflect.set(facade, key, descriptor.value)
     });
 }
 

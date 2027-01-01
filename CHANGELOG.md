@@ -16,6 +16,7 @@ All packages in this repository are released together under a single version.
 - `Splitter` no longer throws when a `SplitterPanel` is added after mount, for example with `v-if`, and the panels get the right size when one is added or removed. ([#698](https://github.com/openvi-foundation/openvue/issues/698))
 - `ColorPicker` now shows the right color for 3-digit hex values such as `fff`. Before, `fff` was shown as blue. ([#288](https://github.com/openvi-foundation/openvue/issues/288))
 - `AutoComplete` now moves to the first suggestion when you press an arrow key while composing text with an IME, such as Korean. Before, the highlight was cleared right away. ([#361](https://github.com/openvi-foundation/openvue/issues/361))
+- `vi.spyOn()` on a component's template ref or `wrapper.vm` works again. In 2.0.0-rc.0 the spy was never called. Calls that a component makes to its own methods are still not seen by the spy.
 
 ## [2.0.0-rc.0] - 2026-12-27
 
