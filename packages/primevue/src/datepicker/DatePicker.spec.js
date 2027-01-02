@@ -202,6 +202,40 @@ describe('DatePicker.vue', () => {
         });
     });
 
+    describe('Tab key', () => {
+        const pressTab = (selector, shiftKey = false) => {
+            const event = new KeyboardEvent('keydown', { code: 'Tab', key: 'Tab', shiftKey, bubbles: true, cancelable: true });
+
+            wrapper.find(selector).element.dispatchEvent(event);
+
+            return event;
+        };
+
+        const cases = [
+            ['a header button', {}, '.p-datepicker-prev-button'],
+            ['a day', {}, '.p-datepicker-day'],
+            ['a month', { view: 'month' }, '.p-datepicker-month'],
+            ['a year', { view: 'year' }, '.p-datepicker-year'],
+            ['a time picker button', { timeOnly: true }, '.p-datepicker-increment-button'],
+            ['a button bar button', { showButtonBar: true }, '.p-datepicker-today-button']
+        ];
+
+        it.each(cases)('should leave Tab to the browser on %s when inline', async (_, props, selector) => {
+            await wrapper.setProps({ inline: true, ...props });
+
+            expect(pressTab(selector).defaultPrevented).toBe(false);
+            expect(pressTab(selector, true).defaultPrevented).toBe(false);
+        });
+
+        it.each(cases)('should keep the focus inside the popup on %s', async (_, props, selector) => {
+            await wrapper.setProps(props);
+            await wrapper.find('.p-datepicker-input').trigger('focus');
+
+            expect(pressTab(selector).defaultPrevented).toBe(true);
+            expect(pressTab(selector, true).defaultPrevented).toBe(true);
+        });
+    });
+
     describe('time picker live region', () => {
         const liveTime = () => wrapper.find('.p-datepicker-time-picker [aria-live="polite"]');
 
