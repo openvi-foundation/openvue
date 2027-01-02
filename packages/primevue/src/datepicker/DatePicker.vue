@@ -2232,7 +2232,6 @@ export default {
             return Math.floor(Math.round((time - checkDate.getTime()) / 86400000) / 7) + 1;
         },
         onDateCellKeydown(event, date, groupIndex) {
-            event.preventDefault();
             const cellContent = event.currentTarget;
             const cell = cellContent.parentElement;
 
@@ -2387,10 +2386,7 @@ export default {
                 }
 
                 case 'Tab': {
-                    if (!this.inline) {
-                        this.trapFocus(event);
-                    }
-
+                    this.trapFocus(event);
                     break;
                 }
 
@@ -2752,6 +2748,8 @@ export default {
             }
         },
         trapFocus(event) {
+            if (this.inline) return;
+
             event.preventDefault();
             let focusableElements = getFocusableElements(this.overlay);
 
